@@ -2,21 +2,21 @@ import React from 'react';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#0F766E] text-white border border-[#0F766E] hover:bg-[#0D5F58] hover:border-[#0D5F58] focus-visible:ring-[#0F766E]',
+    'bg-[#163052] text-white border border-[#163052] hover:bg-[#10243E] hover:border-[#10243E] focus-visible:ring-[#163052]',
   secondary:
-    'bg-white text-[#0F172A] border border-[#CBD5E1] hover:bg-[#F8FAFC] hover:border-[#94A3B8] focus-visible:ring-[#0F766E]',
+    'bg-white text-[#18181B] border border-[#DCD9D0] hover:bg-[#F2F0EA] hover:border-[#C2BEB2] focus-visible:ring-[#163052]',
   amber:
-    'bg-[#F59E0B] text-[#0F172A] border border-[#F59E0B] hover:bg-[#D97706] hover:text-white hover:border-[#D97706] focus-visible:ring-[#D97706]',
+    'bg-[#B45309] text-white border border-[#B45309] hover:bg-[#92400E] hover:border-[#92400E] focus-visible:ring-[#B45309]',
   emerald:
-    'bg-[#059669] text-white border border-[#059669] hover:bg-[#047857] hover:border-[#047857] focus-visible:ring-[#059669]',
+    'bg-[#15803D] text-white border border-[#15803D] hover:bg-[#166534] hover:border-[#166534] focus-visible:ring-[#15803D]',
   danger:
-    'bg-[#DC2626] text-white border border-[#DC2626] hover:bg-[#B91C1C] focus-visible:ring-[#DC2626]',
+    'bg-[#B91C1C] text-white border border-[#B91C1C] hover:bg-[#991B1B] focus-visible:ring-[#B91C1C]',
   'danger-outline':
-    'bg-white text-[#DC2626] border border-[#FECACA] hover:bg-[#FEF2F2] focus-visible:ring-[#DC2626]',
+    'bg-white text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEF2F2] focus-visible:ring-[#B91C1C]',
   'danger-plain':
-    'bg-transparent text-[#DC2626] border border-transparent hover:bg-[#FEF2F2] focus-visible:ring-[#DC2626]',
+    'bg-transparent text-[#B91C1C] border border-transparent hover:bg-[#FEF2F2] focus-visible:ring-[#B91C1C]',
   ghost:
-    'bg-transparent text-[#475569] border border-transparent hover:bg-[#E2E8F0]/60 hover:text-[#0F172A] focus-visible:ring-[#0F766E]',
+    'bg-transparent text-[#475569] border border-transparent hover:bg-[#F2F0EA] hover:text-[#18181B] focus-visible:ring-[#163052]',
 };
 
 const SIZE_CLASSES = {

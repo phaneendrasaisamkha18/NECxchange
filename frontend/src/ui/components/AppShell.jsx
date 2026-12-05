@@ -5,7 +5,7 @@ import {
   ShoppingBag,
   PlusCircle,
   History,
-  Sparkles,
+  BookOpenCheck,
   ShieldCheck,
   LogOut,
   Recycle,
@@ -26,7 +26,7 @@ export function AppShell({ title, subtitle, actions, children }) {
     { to: '/browse', label: 'Buy', icon: ShoppingBag },
     { to: '/sell', label: 'Sell', icon: PlusCircle },
     { to: '/history', label: 'History', icon: History, badge: unreadNotificationsCount },
-    { to: '/assistant', label: 'AI Help', icon: Sparkles },
+    { to: '/assistant', label: 'Campus Advisor', icon: BookOpenCheck },
   ];
 
   const initials = (user?.fullName || 'ST')
@@ -36,36 +36,29 @@ export function AppShell({ title, subtitle, actions, children }) {
     .slice(0, 2)
     .toUpperCase();
 
-  const portalBadgeClass =
-    user?.gender === 'Female'
-      ? 'bg-[#FEF3C7] text-[#92400E] border-[#FCD34D]'
-      : 'bg-[#E0F2FE] text-[#0369A1] border-[#BAE6FD]';
-
   return (
-    <div className="min-h-screen bg-[#EEF3F8] flex flex-col pb-20 md:pb-10">
-      <header className="bg-white border-t-4 border-t-[#0F766E] border-b border-[#D7E1EC] sticky top-0 z-30">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
-          <Link to="/hub" className="flex items-center gap-2.5 min-w-0">
+    <div className="min-h-screen flex flex-col pb-20 md:pb-12">
+      <header className="bg-white border-b border-[#DCD9D0] sticky top-0 z-30">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <Link to="/hub" className="flex items-center gap-2.5 min-w-0 shrink-0">
             <div
-              className="w-8 h-8 rounded-lg bg-[#0F766E] text-white flex items-center justify-center shrink-0"
+              className="w-8 h-8 rounded-lg bg-[#163052] text-white flex items-center justify-center shrink-0"
               aria-hidden="true"
             >
-              <Recycle className="w-4 h-4" strokeWidth={2.2} />
+              <Recycle className="w-4 h-4" strokeWidth={1.75} />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <span className="text-sm sm:text-base font-extrabold tracking-tight text-[#0F172A] truncate">
+                <span className="font-serif text-base font-bold tracking-tight text-[#18181B] truncate">
                   NECxchange
                 </span>
                 {user?.gender && (
-                  <span
-                    className={`hidden sm:inline-flex px-2 py-0.5 rounded text-[10px] font-bold border ${portalBadgeClass}`}
-                  >
+                  <span className="hidden sm:inline-flex px-2 py-0.5 rounded bg-[#F2F0EA] border border-[#E4E1D8] font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
                     {user.gender} Portal
                   </span>
                 )}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#64748B] truncate tabular-nums">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] text-[#475569] truncate tabular-nums">
                 <span>{user?.regId}</span>
                 <span aria-hidden="true">·</span>
                 <span>
@@ -75,58 +68,58 @@ export function AppShell({ title, subtitle, actions, children }) {
             </div>
           </Link>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <nav className="hidden md:flex items-center gap-1 mr-1" aria-label="Main navigation">
-              {navItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 ${
-                        isActive
-                          ? 'bg-[#0F766E] text-white'
-                          : 'text-[#475569] hover:bg-[#E6F7F5] hover:text-[#0F766E]'
-                      }`
-                    }
-                  >
-                    <Icon className="w-4 h-4" strokeWidth={2.1} aria-hidden="true" />
-                    <span>{item.label}</span>
-                    {item.badge > 0 && (
-                      <span className="ml-0.5 px-1.5 rounded-full bg-[#F59E0B] text-[#0F172A] font-bold text-[10px] tabular-nums">
-                        {item.badge}
-                      </span>
-                    )}
-                  </NavLink>
-                );
-              })}
-            </nav>
+          <nav className="hidden md:flex items-center gap-1" aria-label="Main navigation">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  className={({ isActive }) =>
+                    `inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors duration-150 whitespace-nowrap ${
+                      isActive
+                        ? 'bg-[#163052] text-white'
+                        : 'text-[#475569] hover:bg-[#F2F0EA] hover:text-[#18181B]'
+                    }`
+                  }
+                >
+                  <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>{item.label}</span>
+                  {item.badge > 0 && (
+                    <span className="ml-0.5 px-1.5 rounded-full bg-[#163052] border border-white/30 text-white font-mono font-semibold text-[10px] tabular-nums">
+                      {item.badge}
+                    </span>
+                  )}
+                </NavLink>
+              );
+            })}
+          </nav>
 
+          <div className="flex items-center gap-2 shrink-0">
             <Link
               to="/admin"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] text-xs font-bold text-[#92400E] hover:bg-[#FDE68A]"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-[#DCD9D0] bg-white text-xs font-semibold text-[#18181B] hover:bg-[#F2F0EA]"
               title="Switch to Faculty / Anti-Ragging Admin Portal"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#B45309]" aria-hidden="true" />
+              <ShieldCheck className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
               <span className="hidden sm:inline">Admin</span>
             </Link>
 
             {user && (
-              <div className="flex items-center gap-1.5 pl-1.5 border-l border-[#D7E1EC]">
+              <div className="flex items-center gap-1.5 pl-1.5 border-l border-[#DCD9D0]">
                 <span
                   title={user.fullName}
-                  className="hidden sm:inline-flex w-7 h-7 rounded-full bg-[#0F766E] text-[11px] font-bold text-white items-center justify-center"
+                  className="hidden sm:inline-flex w-7 h-7 rounded-full bg-[#F2F0EA] border border-[#DCD9D0] font-mono text-[11px] font-semibold text-[#163052] items-center justify-center"
                 >
                   {initials}
                 </span>
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#475569] hover:bg-[#FEF2F2] hover:text-[#DC2626]"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold text-[#475569] hover:bg-[#FEF2F2] hover:text-[#B91C1C]"
                   aria-label="Sign out"
                 >
-                  <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+                  <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span className="hidden sm:inline">Sign Out</span>
                 </button>
               </div>
@@ -135,11 +128,15 @@ export function AppShell({ title, subtitle, actions, children }) {
         </div>
       </header>
 
-      <main className="flex-1 w-full max-w-5xl mx-auto px-4 py-6 space-y-6">
+      <main className="flex-1 w-full max-w-6xl mx-auto px-4 py-7 space-y-6">
         {(title || subtitle || actions) && (
-          <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="flex flex-wrap items-end justify-between gap-3 pb-3 border-b border-[#DCD9D0]">
             <div className="space-y-1">
-              {title && <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">{title}</h1>}
+              {title && (
+                <h1 className="font-serif text-2xl sm:text-[32px] font-semibold text-[#18181B] leading-tight">
+                  {title}
+                </h1>
+              )}
               {subtitle && <p className="text-sm text-[#475569]">{subtitle}</p>}
             </div>
             {actions && <div className="shrink-0">{actions}</div>}
@@ -150,7 +147,7 @@ export function AppShell({ title, subtitle, actions, children }) {
 
       <nav
         aria-label="Mobile bottom navigation"
-        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#D7E1EC]"
+        className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#DCD9D0]"
       >
         <div className="grid grid-cols-5 h-16">
           {navItems.map((item) => {
@@ -162,15 +159,17 @@ export function AppShell({ title, subtitle, actions, children }) {
                 className={({ isActive }) =>
                   `relative flex flex-col items-center justify-center gap-1 text-[11px] font-semibold border-t-2 ${
                     isActive
-                      ? 'text-[#0F766E] border-[#0F766E] bg-[#E6F7F5]'
-                      : 'text-[#64748B] border-transparent hover:text-[#0F172A]'
+                      ? 'text-[#163052] border-[#163052] bg-[#EFF3F8]/70'
+                      : 'text-[#475569] border-transparent hover:text-[#18181B]'
                   }`
                 }
               >
-                <Icon className="w-5 h-5" aria-hidden="true" />
-                <span>{item.label}</span>
+                <Icon className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+                <span className="truncate max-w-full px-0.5">
+                  {item.label === 'Campus Advisor' ? 'Advisor' : item.label}
+                </span>
                 {item.badge > 0 && (
-                  <span className="absolute top-1.5 right-3 px-1.5 rounded-full bg-[#F59E0B] text-[#0F172A] font-bold text-[10px] leading-4 tabular-nums">
+                  <span className="absolute top-1.5 right-3 px-1.5 rounded-full bg-[#163052] text-white font-mono font-semibold text-[10px] leading-4 tabular-nums">
                     {item.badge}
                   </span>
                 )}

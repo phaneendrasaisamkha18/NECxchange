@@ -11,6 +11,7 @@ import {
   ShieldAlert,
   UserX,
   CheckCircle2,
+  AlertTriangle,
 } from 'lucide-react';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
@@ -175,20 +176,22 @@ export function ItemDetailScreen() {
       <div className="flex items-center justify-between gap-3">
         <Link
           to="/browse"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F766E] hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#163052] hover:underline"
         >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
+          <ArrowLeft className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
           Back to Marketplace
         </Link>
 
         {data?.reportableTarget && !data?.alreadyReported && (
           <Button variant="danger-outline" size="sm" onClick={() => setReportOpen(true)}>
-            <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-            Report Student
+            <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            Report Issue
           </Button>
         )}
         {data?.alreadyReported && (
-          <span className="text-xs font-medium text-[#64748B]">Report already submitted</span>
+          <span className="font-mono text-[11px] font-medium text-[#475569]">
+            REPORT LOGGED
+          </span>
         )}
       </div>
 
@@ -212,7 +215,7 @@ export function ItemDetailScreen() {
 
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
             <div className="lg:col-span-7 card-surface overflow-hidden">
-              <div className="aspect-[16/10] bg-[#F1F5F9] border-b border-[#DCE4EE]">
+              <div className="aspect-[16/10] bg-[#F2F0EA] border-b border-[#DCD9D0]">
                 <img
                   src={listing.photoDataUrl}
                   alt={listing.itemName}
@@ -222,10 +225,10 @@ export function ItemDetailScreen() {
               <div className="p-5 sm:p-6 space-y-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="space-y-1">
-                    <span className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
+                    <span className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#163052]">
                       {getCategoryLabel(listing.category)} · {listing.usage} used
                     </span>
-                    <h1 className="text-xl sm:text-2xl font-bold text-[#0F172A]">
+                    <h1 className="font-serif text-2xl sm:text-3xl font-semibold text-[#18181B]">
                       {listing.itemName}
                     </h1>
                   </div>
@@ -238,10 +241,10 @@ export function ItemDetailScreen() {
                 <div className="flex items-baseline gap-3 tabular-nums">
                   <span
                     className={`text-2xl font-bold ${
-                      listing.mode === 'Donate' ? 'text-[#059669]' : 'text-[#0F766E]'
+                      listing.mode === 'Donate' ? 'text-[#15803D]' : 'text-[#18181B]'
                     }`}
                   >
-                    {listing.mode === 'Donate' ? 'Free (Donation)' : formatCurrency(listing.price)}
+                    {listing.mode === 'Donate' ? '₹0 FREE (Donation)' : formatCurrency(listing.price)}
                   </span>
                   {listing.originalPrice > 0 && listing.mode === 'Sell' && (
                     <span className="text-sm text-[#64748B] line-through">
@@ -254,27 +257,27 @@ export function ItemDetailScreen() {
                   <p className="text-sm text-[#475569] leading-relaxed">{listing.description}</p>
                 )}
 
-                <div className="pt-4 border-t border-[#E2E8F0] space-y-3">
+                <div className="pt-4 border-t border-[#DCD9D0] space-y-3">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-xs font-bold uppercase tracking-wider text-[#64748B]">
-                      Seller &amp; Meet-up Details
+                    <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                      Seller &amp; Meet-up Privacy
                     </h2>
-                    <span className="px-2 py-0.5 rounded bg-[#E0F2FE] border border-[#BAE6FD] text-xs font-bold text-[#0369A1]">
-                      {listing.sellerBranch} · {listing.sellerYear} Year
+                    <span className="px-2 py-0.5 rounded bg-[#EDF2F7] border border-[#C7D3E3] font-mono text-[11px] font-semibold text-[#163052]">
+                      {listing.sellerBranch} · {listing.sellerYear} YR
                     </span>
                   </div>
-                  <div className="text-sm text-[#0F172A] font-bold">{listing.sellerName}</div>
+                  <div className="text-sm text-[#18181B] font-semibold">{listing.sellerName}</div>
 
                   {hasPrivateAccess ? (
-                    <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-4 space-y-2 text-xs text-[#064E3B]">
+                    <div className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-4 space-y-2 text-xs text-[#15803D]">
                       <div className="flex items-center gap-2">
-                        <MapPin className="w-4 h-4 text-[#059669] shrink-0" aria-hidden="true" />
+                        <MapPin className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           <strong>Meet-up Spot:</strong> {listing.meetUpSpot} ({listing.meetUpTime})
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 tabular-nums">
-                        <Phone className="w-4 h-4 text-[#059669] shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-2 font-mono tabular-nums">
+                        <Phone className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                         <span>
                           <strong>Phone:</strong> {listing.sellerPhone} ·{' '}
                           <strong>Room:</strong> {listing.sellerBlock} {listing.sellerClassNo}-
@@ -283,8 +286,8 @@ export function ItemDetailScreen() {
                       </div>
                     </div>
                   ) : (
-                    <div className="rounded-lg border border-[#DCE4EE] bg-[#F8FAFC] p-3.5 flex items-start gap-2.5 text-xs text-[#475569]">
-                      <Lock className="w-4 h-4 text-[#0F766E] shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="card-stone p-3.5 flex items-start gap-2.5 text-xs text-[#475569]">
+                      <Lock className="w-4 h-4 text-[#163052] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>
                         Seller phone number, classroom, and campus meet-up spot remain hidden for privacy and unlock only for the locked buyer (#1).
                       </span>
@@ -296,22 +299,24 @@ export function ItemDetailScreen() {
 
             <div className="lg:col-span-5 space-y-4">
               {!isSeller && (
-                <div className="card-surface border-t-4 border-t-[#0F766E] p-5 space-y-4">
-                  <h2 className="text-sm font-bold text-[#0F172A]">Request &amp; Queue Status</h2>
+                <div className="card-surface border-t-[3px] border-t-[#163052] p-5 space-y-4">
+                  <h2 className="font-serif text-lg font-semibold text-[#18181B]">
+                    Request &amp; Queue Status
+                  </h2>
 
                   {myActiveRequest ? (
                     <div className="space-y-3">
-                      <div className="rounded-lg border border-[#DCE4EE] bg-[#F8FAFC] p-3.5 space-y-1.5">
+                      <div className="card-stone p-3.5 space-y-1.5">
                         <div className="flex items-center justify-between">
-                          <span className="text-xs font-bold text-[#0F172A] tabular-nums">
-                            Queue Position #{myActiveRequest.position}
+                          <span className="font-mono text-xs font-semibold text-[#18181B] tabular-nums">
+                            QUEUE RANK #{myActiveRequest.position}
                           </span>
                           <Badge status={myActiveRequest.status} />
                         </div>
                         <p className="text-xs text-[#475569] leading-relaxed">
                           {myActiveRequest.status === 'locked'
-                            ? 'Item is fixed to you. Meet the seller in person and share your OTP after inspection.'
-                            : 'Waiting in strict FIFO order. You will be notified if the seller accepts you.'}
+                            ? 'Item has Seller Lock to you. Meet the seller in person and share your 4-digit OTP after inspection.'
+                            : 'Waiting in strict FIFO order. You will advance automatically if #1 is rejected or misses handover.'}
                         </p>
                       </div>
                       <Button
@@ -335,6 +340,7 @@ export function ItemDetailScreen() {
                         }
                         required
                         maxLength={user?.year === '1st' ? 12 : undefined}
+                        className="font-mono tracking-wide"
                         placeholder={
                           user?.year === '1st'
                             ? user.regId
@@ -367,9 +373,9 @@ export function ItemDetailScreen() {
               )}
 
               {isSeller && (
-                <div className="card-surface border-t-4 border-t-[#D97706] p-5 space-y-4">
+                <div className="card-surface border-t-[3px] border-t-[#163052] p-5 space-y-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="text-sm font-bold text-[#0F172A]">
+                    <h2 className="font-serif text-lg font-semibold text-[#18181B]">
                       Seller Handover Controls
                     </h2>
                     <Badge status={listing.status} />
@@ -378,13 +384,13 @@ export function ItemDetailScreen() {
                   {listing.status === 'Available' && (
                     <div className="space-y-3">
                       {firstPending ? (
-                        <div className="rounded-lg border border-[#99D5DC] bg-[#F0FDFA] p-4 space-y-3">
+                        <div className="rounded-lg border border-[#C7D3E3] bg-[#EDF2F7] p-4 space-y-3">
                           <div className="space-y-0.5">
-                            <div className="text-xs font-bold text-[#0F172A]">
+                            <div className="text-xs font-bold text-[#18181B]">
                               Next in Queue (#1): {firstPending.buyerName}
                             </div>
-                            <div className="text-[11px] text-[#475569] tabular-nums">
-                              {firstPending.buyerYear} Yr {firstPending.buyerBranch} · Verified ID:{' '}
+                            <div className="font-mono text-[11px] text-[#475569] tabular-nums">
+                              {firstPending.buyerYear} Yr {firstPending.buyerBranch} · ID:{' '}
                               {firstPending.verificationIdUsed}
                             </div>
                           </div>
@@ -408,7 +414,7 @@ export function ItemDetailScreen() {
                           </div>
                         </div>
                       ) : (
-                        <p className="text-xs text-[#64748B]">
+                        <p className="text-xs text-[#475569]">
                           No buyers in queue yet. When a student requests this item, you can lock #1 here.
                         </p>
                       )}
@@ -417,13 +423,13 @@ export function ItemDetailScreen() {
 
                   {listing.status === 'Fixed/Locked' && lockedEntry && (
                     <div className="space-y-4">
-                      <div className="rounded-lg border border-[#FCD34D] bg-[#FEF3C7] p-3.5 space-y-1 text-xs">
+                      <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 space-y-1 text-xs">
                         <div className="font-bold text-[#92400E]">
-                          Locked to #1: {lockedEntry.buyerName} ({lockedEntry.buyerYear} Yr{' '}
+                          Seller Lock on #1: {lockedEntry.buyerName} ({lockedEntry.buyerYear} Yr{' '}
                           {lockedEntry.buyerBranch})
                         </div>
-                        <div className="text-[#78350F] tabular-nums">
-                          Reg&apos;d ID: {lockedEntry.buyerRegId}
+                        <div className="font-mono text-[11px] text-[#78350F] tabular-nums">
+                          REG: {lockedEntry.buyerRegId}
                           {lockedEntry.buyerHallTicket ? ` · HT: ${lockedEntry.buyerHallTicket}` : ''}
                         </div>
                       </div>
@@ -435,16 +441,16 @@ export function ItemDetailScreen() {
                           loading={actionBusy}
                           onClick={handleSendOtp}
                         >
-                          <KeyRound className="w-4 h-4" aria-hidden="true" />
+                          <KeyRound className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                           {listing.otpPending
-                            ? 'Resend 4-Digit Handover OTP'
-                            : 'Initiate Handover / Send OTP'}
+                            ? 'Resend 4-Digit Handover OTP (10m Timer)'
+                            : 'Initiate Handover / Send 4-Digit OTP'}
                         </Button>
 
                         {listing.otpPending && (
                           <form
                             onSubmit={handleVerifyOtp}
-                            className="pt-3 space-y-3 border-t border-[#E2E8F0]"
+                            className="pt-3 space-y-3 border-t border-[#DCD9D0]"
                           >
                             <TextInput
                               id="seller-otp-input"
@@ -457,17 +463,22 @@ export function ItemDetailScreen() {
                               onChange={(e) =>
                                 setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 4))
                               }
-                              helper={`Attempts used: ${listing.otpAttempts || 0} / 3. 3 wrong attempts block the buyer for 7 days and move to next buyer.`}
                             />
+                            <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-2.5 flex items-start gap-2 text-[11px] text-[#92400E]">
+                              <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                              <span className="font-mono">
+                                Attempts used: {listing.otpAttempts || 0} / 3. 3 wrong attempts trigger a 7-day request block + Admin flag and auto-fallback to #2.
+                              </span>
+                            </div>
                             <Button type="submit" variant="primary" fullWidth loading={actionBusy}>
-                              <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                              <CheckCircle2 className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                               Verify OTP &amp; Mark {listing.mode === 'Donate' ? 'Donated' : 'Sold'}
                             </Button>
                           </form>
                         )}
                       </div>
 
-                      <div className="pt-3 border-t border-[#E2E8F0]">
+                      <div className="pt-3 border-t border-[#DCD9D0]">
                         <Button
                           variant="danger-outline"
                           size="sm"
@@ -475,9 +486,9 @@ export function ItemDetailScreen() {
                           loading={actionBusy}
                           onClick={handleNoShow}
                         >
-                          <UserX className="w-3.5 h-3.5" aria-hidden="true" />
+                          <UserX className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {nextUpAfterLocked
-                            ? `Buyer No-Show / Reject, Move to Next (#2: ${nextUpAfterLocked.buyerName})`
+                            ? `Buyer No-Show Fallback · Move to #2 (${nextUpAfterLocked.buyerName})`
                             : 'Buyer No-Show / Reject & Reopen Item'}
                         </Button>
                       </div>
@@ -485,25 +496,40 @@ export function ItemDetailScreen() {
                   )}
 
                   {(listing.status === 'Sold' || listing.status === 'Donated') && (
-                    <div className="rounded-lg border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-xs font-semibold text-[#047857]">
-                      Completed ({listing.status}) on {formatDateTime(listing.completedAt)}.
+                    <div className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-4 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
+                          Handover Summary · Verified OTP
+                        </span>
+                        <Badge status={listing.status} />
+                      </div>
+                      <div className="font-mono text-xs text-[#18181B] tabular-nums">
+                        Completed {formatDateTime(listing.completedAt)}
+                      </div>
                     </div>
                   )}
                 </div>
               )}
 
-              <div className="card-surface border-t-4 border-t-[#0284C7] p-5 space-y-3.5">
-                <div className="flex items-center justify-between">
+              <div className="card-surface border-t-[3px] border-t-[#163052] p-5 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Users className="w-4 h-4 text-[#0284C7]" aria-hidden="true" />
-                    <h2 className="text-sm font-bold text-[#0F172A]">
+                    <Users className="w-4 h-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+                    <h2 className="font-serif text-base font-semibold text-[#18181B]">
                       Strict FIFO Request Queue ({queue.length})
                     </h2>
                   </div>
+                  <span className="font-mono text-[10px] font-semibold uppercase text-[#475569]">
+                    #1 SELLER LOCK
+                  </span>
+                </div>
+
+                <div className="card-stone px-3 py-2 font-mono text-[11px] text-[#475569]">
+                  No-show fallback: if #1 cancels or misses meetup, #2 promotes automatically.
                 </div>
 
                 {queue.length === 0 ? (
-                  <p className="text-xs text-[#64748B]">No active requests in queue.</p>
+                  <p className="text-xs text-[#475569]">No active requests in queue.</p>
                 ) : (
                   <ol className="space-y-2.5">
                     {queue.map((req) => (
@@ -511,33 +537,33 @@ export function ItemDetailScreen() {
                         key={req.id}
                         className={`rounded-lg border p-3.5 text-xs flex items-start gap-3 ${
                           req.status === 'locked'
-                            ? 'border-[#FCD34D] bg-[#FEF3C7]/55'
-                            : 'border-[#DCE4EE] bg-[#F8FAFC]'
+                            ? 'border-[#FDE68A] bg-[#FEFCE8]'
+                            : 'border-[#E4E1D8] bg-[#F2F0EA]'
                         }`}
                       >
                         <span
-                          className={`w-6 h-6 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 tabular-nums ${
+                          className={`w-7 h-7 rounded flex items-center justify-center font-mono text-[11px] font-bold shrink-0 tabular-nums ${
                             req.status === 'locked'
-                              ? 'bg-[#D97706] text-white'
-                              : 'bg-[#0284C7] text-white'
+                              ? 'bg-[#92400E] text-white'
+                              : 'bg-white border border-[#DCD9D0] text-[#18181B]'
                           }`}
                         >
                           #{req.position}
                         </span>
                         <div className="flex-1 min-w-0 space-y-1">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="font-bold text-[#0F172A] truncate">
+                            <span className="font-semibold text-[#18181B] truncate">
                               {req.buyerName}
                             </span>
                             <Badge status={req.status} />
                           </div>
-                          <div className="text-[#475569] tabular-nums">
+                          <div className="font-mono text-[11px] text-[#475569] tabular-nums">
                             {req.buyerYear} Yr {req.buyerBranch}
                             {req.buyerRegId ? ` · ${req.buyerRegId}` : ''}
                           </div>
-                          <div className="flex items-center gap-1 text-[11px] text-[#64748B]">
-                            <Clock className="w-3 h-3" aria-hidden="true" />
-                            <span>Requested {formatDateTime(req.createdAt)}</span>
+                          <div className="flex items-center gap-1 font-mono text-[10px] text-[#64748B]">
+                            <Clock className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                            <span>{formatDateTime(req.createdAt)}</span>
                           </div>
                         </div>
                       </li>

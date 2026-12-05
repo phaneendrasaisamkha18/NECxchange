@@ -32,21 +32,21 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F223A]/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
       <div className="card-surface w-full max-w-md p-5 space-y-4">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <ShieldAlert className="w-5 h-5 text-[#B91C1C]" aria-hidden="true" />
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="w-5 h-5 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
             <div>
-              <h2 id="report-modal-title" className="text-base font-semibold text-[#0F172A]">
+              <h2 id="report-modal-title" className="font-serif text-lg font-semibold text-[#18181B]">
                 Report Safety or Conduct Issue
               </h2>
-              <p className="text-xs text-[#64748B]">
-                Sent directly to NEC Faculty / Anti-Ragging Committee
+              <p className="text-xs text-[#475569]">
+                Submitted directly to NEC Faculty / Anti-Ragging Committee
               </p>
             </div>
           </div>
@@ -54,20 +54,23 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             type="button"
             onClick={onClose}
             aria-label="Close report form"
-            className="text-[#64748B] hover:text-[#0F172A] p-1 rounded"
+            className="text-[#475569] hover:text-[#18181B] p-1 rounded"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-xs space-y-1">
+        <div className="card-stone p-3 text-xs space-y-1">
           <p className="text-[#475569]">
-            <span className="font-medium text-[#0F172A]">Item:</span> {listing.itemName}
+            <span className="font-semibold text-[#18181B]">Item:</span> {listing.itemName}
           </p>
           <p className="text-[#475569]">
-            <span className="font-medium text-[#0F172A]">Reported Student:</span>{' '}
-            {targetUser.name} ({targetUser.regId}
-            {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
+            <span className="font-semibold text-[#18181B]">Reported Student:</span>{' '}
+            {targetUser.name}{' '}
+            <span className="font-mono">
+              ({targetUser.regId}
+              {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
+            </span>
           </p>
         </div>
 
@@ -87,10 +90,10 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             rows={4}
             value={details}
             onChange={(e) => setDetails(e.target.value)}
-            placeholder="Describe what happened. Words indicating threats, ragging, or coercion are flagged as High urgency."
+            placeholder="Describe what happened. Reports citing threats, ragging, or coercion are tagged HIGH urgency."
             error={localError || error}
           />
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DCD9D0]">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
               Cancel
             </Button>

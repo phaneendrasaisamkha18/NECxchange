@@ -3,36 +3,44 @@
 @tailwind utilities;
 
 :root {
-  --color-canvas: #EEF3F8;
+  --color-canvas: #F7F6F2;
+  --color-stone: #F2F0EA;
   --color-surface: #FFFFFF;
-  --color-border: #D7E1EC;
-  --color-primary: #0F766E;
-  --color-primary-hover: #0D5F58;
-  --color-primary-dark: #0B434B;
-  --color-primary-tint: #E6F7F5;
-  --color-accent: #D97706;
-  --color-accent-tint: #FEF3C7;
-  --color-success: #059669;
-  --color-success-tint: #ECFDF5;
-  --color-danger: #DC2626;
+  --color-border: #DCD9D0;
+  --color-border-subtle: #E4E1D8;
+  --color-navy: #163052;
+  --color-navy-hover: #10243E;
+  --color-navy-dark: #0F223A;
+  --color-navy-tint: #EFF3F8;
+  --color-forest: #15803D;
+  --color-forest-tint: #F0FDF4;
+  --color-accent: #92400E;
+  --color-accent-tint: #FEFCE8;
+  --color-success: #15803D;
+  --color-success-tint: #F0FDF4;
+  --color-danger: #B91C1C;
   --color-danger-tint: #FEF2F2;
-  --color-ink: #0F172A;
-  --color-ink-secondary: #334155;
+  --color-ink: #18181B;
+  --color-ink-secondary: #475569;
   --color-ink-muted: #64748B;
-  --radius-sm: 6px;
+  --radius-sm: 8px;
   --radius-md: 12px;
-  --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04);
-  --shadow-card-hover: 0 6px 16px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 118, 110, 0.06);
+  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 
 @layer base {
   html {
-    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+      sans-serif;
+    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     font-size: 16px;
-    line-height: 1.5;
+    line-height: 1.55;
     color: var(--color-ink);
     background-color: var(--color-canvas);
     -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
@@ -40,6 +48,23 @@
     min-height: 100vh;
     background-color: var(--color-canvas);
     color: var(--color-ink);
+    position: relative;
+  }
+
+  /* Subtle archival paper texture (~2.5% opacity, non-intrusive) */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.025;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+  }
+
+  #root {
+    position: relative;
+    z-index: 1;
   }
 
   h1,
@@ -66,6 +91,12 @@
   box-shadow: var(--shadow-card);
 }
 
+.card-stone {
+  background-color: var(--color-stone);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-sm);
+}
+
 .card-interactive {
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
@@ -74,7 +105,7 @@
 }
 
 .card-interactive:hover {
-  border-color: var(--color-primary);
+  border-color: var(--color-navy);
   box-shadow: var(--shadow-card-hover);
 }
 

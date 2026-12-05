@@ -3,6 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft, KeyRound } from 'lucide-react';
 import * as services from '../../services';
 import { normalizePhone, normalizeRegId } from '../../lib/format';
+import { BrandLogo } from '../components/BrandLogo';
+import { PortalTrustStrip } from '../components/PortalTrustStrip';
 import { Button } from '../components/Button';
 import { TextInput } from '../components/FormField';
 import { ToastBanner } from '../components/ToastBanner';
@@ -70,25 +72,34 @@ export function ForgotPasskeyScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#EEF3F8] py-8 px-4">
-      <div className="max-w-md mx-auto space-y-4">
-        <Link
-          to="/login"
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F766E] hover:underline"
-        >
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-          Back to Sign In
-        </Link>
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-white border-b border-[#DCD9D0]">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-3">
+            <BrandLogo subtitle="Narayana Engineering College, Nellore · Campus Welfare" />
+          </Link>
+          <Link
+            to="/login"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            Back to Sign In
+          </Link>
+        </div>
+      </header>
 
-        <div className="card-surface border-t-4 border-t-[#D97706] p-6 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-lg bg-[#FEF3C7] border border-[#FCD34D] text-[#B45309] flex items-center justify-center">
-              <KeyRound className="w-4 h-4" aria-hidden="true" />
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+        <PortalTrustStrip />
+
+        <div className="max-w-md mx-auto card-surface border-t-[3px] border-t-[#163052] p-6 space-y-4">
+          <div className="flex items-center gap-3 pb-3 border-b border-[#DCD9D0]">
+            <div className="w-9 h-9 rounded-lg bg-[#F2F0EA] border border-[#E4E1D8] text-[#163052] flex items-center justify-center">
+              <KeyRound className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-[#0F172A]">Reset Passkey</h1>
-              <p className="text-xs text-[#64748B]">
-                Step {step} of 3 · Verify Reg&apos;d ID &amp; phone
+              <h1 className="font-serif text-xl font-semibold text-[#18181B]">Reset Passkey</h1>
+              <p className="font-mono text-[11px] text-[#475569]">
+                STEP {step} OF 3 · VERIFY REG&apos;D ID &amp; PHONE
               </p>
             </div>
           </div>
@@ -114,6 +125,8 @@ export function ForgotPasskeyScreen() {
                 label="Registered 10-Digit Phone"
                 required
                 inputMode="numeric"
+                maxLength={10}
+                className="font-mono"
                 placeholder="9848011001"
                 value={phone}
                 onChange={(e) => setPhone(normalizePhone(e.target.value))}
@@ -126,11 +139,11 @@ export function ForgotPasskeyScreen() {
 
           {step === 2 && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="rounded-md border border-[#FCD34D] bg-[#FEF3C7] p-3.5 text-xs text-[#92400E] flex items-center justify-between gap-2">
+              <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 text-xs text-[#92400E] flex items-center justify-between gap-2">
                 <span>
                   <strong>Prototype OTP:</strong> Enter this code
                 </span>
-                <span className="font-mono font-bold text-base tracking-[0.25em] bg-white px-2.5 py-1 rounded border border-[#FCD34D]">
+                <span className="font-mono font-bold text-base tracking-[0.25em] bg-white px-2.5 py-1 rounded border border-[#FDE68A] text-[#18181B]">
                   {demoOtp}
                 </span>
               </div>
@@ -182,7 +195,7 @@ export function ForgotPasskeyScreen() {
             </form>
           )}
         </div>
-      </div>
+      </main>
     </div>
   );
 }

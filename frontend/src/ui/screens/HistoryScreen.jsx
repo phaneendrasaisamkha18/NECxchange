@@ -1,19 +1,21 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   ShieldAlert,
   ArrowRight,
   History as HistoryIcon,
-  Layers,
   Clock,
   ListOrdered,
   Package,
   CheckCircle2,
+  KeyRound,
+  AlertTriangle,
+  MapPin,
 } from 'lucide-react';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
-import { formatCurrency, formatDateTime } from '../../lib/format';
+import { formatCountdown, formatCurrency, formatDateTime, getCategoryLabel } from '../../lib/format';
 import { AppShell } from '../components/AppShell';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -22,20 +24,68 @@ import { OtpBanner } from '../components/OtpBanner';
 import { ReportModal } from '../components/ReportModal';
 import { ToastBanner } from '../components/ToastBanner';
 
+function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
+  const slots = [1, 2, 3];
+  return (
+    <div className="card-stone p-3 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-2 flex-wrap">
+        <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#475569]">
+          FIFO Queue Tracker
+        </span>
+        <div className="flex items-center gap-1.5">
+          {slots.map((pos) => {
+            const isMine = pos === currentRank;
+            const isOccupied = pos <= Math.max(totalInQueue, currentRank);
+            const lockedSlot = pos === 1 && isLocked;
+            return (
+              <span
+                key={pos}
+                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-semibold border tabular-nums ${
+                  lockedSlot
+                    ? 'bg-[#FEFCE8] border-[#FDE68A] text-[#92400E]'
+                    : isMine
+                    ? 'bg-[#163052] border-[#163052] text-white'
+                    : isOccupied
+                    ? 'bg-white border-[#DCD9D0] text-[#18181B]'
+                    : 'bg-white/60 border-[#E4E1D8] text-[#94A3B8]'
+                }`}
+              >
+                <span>#{pos}</span>
+                {lockedSlot && <span>LOCKED</span>}
+                {isMine && !lockedSlot && <span>YOU</span>}
+              </span>
+            );
+          })}
+          {Math.max(totalInQueue, currentRank) > 3 && (
+            <span className="font-mono text-[10px] font-semibold text-[#475569]">
+              +{Math.max(totalInQueue, currentRank) - 3} more
+            </span>
+          )}
+        </div>
+      </div>
+
+      <span className="font-mono text-[10px] text-[#475569]">
+        No-show fallback: #1 miss auto-advances #2
+      </span>
+    </div>
+  );
+}
+
 export function HistoryScreen() {
   const { user, notifications, markNotificationRead, refreshNotifications } = useApp();
+  const navigate = useNavigate();
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [history, setHistory] = useState(null);
-  const [activeTab, setActiveTab] = useState('all');
+  const [activeTab, setActiveTab] = useState('requests');
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   const [reportTarget, setReportTarget] = useState(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
 
-  const loadHistory = async () => {
+  const loadHistory = async (pickDefaultTab = false) => {
     if (!user) return;
     setLoading(true);
     setError('');
@@ -46,10 +96,19 @@ export function HistoryScreen() {
       return;
     }
     setHistory(res.data);
+    if (pickDefaultTab) {
+      const reqTotal =
+        res.data.lockedMeetups.length +
+        res.data.activeQueues.length +
+        res.data.completedPurchases.length;
+      if (reqTotal === 0 && res.data.myListings.length > 0) {
+        setActiveTab('listings');
+      }
+    }
   };
 
   useEffect(() => {
-    loadHistory();
+    loadHistory(true);
   }, [user?.id]);
 
   const handleCancel = async (requestId) => {
@@ -58,8 +117,8 @@ export function HistoryScreen() {
       setFeedback({ type: 'error', message: res.error });
       return;
     }
-    setFeedback({ type: 'success', message: 'Request cancelled.' });
-    await Promise.all([loadHistory(), refreshNotifications(user.id)]);
+    setFeedback({ type: 'success', message: 'Request cancelled and queue slot freed.' });
+    await Promise.all([loadHistory(false), refreshNotifications(user.id)]);
   };
 
   const handleSubmitReport = async (payload) => {
@@ -76,35 +135,36 @@ export function HistoryScreen() {
       type: 'success',
       message: `Safety report submitted (${res.data.report.urgency} urgency) to NEC Anti-Ragging Admin.`,
     });
-    await loadHistory();
+    await loadHistory(false);
   };
 
   const alreadyReportedListingIds = new Set(
     (history?.myReports || []).map((r) => `${r.listingId}:${r.reportedUserId}`)
   );
 
+  const requestsCount = history
+    ? history.lockedMeetups.length +
+      history.activeQueues.length +
+      history.completedPurchases.length
+    : 0;
+
   const tabs = history
     ? [
-        { id: 'all', label: 'All Activity', icon: Layers },
-        { id: 'locked', label: `Meet-ups (${history.lockedMeetups.length})`, icon: Clock },
-        { id: 'queues', label: `Queues (${history.activeQueues.length})`, icon: ListOrdered },
-        { id: 'listings', label: `Listings (${history.myListings.length})`, icon: Package },
-        { id: 'completed', label: `Completed (${history.completedPurchases.length})`, icon: CheckCircle2 },
+        { id: 'requests', label: `My Requests (${requestsCount})`, icon: ListOrdered },
+        { id: 'listings', label: `My Listings (${history.myListings.length})`, icon: Package },
         { id: 'alerts', label: `Alerts (${notifications.length})`, icon: Bell },
       ]
     : [];
 
-  const showSection = (id) => activeTab === 'all' || activeTab === id;
-
   return (
     <AppShell
-      title="History, Queues & Meet-ups"
-      subtitle={`Gender-scoped activity for ${user?.fullName} (${user?.gender} Portal)`}
+      title="History, FIFO Queue & OTP Handover"
+      subtitle={`Gender-scoped records for ${user?.fullName} (${user?.gender} Portal)`}
     >
       {loading ? (
         <LoadingState message="Loading your campus history..." />
       ) : error ? (
-        <ErrorState message={error} onRetry={loadHistory} />
+        <ErrorState message={error} onRetry={() => loadHistory(false)} />
       ) : (
         <div className="space-y-5">
           {feedback.message && (
@@ -115,7 +175,7 @@ export function HistoryScreen() {
             />
           )}
 
-          <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+          <div className="card-surface p-2 inline-flex flex-wrap items-center gap-1.5">
             {tabs.map((tab) => {
               const TabIcon = tab.icon;
               return (
@@ -123,274 +183,371 @@ export function HistoryScreen() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors duration-150 tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-150 tabular-nums ${
                     activeTab === tab.id
-                      ? 'bg-[#0F766E] text-white border-[#0F766E]'
-                      : 'bg-white text-[#475569] border-[#D7E1EC] hover:border-[#0F766E] hover:text-[#0F766E]'
+                      ? 'bg-[#163052] text-white'
+                      : 'text-[#475569] hover:bg-[#F2F0EA] hover:text-[#18181B]'
                   }`}
                 >
-                  <TabIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                  <TabIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{tab.label}</span>
                 </button>
               );
             })}
           </div>
 
-          {showSection('locked') &&
-            (history.lockedMeetups.length > 0 ? (
-              <section className="space-y-3">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#B45309]">
-                  Locked Meet-ups (Ready for Handover)
-                </h2>
-                <div className="space-y-3">
-                  {history.lockedMeetups.map(({ request, listing, sellerReportInfo }) => {
-                    const reported = alreadyReportedListingIds.has(
-                      `${listing.id}:${sellerReportInfo.id}`
-                    );
-                    return (
-                      <div
-                        key={request.id}
-                        className="card-surface border-l-4 border-l-[#D97706] p-4 space-y-3"
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div>
-                            <Link
-                              to={`/item/${listing.id}`}
-                              className="text-sm font-bold text-[#0F766E] hover:underline"
-                            >
-                              {listing.itemName}
-                            </Link>
-                            <p className="text-xs text-[#475569] mt-0.5 tabular-nums">
-                              Seller: {listing.sellerName} ({listing.sellerPhone}) · Spot:{' '}
-                              <strong>{listing.meetUpSpot}</strong> ({listing.meetUpTime})
-                            </p>
-                          </div>
-                          <Badge status="Fixed/Locked" />
-                        </div>
-
-                        {listing.otpCode && <OtpBanner listing={listing} />}
-
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E2E8F0]">
-                          <div className="flex items-center gap-2">
-                            <Link
-                              to={`/item/${listing.id}`}
-                              className="text-xs font-semibold text-[#0F766E] hover:underline"
-                            >
-                              Open Listing
-                            </Link>
-                            <Button
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => handleCancel(request.id)}
-                            >
-                              Cancel Request
-                            </Button>
-                          </div>
-                          {!reported && (
-                            <Button
-                              variant="danger-plain"
-                              size="sm"
-                              onClick={() =>
-                                setReportTarget({ user: sellerReportInfo, listing })
-                              }
-                            >
-                              <ShieldAlert className="w-3.5 h-3.5" aria-hidden="true" />
-                              Report Seller
-                            </Button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            ) : (
-              activeTab === 'locked' && (
-                <EmptyState
-                  title="No locked meet-ups right now"
-                  description="When a senior accepts your #1 request, the meet-up spot and OTP appear here."
-                />
-              )
-            ))}
-
-          {showSection('queues') && (
-            <section className="space-y-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#0369A1]">
-                Active Queue Requests ({history.activeQueues.length})
-              </h2>
-              {history.activeQueues.length === 0 ? (
+          {activeTab === 'requests' && (
+            <div className="space-y-6">
+              {requestsCount === 0 ? (
                 <EmptyState
                   icon={HistoryIcon}
-                  title="No pending queue requests"
-                  description="When you request gear from seniors, your FIFO position appears here."
+                  title="No requests or completed purchases yet"
+                  description="Browse the marketplace to join a FIFO request queue or explore ₹0 Donation Box gear."
+                  actionLabel="Browse Campus Gear"
+                  onAction={() => navigate('/browse')}
                 />
               ) : (
-                <div className="space-y-2.5">
-                  {history.activeQueues.map(({ request, listing, sellerReportInfo }) => {
-                    const reported = alreadyReportedListingIds.has(
-                      `${listing.id}:${sellerReportInfo.id}`
-                    );
-                    return (
-                      <div
-                        key={request.id}
-                        className="card-surface border-l-4 border-l-[#0284C7] p-4 flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div>
-                          <Link
-                            to={`/item/${listing.id}`}
-                            className="text-sm font-bold text-[#0F766E] hover:underline"
-                          >
-                            {listing.itemName}
-                          </Link>
-                          <div className="text-xs text-[#475569] mt-0.5 tabular-nums">
-                            Position <strong>#{request.position}</strong> ·{' '}
-                            {listing.mode === 'Donate' ? 'Free' : formatCurrency(listing.price)} ·{' '}
-                            Seller: {listing.sellerName} ({listing.sellerYear} Yr{' '}
-                            {listing.sellerBranch})
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge status={request.status} />
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => handleCancel(request.id)}
-                          >
-                            Cancel
-                          </Button>
-                          {!reported && (
-                            <Button
-                              variant="danger-plain"
-                              size="sm"
-                              onClick={() =>
-                                setReportTarget({ user: sellerReportInfo, listing })
-                              }
-                            >
-                              Report
-                            </Button>
-                          )}
-                        </div>
+                <>
+                  {history.lockedMeetups.length > 0 && (
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
+                          Seller Lock Active · Ready for 4-Digit OTP Handover ({history.lockedMeetups.length})
+                        </h2>
                       </div>
-                    );
-                  })}
-                </div>
+                      <div className="space-y-3">
+                        {history.lockedMeetups.map(({ request, listing, sellerReportInfo }) => {
+                          const reported = alreadyReportedListingIds.has(
+                            `${listing.id}:${sellerReportInfo.id}`
+                          );
+                          return (
+                            <div
+                              key={request.id}
+                              className="card-surface border-t-[3px] border-t-[#163052] p-5 space-y-4"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span className="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FEFCE8] border border-[#FDE68A] text-[#92400E]">
+                                      RANK #{request.position} · SELLER LOCK
+                                    </span>
+                                    <span className="font-mono text-[10px] text-[#475569]">
+                                      {getCategoryLabel(listing.category)}
+                                    </span>
+                                  </div>
+                                  <Link
+                                    to={`/item/${listing.id}`}
+                                    className="font-serif text-lg font-semibold text-[#163052] hover:underline block"
+                                  >
+                                    {listing.itemName}
+                                  </Link>
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] tabular-nums">
+                                    <span>
+                                      Seller: <strong className="text-[#18181B]">{listing.sellerName}</strong>{' '}
+                                      <span className="font-mono">({listing.sellerPhone})</span>
+                                    </span>
+                                    <span className="inline-flex items-center gap-1">
+                                      <MapPin className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+                                      <strong className="text-[#18181B]">{listing.meetUpSpot}</strong> ({listing.meetUpTime})
+                                    </span>
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge status={listing.mode} />
+                                  <Badge status="Fixed/Locked" />
+                                </div>
+                              </div>
+
+                              <FifoTracker currentRank={request.position} totalInQueue={request.position} isLocked />
+
+                              {listing.otpCode ? (
+                                <OtpBanner listing={listing} />
+                              ) : (
+                                <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 flex items-center justify-between gap-3 text-xs">
+                                  <div className="flex items-center gap-2 text-[#92400E]">
+                                    <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                                    <span>
+                                      Waiting for senior to initiate 4-digit OTP handover (10-minute timer, 3-attempt limit).
+                                    </span>
+                                  </div>
+                                  <Link
+                                    to={`/item/${listing.id}`}
+                                    className="font-semibold text-[#163052] hover:underline shrink-0"
+                                  >
+                                    View Item
+                                  </Link>
+                                </div>
+                              )}
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCD9D0]">
+                                <div className="flex items-center gap-3">
+                                  <Link
+                                    to={`/item/${listing.id}`}
+                                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#163052] hover:underline"
+                                  >
+                                    <span>Open Listing &amp; Queue</span>
+                                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                  </Link>
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => handleCancel(request.id)}
+                                  >
+                                    Cancel Request
+                                  </Button>
+                                </div>
+                                {!reported && (
+                                  <Button
+                                    variant="danger-plain"
+                                    size="sm"
+                                    onClick={() =>
+                                      setReportTarget({ user: sellerReportInfo, listing })
+                                    }
+                                  >
+                                    <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                    Report Issue
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {history.activeQueues.length > 0 && (
+                    <section className="space-y-3">
+                      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#163052]">
+                        Active FIFO Queue Positions ({history.activeQueues.length})
+                      </h2>
+                      <div className="space-y-3">
+                        {history.activeQueues.map(({ request, listing, sellerReportInfo }) => {
+                          const reported = alreadyReportedListingIds.has(
+                            `${listing.id}:${sellerReportInfo.id}`
+                          );
+                          return (
+                            <div
+                              key={request.id}
+                              className="card-surface border-l-[3px] border-l-[#163052] p-4 sm:p-5 space-y-3"
+                            >
+                              <div className="flex flex-wrap items-start justify-between gap-3">
+                                <div>
+                                  <Link
+                                    to={`/item/${listing.id}`}
+                                    className="font-serif text-base font-semibold text-[#163052] hover:underline"
+                                  >
+                                    {listing.itemName}
+                                  </Link>
+                                  <div className="font-mono text-[11px] text-[#475569] mt-0.5 tabular-nums">
+                                    RANK <strong>#{request.position}</strong> ·{' '}
+                                    {listing.mode === 'Donate' ? '₹0 FREE' : formatCurrency(listing.price)} ·{' '}
+                                    {listing.sellerName} ({listing.sellerYear} Yr {listing.sellerBranch})
+                                  </div>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge status={request.status} />
+                                  <Button
+                                    variant="secondary"
+                                    size="sm"
+                                    onClick={() => handleCancel(request.id)}
+                                  >
+                                    Cancel
+                                  </Button>
+                                  {!reported && (
+                                    <Button
+                                      variant="danger-plain"
+                                      size="sm"
+                                      onClick={() =>
+                                        setReportTarget({ user: sellerReportInfo, listing })
+                                      }
+                                    >
+                                      <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                      Report Issue
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+
+                              <FifoTracker currentRank={request.position} totalInQueue={request.position} />
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+
+                  {history.completedPurchases.length > 0 && (
+                    <section className="space-y-3">
+                      <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
+                        Completed Handover Summary Cards ({history.completedPurchases.length})
+                      </h2>
+                      <div className="space-y-2.5">
+                        {history.completedPurchases.map(({ request, listing, sellerReportInfo }) => {
+                          const reported = alreadyReportedListingIds.has(
+                            `${listing.id}:${sellerReportInfo.id}`
+                          );
+                          return (
+                            <div
+                              key={request.id}
+                              className="card-surface border-l-[3px] border-l-[#15803D] p-4 flex flex-wrap items-center justify-between gap-3"
+                            >
+                              <div className="space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle2 className="w-4 h-4 text-[#15803D]" strokeWidth={1.75} aria-hidden="true" />
+                                  <Link
+                                    to={`/item/${listing.id}`}
+                                    className="font-serif text-base font-semibold text-[#18181B] hover:text-[#163052] hover:underline"
+                                  >
+                                    {listing.itemName}
+                                  </Link>
+                                </div>
+                                <div className="font-mono text-[11px] text-[#475569] tabular-nums">
+                                  FROM {listing.sellerName} ·{' '}
+                                  {listing.mode === 'Donate' ? '₹0 DONATION' : formatCurrency(listing.price)} ·{' '}
+                                  VERIFIED {formatDateTime(listing.completedAt)}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <Badge status={listing.status} />
+                                {!reported && (
+                                  <Button
+                                    variant="danger-plain"
+                                    size="sm"
+                                    onClick={() =>
+                                      setReportTarget({ user: sellerReportInfo, listing })
+                                    }
+                                  >
+                                    Report Issue
+                                  </Button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+                </>
               )}
-            </section>
+            </div>
           )}
 
-          {showSection('listings') && (
-            <section className="space-y-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#0F766E]">
-                My Listings ({history.myListings.length})
-              </h2>
+          {activeTab === 'listings' && (
+            <div className="space-y-4">
               {history.myListings.length === 0 ? (
                 <EmptyState
+                  icon={Package}
                   title="No listings posted yet"
                   description={
                     user?.year === '1st'
-                      ? '2nd-4th year seniors can post items to sell or donate.'
-                      : 'Post used academic gear to sell or donate to juniors.'
+                      ? '2nd–4th year seniors can post academic gear to sell or donate.'
+                      : 'Post used academic gear to sell or donate free to juniors.'
                   }
                 />
               ) : (
-                <div className="space-y-2.5">
+                <div className="space-y-3">
                   {history.myListings.map((listing) => {
                     const targetBuyer = listing.lockedBuyer || listing.completedBuyer;
                     const reported =
                       targetBuyer &&
                       alreadyReportedListingIds.has(`${listing.id}:${targetBuyer.id}`);
+                    const isCompleted = listing.status === 'Sold' || listing.status === 'Donated';
+                    const isLocked = listing.status === 'Fixed/Locked';
 
                     return (
                       <div
                         key={listing.id}
-                        className="card-surface border-l-4 border-l-[#0F766E] p-4 flex flex-wrap items-center justify-between gap-3"
+                        className={`card-surface border-t-[3px] ${
+                          isCompleted
+                            ? 'border-t-[#15803D]'
+                            : 'border-t-[#163052]'
+                        } p-4 sm:p-5 space-y-3`}
                       >
-                        <div>
-                          <Link
-                            to={`/item/${listing.id}`}
-                            className="text-sm font-bold text-[#0F766E] hover:underline"
-                          >
-                            {listing.itemName}
-                          </Link>
-                          <div className="text-xs text-[#475569] mt-0.5 tabular-nums">
-                            {listing.mode === 'Donate'
-                              ? 'Free (Donation)'
-                              : formatCurrency(listing.price)}{' '}
-                            · Queue: {listing.queueCount} active
-                            {listing.lockedBuyer
-                              ? ` · Locked to ${listing.lockedBuyer.name}`
-                              : ''}
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1">
+                            <Link
+                              to={`/item/${listing.id}`}
+                              className="font-serif text-lg font-semibold text-[#163052] hover:underline"
+                            >
+                              {listing.itemName}
+                            </Link>
+                            <div className="font-mono text-[11px] text-[#475569] tabular-nums">
+                              {listing.mode === 'Donate'
+                                ? '₹0 FREE (DONATION)'
+                                : formatCurrency(listing.price)}{' '}
+                              · SPOT: {listing.meetUpSpot || 'Campus'} ({listing.meetUpTime || 'TBD'})
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <Badge status={listing.mode} />
+                            <Badge status={listing.status} />
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Badge status={listing.status} />
+
+                        {!isCompleted && (
+                          <FifoTracker
+                            currentRank={1}
+                            totalInQueue={listing.queueCount}
+                            isLocked={isLocked}
+                          />
+                        )}
+
+                        {isLocked && listing.lockedBuyer && (
+                          <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="space-y-0.5">
+                              <div className="font-bold text-[#92400E]">
+                                Seller Lock on #1: {listing.lockedBuyer.name} ({listing.lockedBuyer.year} Yr{' '}
+                                {listing.lockedBuyer.branch})
+                              </div>
+                              <div className="font-mono text-[11px] text-[#78350F] tabular-nums">
+                                {listing.otpPending
+                                  ? `4-DIGIT OTP ACTIVE · ${formatCountdown(listing.otpExpiresAt)} LEFT · ATTEMPTS ${listing.otpAttempts || 0}/3`
+                                  : 'Open listing to send 4-digit handover OTP (10m timer)'}
+                              </div>
+                            </div>
+                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#92400E] bg-white border border-[#FDE68A] px-2 py-1 rounded">
+                              <AlertTriangle className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                              3 wrong OTPs = 7d block
+                            </span>
+                          </div>
+                        )}
+
+                        {isCompleted && (
+                          <div className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex items-center gap-2 font-mono text-[#15803D] font-semibold">
+                              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                              <span>
+                                HANDOVER SUMMARY ({listing.status.toUpperCase()})
+                                {listing.completedBuyer ? ` · TO ${listing.completedBuyer.name}` : ''}
+                              </span>
+                            </div>
+                            <span className="font-mono text-[11px] text-[#475569] tabular-nums">
+                              {formatDateTime(listing.completedAt)}
+                            </span>
+                          </div>
+                        )}
+
+                        <div className="pt-2 border-t border-[#DCD9D0] flex flex-wrap items-center justify-between gap-2">
+                          <Link
+                            to={`/item/${listing.id}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
+                          >
+                            <span>
+                              {isLocked ? 'Enter 4-Digit OTP / Manage Handover' : 'Manage Queue & Details'}
+                            </span>
+                            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                          </Link>
+
                           {targetBuyer && !reported && (
                             <Button
                               variant="danger-plain"
                               size="sm"
                               onClick={() => setReportTarget({ user: targetBuyer, listing })}
                             >
-                              Report Buyer
-                            </Button>
-                          )}
-                          <Link
-                            to={`/item/${listing.id}`}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-[#0F766E] hover:underline"
-                          >
-                            Manage
-                            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                          </Link>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-            </section>
-          )}
-
-          {showSection('completed') && (
-            <section className="space-y-3">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#047857]">
-                Completed Purchases &amp; Donations ({history.completedPurchases.length})
-              </h2>
-              {history.completedPurchases.length === 0 ? (
-                <EmptyState title="No completed purchases yet" />
-              ) : (
-                <div className="space-y-2.5">
-                  {history.completedPurchases.map(({ request, listing, sellerReportInfo }) => {
-                    const reported = alreadyReportedListingIds.has(
-                      `${listing.id}:${sellerReportInfo.id}`
-                    );
-                    return (
-                      <div
-                        key={request.id}
-                        className="card-surface border-l-4 border-l-[#059669] p-4 flex flex-wrap items-center justify-between gap-3"
-                      >
-                        <div>
-                          <Link
-                            to={`/item/${listing.id}`}
-                            className="text-sm font-bold text-[#0F766E] hover:underline"
-                          >
-                            {listing.itemName}
-                          </Link>
-                          <div className="text-xs text-[#475569] mt-0.5 tabular-nums">
-                            From {listing.sellerName} ·{' '}
-                            {listing.mode === 'Donate' ? 'Free' : formatCurrency(listing.price)} ·{' '}
-                            {formatDateTime(listing.completedAt)}
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Badge status={listing.status} />
-                          {!reported && (
-                            <Button
-                              variant="danger-plain"
-                              size="sm"
-                              onClick={() =>
-                                setReportTarget({ user: sellerReportInfo, listing })
-                              }
-                            >
-                              Report
+                              <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              Report Issue
                             </Button>
                           )}
                         </div>
@@ -399,15 +556,15 @@ export function HistoryScreen() {
                   })}
                 </div>
               )}
-            </section>
+            </div>
           )}
 
-          {showSection('alerts') && (
+          {activeTab === 'alerts' && (
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#0F766E]" aria-hidden="true" />
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#475569]">
-                  Notifications ({notifications.length})
+                <Bell className="w-4 h-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                  Portal Notifications ({notifications.length})
                 </h2>
               </div>
               {notifications.length === 0 ? (
@@ -418,13 +575,13 @@ export function HistoryScreen() {
                     <div
                       key={n.id}
                       className={`card-surface p-3.5 flex items-start justify-between gap-3 ${
-                        !n.read ? 'border-l-4 border-l-[#0F766E] bg-[#F0FDFA]' : ''
+                        !n.read ? 'border-l-[3px] border-l-[#163052] bg-[#EDF2F7]/50' : ''
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <div className="text-xs font-bold text-[#0F172A]">{n.title}</div>
+                        <div className="text-xs font-bold text-[#18181B]">{n.title}</div>
                         <p className="text-xs text-[#475569]">{n.message}</p>
-                        <div className="text-[11px] text-[#64748B] tabular-nums">
+                        <div className="font-mono text-[10px] text-[#64748B] tabular-nums">
                           {formatDateTime(n.createdAt)}
                         </div>
                       </div>

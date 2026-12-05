@@ -5,14 +5,14 @@ import {
   RotateCcw,
   ArrowRight,
   UserCheck,
-  Lock,
-  KeyRound,
-  Leaf,
   Info,
   LogIn,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
+import { PortalTrustStrip } from '../components/PortalTrustStrip';
 import { Button } from '../components/Button';
 import { TextInput } from '../components/FormField';
 import { ToastBanner } from '../components/ToastBanner';
@@ -42,6 +42,7 @@ export function LoginScreen() {
   const [infoMsg, setInfoMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [genderTab, setGenderTab] = useState('All');
+  const [showDemoCreds, setShowDemoCreds] = useState(false);
 
   useEffect(() => {
     if (searchParams.get('reset') === '1') {
@@ -98,70 +99,38 @@ export function LoginScreen() {
   );
 
   return (
-    <div className="min-h-screen bg-[#EEF3F8] flex flex-col">
-      <header className="bg-white border-t-4 border-t-[#0F766E] border-b border-[#D7E1EC]">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-white border-b border-[#DCD9D0]">
+        <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-3">
-            <BrandLogo subtitle="Narayana Engineering College, Nellore · UN SDG 12" />
+            <BrandLogo subtitle="Narayana Engineering College, Nellore · Campus Welfare" />
           </Link>
 
           <Link
             to="/admin"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#FCD34D] bg-[#FEF3C7] text-xs font-bold text-[#92400E] hover:bg-[#FDE68A]"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCD9D0] bg-[#F2F0EA] text-xs font-semibold text-[#18181B] hover:bg-[#E7E4DC]"
           >
-            <ShieldCheck className="w-4 h-4 text-[#B45309]" aria-hidden="true" />
+            <ShieldCheck className="w-4 h-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
             <span>Faculty / Anti-Ragging Admin</span>
           </Link>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="card-surface border-l-4 border-l-[#0F766E] px-4 py-3 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#F0FDFA] border border-[#99D5DC] text-[#0F766E] flex items-center justify-center shrink-0">
-              <Lock className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[#0F172A]">Gender-Scoped Portals</div>
-              <div className="text-[11px] text-[#64748B]">
-                Private seller contact until locked
-              </div>
-            </div>
-          </div>
-          <div className="card-surface border-l-4 border-l-[#D97706] px-4 py-3 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#FEF3C7] border border-[#FCD34D] text-[#B45309] flex items-center justify-center shrink-0">
-              <KeyRound className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[#0F172A]">FIFO Queue &amp; 4-Digit OTP</div>
-              <div className="text-[11px] text-[#64748B]">
-                Verified in-person campus handover
-              </div>
-            </div>
-          </div>
-          <div className="card-surface border-l-4 border-l-[#059669] px-4 py-3 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-[#ECFDF5] border border-[#A7F3D0] text-[#059669] flex items-center justify-center shrink-0">
-              <Leaf className="w-4 h-4" aria-hidden="true" />
-            </div>
-            <div>
-              <div className="text-xs font-bold text-[#0F172A]">Zero-Rupee Donation Box</div>
-              <div className="text-[11px] text-[#64748B]">
-                Anti-ragging monitored reuse (SDG 12)
-              </div>
-            </div>
-          </div>
-        </div>
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 space-y-5">
+        <PortalTrustStrip />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div className="lg:col-span-5 flex flex-col gap-4">
-            <section className="card-surface border-t-4 border-t-[#0F766E] p-6 space-y-5">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-lg bg-[#E6F7F5] border border-[#99D5DC] text-[#0F766E] flex items-center justify-center shrink-0">
-                  <LogIn className="w-4 h-4" aria-hidden="true" />
+            <section className="card-surface border-t-[3px] border-t-[#163052] p-6 space-y-5">
+              <div className="flex items-center gap-3 pb-3 border-b border-[#DCD9D0]">
+                <div className="w-9 h-9 rounded-lg bg-[#F2F0EA] border border-[#E4E1D8] text-[#163052] flex items-center justify-center shrink-0">
+                  <LogIn className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
                 <div>
-                  <h1 className="text-xl font-bold text-[#0F172A]">Student Sign In</h1>
-                  <p className="text-xs text-[#475569]">
+                  <h1 className="font-serif text-2xl font-semibold text-[#18181B] leading-tight">
+                    Student Sign In
+                  </h1>
+                  <p className="text-xs text-[#475569] mt-0.5">
                     Enter your 12-character NEC Registration ID and passkey.
                   </p>
                 </div>
@@ -202,83 +171,128 @@ export function LoginScreen() {
 
                 <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
                   <span>Sign In to Campus Portal</span>
-                  <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                  <ArrowRight className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
                 </Button>
               </form>
 
-              <div className="pt-4 border-t border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
-                <Link to="/forgot-passkey" className="font-semibold text-[#0F766E] hover:underline">
+              <div className="pt-4 border-t border-[#DCD9D0] flex flex-wrap items-center justify-between gap-2 text-xs">
+                <Link to="/forgot-passkey" className="font-semibold text-[#163052] hover:underline">
                   Forgot Passkey?
                 </Link>
-                <Link to="/signup" className="font-semibold text-[#0F766E] hover:underline">
+                <Link to="/signup" className="font-semibold text-[#163052] hover:underline">
                   New student? Create account
                 </Link>
               </div>
             </section>
 
-            <section className="card-surface bg-[#F8FAFC] p-4 space-y-2.5 flex-1">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#0F172A]">
-                <Info className="w-4 h-4 text-[#0F766E] shrink-0" aria-hidden="true" />
-                <span>Prototype Access Guide</span>
+            <section className="card-surface p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#18181B]">
+                  <Info className="w-4 h-4 text-[#163052] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Campus Portal &amp; Demo Rules</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoCreds((prev) => !prev)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-[#DCD9D0] bg-[#F2F0EA] font-mono text-[10px] font-semibold text-[#163052] hover:bg-[#E7E4DC]"
+                  aria-expanded={showDemoCreds}
+                >
+                  <span>Prototype Demo Credentials</span>
+                  {showDemoCreds ? (
+                    <ChevronUp className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
               </div>
-              <ul className="space-y-1.5 text-xs text-[#475569] leading-relaxed">
-                <li>
-                  · <strong>Demo Passkey:</strong>{' '}
-                  <code className="bg-white border border-[#DCE4EE] px-1.5 py-0.5 rounded font-mono text-[#0F172A]">
-                    nec123
-                  </code>{' '}
-                  for all seeded accounts.
-                </li>
-                <li>
-                  · <strong>1st Year:</strong> Browse, buy, and request with Reg&apos;d ID (max 2 active).
-                </li>
-                <li>
-                  · <strong>2nd–4th Year:</strong> List gear for Sell or ₹0 Donate using Reg&apos;d ID + Hall Ticket.
-                </li>
-                <li>
-                  · <strong>Faculty Admin PIN:</strong>{' '}
-                  <code className="bg-white border border-[#DCE4EE] px-1.5 py-0.5 rounded font-mono text-[#0F172A]">
-                    2026
-                  </code>{' '}
-                  (Prototype Only).
-                </li>
-              </ul>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="card-stone p-3 space-y-1">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
+                    1st Year Access
+                  </div>
+                  <p className="text-[#475569] leading-relaxed">
+                    Browse &amp; request with Reg&apos;d ID only (max 2 active queue slots).
+                  </p>
+                </div>
+                <div className="card-stone p-3 space-y-1">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
+                    2nd–4th Year Sellers
+                  </div>
+                  <p className="text-[#475569] leading-relaxed">
+                    Sell or ₹0 Donate gear using Reg&apos;d ID + Hall Ticket verification.
+                  </p>
+                </div>
+                <div className="card-stone p-3 space-y-1">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
+                    FIFO &amp; 4-Digit OTP
+                  </div>
+                  <p className="text-[#475569] leading-relaxed">
+                    Strict #1 seller lock; 3 wrong OTPs enforce a 7-day request block.
+                  </p>
+                </div>
+                <div className="card-stone p-3 space-y-1">
+                  <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
+                    Anti-Ragging Oversight
+                  </div>
+                  <p className="text-[#475569] leading-relaxed">
+                    Safety reports route to Faculty Admin with 2-month suspension powers.
+                  </p>
+                </div>
+              </div>
+
+              {showDemoCreds && (
+                <div className="card-stone p-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#18181B]">
+                  <div>
+                    <span className="font-semibold">Student Passkey:</span>{' '}
+                    <code className="bg-white border border-[#DCD9D0] px-1.5 py-0.5 rounded font-mono font-semibold">
+                      nec123
+                    </code>
+                  </div>
+                  <div>
+                    <span className="font-semibold">Faculty Admin PIN:</span>{' '}
+                    <code className="bg-white border border-[#DCD9D0] px-1.5 py-0.5 rounded font-mono font-semibold">
+                      2026
+                    </code>
+                  </div>
+                </div>
+              )}
             </section>
           </div>
 
-          <section className="lg:col-span-7 card-surface border-t-4 border-t-[#0284C7] p-6 space-y-4">
+          <section className="lg:col-span-7 card-surface border-t-[3px] border-t-[#163052] p-6 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div className="space-y-1 min-w-0">
                 <div className="flex items-center gap-2">
-                  <UserCheck className="w-4 h-4 text-[#0284C7] shrink-0" aria-hidden="true" />
-                  <h2 className="text-base font-bold text-[#0F172A]">
+                  <UserCheck className="w-4 h-4 text-[#163052] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <h2 className="font-serif text-xl font-semibold text-[#18181B]">
                     Prototype Demo Quick-Switch
                   </h2>
                 </div>
-                <p className="text-xs text-[#64748B]">
+                <p className="text-xs text-[#475569]">
                   One-tap sign in across Seller, Buyers #1 &amp; #2, and both gender portals (passkey:{' '}
-                  <code className="bg-[#F1F5F9] px-1.5 py-0.5 rounded font-mono text-[#0F172A]">
+                  <code className="bg-[#F2F0EA] border border-[#E4E1D8] px-1.5 py-0.5 rounded font-mono text-[#18181B]">
                     nec123
                   </code>
                   ).
                 </p>
               </div>
               <Button variant="secondary" size="sm" onClick={handleResetDemo} className="shrink-0">
-                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 Reset Sample Data
               </Button>
             </div>
 
-            <div className="flex items-center gap-1.5 border-b border-[#E2E8F0] pb-3">
+            <div className="flex items-center gap-1.5 border-b border-[#DCD9D0] pb-3">
               {['All', 'Male', 'Female'].map((tab) => (
                 <button
                   key={tab}
                   type="button"
                   onClick={() => setGenderTab(tab)}
-                  className={`px-3 py-1.5 rounded-md text-xs font-semibold transition-colors duration-150 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors duration-150 ${
                     genderTab === tab
-                      ? 'bg-[#0F766E] text-white'
-                      : 'bg-[#F1F5F9] text-[#475569] hover:text-[#0F172A]'
+                      ? 'bg-[#163052] text-white'
+                      : 'bg-[#F2F0EA] text-[#475569] hover:text-[#18181B]'
                   }`}
                 >
                   {tab === 'All' ? `All (${demoUsers.length})` : `${tab} Portal`}
@@ -299,31 +313,24 @@ export function LoginScreen() {
                 const roleHint =
                   DEMO_ROLE_HINTS[u.id] ||
                   (u.year === '1st' ? 'Buyer-only (1st Year)' : 'Seller & Buyer');
-                const isFemale = u.gender === 'Female';
 
                 return (
                   <button
                     key={u.id}
                     type="button"
                     onClick={() => handleQuickSwitch(u.id)}
-                    className="h-full flex flex-col justify-between text-left p-3.5 rounded-lg border border-[#DCE4EE] bg-white hover:bg-[#F0FDFA] hover:border-[#0F766E] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
+                    className="h-full flex flex-col justify-between text-left p-3.5 rounded-lg border border-[#DCD9D0] bg-white hover:bg-[#F2F0EA] hover:border-[#163052] transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
                   >
                     <div className="flex items-start justify-between gap-2 w-full">
                       <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className={`w-8 h-8 rounded-full border text-[11px] font-bold flex items-center justify-center shrink-0 ${
-                            isFemale
-                              ? 'bg-[#FEF3C7] border-[#FCD34D] text-[#92400E]'
-                              : 'bg-[#E0F2FE] border-[#BAE6FD] text-[#0369A1]'
-                          }`}
-                        >
+                        <span className="w-8 h-8 rounded-full border border-[#DCD9D0] bg-[#F2F0EA] font-mono text-[11px] font-semibold text-[#163052] flex items-center justify-center shrink-0">
                           {initials}
                         </span>
                         <div className="min-w-0">
-                          <div className="text-sm font-semibold text-[#0F172A] truncate">
+                          <div className="text-sm font-semibold text-[#18181B] truncate">
                             {u.fullName}
                           </div>
-                          <div className="text-[11px] font-medium text-[#475569] truncate tabular-nums">
+                          <div className="font-mono text-[11px] font-medium text-[#475569] truncate tabular-nums">
                             {u.regId} · {u.year} Yr {u.branch}
                           </div>
                         </div>
@@ -332,13 +339,7 @@ export function LoginScreen() {
                       {isSuspended ? (
                         <Badge status="Suspended" />
                       ) : (
-                        <span
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded border shrink-0 ${
-                            isFemale
-                              ? 'bg-[#FEF3C7] border-[#FCD34D] text-[#92400E]'
-                              : 'bg-[#E0F2FE] border-[#BAE6FD] text-[#0369A1]'
-                          }`}
-                        >
+                        <span className="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded border border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] shrink-0">
                           {u.gender}
                         </span>
                       )}

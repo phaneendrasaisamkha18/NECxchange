@@ -64,24 +64,24 @@ export function BrowseScreen({ defaultMode = 'all' }) {
       title={isDonationView ? 'Donation Box' : 'Browse Campus Gear'}
       subtitle={
         isDonationView
-          ? `Free gear donated by ${user?.gender} seniors across all 7 NEC branches.`
+          ? `Free ₹0 gear donated by ${user?.gender} seniors across all 7 NEC branches.`
           : `Showing ${user?.gender} portal listings across all 7 NEC branches.`
       }
     >
-      <div className="card-surface border-t-4 border-t-[#0F766E] p-4 space-y-3.5">
+      <div className="card-surface border-t-[3px] border-t-[#163052] p-4 sm:p-5 space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-md border border-[#CBD5E1] bg-[#F1F5F9] p-0.5">
+          <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] p-0.5">
             {[
-              { id: 'all', label: 'All Gear', active: 'bg-[#0F766E] text-white' },
-              { id: 'Sell', label: 'Buy (Paid)', active: 'bg-[#0284C7] text-white' },
-              { id: 'Donate', label: 'Donation Box', active: 'bg-[#059669] text-white' },
+              { id: 'all', label: 'All Gear', active: 'bg-[#163052] text-white' },
+              { id: 'Sell', label: 'Buy (Paid)', active: 'bg-[#163052] text-white' },
+              { id: 'Donate', label: 'Donation Box', active: 'bg-[#15803D] text-white' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`px-3.5 py-1.5 rounded text-xs font-semibold transition-colors duration-150 ${
-                  mode === tab.id ? tab.active : 'text-[#475569] hover:text-[#0F172A]'
+                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors duration-150 ${
+                  mode === tab.id ? tab.active : 'text-[#475569] hover:text-[#18181B]'
                 }`}
               >
                 {tab.label}
@@ -89,9 +89,9 @@ export function BrowseScreen({ defaultMode = 'all' }) {
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-[#F0FDFA] border border-[#99D5DC] text-xs font-semibold text-[#0F766E] tabular-nums">
-            <SlidersHorizontal className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>{listings.length} active item(s)</span>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F2F0EA] border border-[#E4E1D8] font-mono text-[11px] font-semibold text-[#475569] tabular-nums">
+            <SlidersHorizontal className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+            <span>{listings.length} ACTIVE LISTINGS</span>
           </div>
         </div>
 
@@ -99,6 +99,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           <div className="relative sm:col-span-7">
             <Search
               className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
+              strokeWidth={1.75}
               aria-hidden="true"
             />
             <input
@@ -107,7 +108,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
               placeholder="Search drafter, Casio fx-991, lab apron, books..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] bg-white pl-10 pr-3.5 py-2 text-sm text-[#0F172A] placeholder:text-[#94A3B8] hover:border-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
+              className="w-full rounded-lg border border-[#DCD9D0] bg-white pl-10 pr-3.5 py-2 text-sm text-[#18181B] placeholder:text-[#94A3B8] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
             />
           </div>
 
@@ -116,9 +117,9 @@ export function BrowseScreen({ defaultMode = 'all' }) {
               aria-label="Filter by branch"
               value={branch}
               onChange={(e) => setBranch(e.target.value)}
-              className="w-full rounded-md border border-[#CBD5E1] bg-white px-3.5 py-2 text-sm text-[#0F172A] hover:border-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E]"
+              className="w-full rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2 text-sm text-[#18181B] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
             >
-              <option value="all">All 7 Branches</option>
+              <option value="all">All 7 Branches (CSE–Mech)</option>
               {BRANCHES.map((b) => (
                 <option key={b} value={b}>
                   {b}
@@ -146,11 +147,11 @@ export function BrowseScreen({ defaultMode = 'all' }) {
                 onClick={() => setCategory(cat.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors duration-150 ${
                   category === cat.id
-                    ? 'border-[#0F766E] bg-[#0F766E] text-white'
-                    : 'border-[#D7E1EC] bg-[#F8FAFC] text-[#475569] hover:border-[#0F766E] hover:text-[#0F766E]'
+                    ? 'border-[#163052] bg-[#163052] text-white'
+                    : 'border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] hover:border-[#163052] hover:text-[#163052]'
                 }`}
               >
-                <CatIcon className="w-3.5 h-3.5" aria-hidden="true" />
+                <CatIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>{cat.label}</span>
               </button>
             );
@@ -166,7 +167,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
         <EmptyState
           icon={ShoppingBag}
           title="No matching listings found"
-          description="Try clearing the branch, category, or search filters, or ask the AI Campus Assistant."
+          description="Try clearing the branch, category, or search filters, or open the Campus Gear Advisor."
           actionLabel="Reset Filters"
           onAction={() => {
             setBranch('all');

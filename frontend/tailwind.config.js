@@ -4,46 +4,64 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+        serif: ['"Source Serif 4"', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
+        sans: [
+          'Inter',
+          'system-ui',
+          '-apple-system',
+          'Segoe UI',
+          'Roboto',
+          'sans-serif',
+        ],
+        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        canvas: '#EEF3F8',
+        canvas: '#F7F6F2',
+        stone: '#F2F0EA',
         surface: '#FFFFFF',
-        border: '#D7E1EC',
-        primary: {
-          DEFAULT: '#0F766E',
-          hover: '#0D5F58',
-          dark: '#0B434B',
-          tint: '#E6F7F5',
+        border: '#DCD9D0',
+        'border-subtle': '#E4E1D8',
+        navy: {
+          DEFAULT: '#163052',
+          hover: '#10243E',
+          dark: '#0F223A',
+          tint: '#EFF3F8',
         },
-        skyaccent: {
-          DEFAULT: '#0284C7',
-          tint: '#E0F2FE',
+        primary: {
+          DEFAULT: '#163052',
+          hover: '#10243E',
+          dark: '#0F223A',
+          tint: '#EFF3F8',
+        },
+        forest: {
+          DEFAULT: '#15803D',
+          tint: '#F0FDF4',
+          border: '#BBF7D0',
         },
         accent: {
-          DEFAULT: '#D97706',
-          tint: '#FEF3C7',
-          border: '#FCD34D',
+          DEFAULT: '#92400E',
+          tint: '#FEFCE8',
+          border: '#FDE68A',
         },
         success: {
-          DEFAULT: '#059669',
-          tint: '#ECFDF5',
-          border: '#A7F3D0',
+          DEFAULT: '#15803D',
+          tint: '#F0FDF4',
+          border: '#BBF7D0',
         },
         danger: {
-          DEFAULT: '#DC2626',
+          DEFAULT: '#B91C1C',
           tint: '#FEF2F2',
           border: '#FECACA',
         },
         ink: {
-          DEFAULT: '#0F172A',
-          secondary: '#334155',
+          DEFAULT: '#18181B',
+          secondary: '#475569',
           muted: '#64748B',
         },
       },
       boxShadow: {
-        card: '0 1px 3px rgba(15, 23, 42, 0.06), 0 4px 12px rgba(15, 23, 42, 0.04)',
-        'card-hover': '0 6px 16px rgba(15, 23, 42, 0.09), 0 2px 6px rgba(15, 118, 110, 0.06)',
+        card: '0 1px 2px rgba(15, 23, 42, 0.04)',
+        'card-hover': '0 4px 12px rgba(15, 23, 42, 0.05)',
       },
       transitionDuration: {
         150: '150ms',

@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, UserPlus } from 'lucide-react';
+import { ArrowLeft, ShieldCheck, UserPlus } from 'lucide-react';
 import { ACADEMIC_YEARS, BLOCKS, BRANCHES, GENDERS } from '../../lib/constants';
 import { normalizeHallTicket, normalizePhone, normalizeRegId } from '../../lib/format';
 import { validateSignUpForm } from '../../lib/validation';
 import { useApp } from '../../state/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
+import { PortalTrustStrip } from '../components/PortalTrustStrip';
 import { Button } from '../components/Button';
 import { SelectInput, TextInput } from '../components/FormField';
 import { ToastBanner } from '../components/ToastBanner';
@@ -62,26 +63,43 @@ export function SignUpScreen() {
   };
 
   return (
-    <div className="min-h-screen bg-[#EEF3F8] py-8 px-4">
-      <div className="max-w-xl mx-auto space-y-4">
-        <div className="flex items-center justify-between">
-          <Link
-            to="/login"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#0F766E] hover:underline"
-          >
-            <ArrowLeft className="w-4 h-4" aria-hidden="true" />
-            Back to Sign In
+    <div className="min-h-screen flex flex-col">
+      <header className="bg-white border-b border-[#DCD9D0]">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+          <Link to="/" className="flex items-center gap-3">
+            <BrandLogo subtitle="Narayana Engineering College, Nellore · Campus Welfare" />
           </Link>
-          <BrandLogo />
+          <div className="flex items-center gap-2">
+            <Link
+              to="/login"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              Back to Sign In
+            </Link>
+            <Link
+              to="/admin"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCD9D0] bg-[#F2F0EA] text-xs font-semibold text-[#18181B] hover:bg-[#E7E4DC]"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+              <span>Admin</span>
+            </Link>
+          </div>
         </div>
+      </header>
 
-        <div className="card-surface border-t-4 border-t-[#0F766E] p-6 space-y-5">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-[#E6F7F5] border border-[#99D5DC] text-[#0F766E] flex items-center justify-center shrink-0">
-              <UserPlus className="w-5 h-5" aria-hidden="true" />
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+        <PortalTrustStrip />
+
+        <div className="max-w-2xl mx-auto card-surface border-t-[3px] border-t-[#163052] p-6 sm:p-7 space-y-5">
+          <div className="flex items-center gap-3 pb-3 border-b border-[#DCD9D0]">
+            <div className="w-10 h-10 rounded-lg bg-[#EDF2F7] border border-[#C7D3E3] text-[#163052] flex items-center justify-center shrink-0">
+              <UserPlus className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-[#0F172A]">Create Student Account</h1>
+              <h1 className="font-serif text-2xl font-semibold text-[#18181B]">
+                Create Student Account
+              </h1>
               <p className="text-xs text-[#475569] mt-0.5">
                 One account per student. 12-char Registration ID and 10-digit phone must be unique.
               </p>
@@ -113,6 +131,7 @@ export function SignUpScreen() {
                 inputMode="numeric"
                 maxLength={10}
                 placeholder="9848012345"
+                className="font-mono"
                 value={form.phone}
                 onChange={(e) => updateField('phone', normalizePhone(e.target.value))}
                 helper={`10 digits (${form.phone.length}/10)`}
@@ -206,6 +225,7 @@ export function SignUpScreen() {
               id="signup-hallticket"
               label="Hall Ticket No. (Optional)"
               placeholder="e.g. 23711A0501"
+              className="font-mono tracking-wide"
               value={form.hallTicketNo}
               onChange={(e) => updateField('hallTicketNo', normalizeHallTicket(e.target.value))}
               helper="If left blank now, you will be asked once when posting your first listing, then it locks."
@@ -217,7 +237,7 @@ export function SignUpScreen() {
             </Button>
           </form>
         </div>
-      </div>
+      </main>
     </div>
   );
 }
