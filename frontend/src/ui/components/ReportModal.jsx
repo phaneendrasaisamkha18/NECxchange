@@ -1,0 +1,105 @@
+import React, { useState } from 'react';
+import { X, ShieldAlert } from 'lucide-react';
+import { REPORT_REASONS } from '../../lib/constants';
+import { Button } from './Button';
+import { SelectInput, TextAreaInput } from './FormField';
+
+export function ReportModal({ open, targetUser, listing, loading, error, onSubmit, onClose }) {
+  const [reason, setReason] = useState(REPORT_REASONS[0]);
+  const [details, setDetails] = useState('');
+  const [localError, setLocalError] = useState('');
+
+  if (!open || !targetUser || !listing) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!reason) {
+      setLocalError('Please select a reason.');
+      return;
+    }
+    if (!details.trim() || details.trim().length < 10) {
+      setLocalError('Please describe what happened (at least 10 characters).');
+      return;
+    }
+    setLocalError('');
+    onSubmit({
+      listingId: listing.id,
+      reportedUserId: targetUser.id,
+      reason,
+      details: details.trim(),
+    });
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F172A]/45 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="report-modal-title"
+    >
+      <div className="card-surface w-full max-w-md p-5 space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="w-5 h-5 text-[#B91C1C]" aria-hidden="true" />
+            <div>
+              <h2 id="report-modal-title" className="text-base font-semibold text-[#0F172A]">
+                Report Safety or Conduct Issue
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Sent directly to NEC Faculty / Anti-Ragging Committee
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close report form"
+            className="text-[#64748B] hover:text-[#0F172A] p-1 rounded"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="rounded-md bg-[#F8FAFC] border border-[#E2E8F0] p-3 text-xs space-y-1">
+          <p className="text-[#475569]">
+            <span className="font-medium text-[#0F172A]">Item:</span> {listing.itemName}
+          </p>
+          <p className="text-[#475569]">
+            <span className="font-medium text-[#0F172A]">Reported Student:</span>{' '}
+            {targetUser.name} ({targetUser.regId}
+            {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
+          </p>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <SelectInput
+            id="report-reason"
+            label="Reason"
+            required
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            options={REPORT_REASONS}
+          />
+          <TextAreaInput
+            id="report-details"
+            label="Details"
+            required
+            rows={4}
+            value={details}
+            onChange={(e) => setDetails(e.target.value)}
+            placeholder="Describe what happened. Words indicating threats, ragging, or coercion are flagged as High urgency."
+            error={localError || error}
+          />
+          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#E2E8F0]">
+            <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
+              Cancel
+            </Button>
+            <Button type="submit" variant="danger" size="sm" loading={loading}>
+              Submit Report
+            </Button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}
