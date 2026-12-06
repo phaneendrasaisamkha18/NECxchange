@@ -32,21 +32,17 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-navy/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="w-full max-w-md space-y-4 rounded-lg border border-rule-strong bg-white p-6 shadow-card">
+      <div className="card-surface w-full max-w-md space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <ShieldAlert
-              className="mt-0.5 h-5 w-5 shrink-0 text-crimson"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
+          <div className="flex items-center gap-2.5">
+            <ShieldAlert className="h-5 w-5 text-crimson" strokeWidth={1.75} aria-hidden="true" />
             <div>
-              <h2 id="report-modal-title" className="font-serif text-xl font-semibold text-ink">
+              <h2 id="report-modal-title" className="font-serif text-lg font-semibold text-ink">
                 Report Safety or Conduct Issue
               </h2>
               <p className="text-sm text-slate-muted">
@@ -64,24 +60,20 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
           </button>
         </div>
 
-        <dl className="divide-y divide-hairline border-y border-hairline text-sm">
-          <div className="flex items-center justify-between gap-3 py-2">
-            <dt className="text-slate">Item</dt>
-            <dd className="text-right font-medium text-ink">{listing.itemName}</dd>
-          </div>
-          <div className="flex items-center justify-between gap-3 py-2">
-            <dt className="text-slate">Reported Student</dt>
-            <dd className="text-right font-medium text-ink">
-              {targetUser.name}{' '}
-              <span className="font-mono text-xs text-slate">
-                ({targetUser.regId}
-                {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
-              </span>
-            </dd>
-          </div>
-        </dl>
+        <div className="card-stone space-y-1 p-3 text-sm">
+          <p className="text-slate">
+            <span className="font-semibold text-ink">Item:</span> {listing.itemName}
+          </p>
+          <p className="text-slate">
+            <span className="font-semibold text-ink">Reported Student:</span> {targetUser.name}{' '}
+            <span className="font-mono text-xs">
+              ({targetUser.regId}
+              {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
+            </span>
+          </p>
+        </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
           <SelectInput
             id="report-reason"
             label="Reason"
@@ -100,7 +92,7 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             placeholder="Describe what happened. Reports citing threats, ragging, or coercion are tagged HIGH urgency."
             error={localError || error}
           />
-          <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
+          <div className="flex items-center justify-end gap-2 border-t border-hairline pt-2">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
               Cancel
             </Button>

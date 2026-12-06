@@ -1,24 +1,24 @@
 import React from 'react';
 
 const baseInputClass =
-  'w-full rounded-lg border bg-white px-3.5 py-2 text-base text-ink placeholder:text-slate-muted hover:border-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:border-teal disabled:bg-paper disabled:text-slate disabled:border-slate-muted';
+  'w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-ink placeholder:text-slate-muted hover:border-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:border-teal disabled:bg-paper disabled:text-slate disabled:border-slate-muted';
 
 export function FormField({ id, label, required, error, helper, children }) {
   return (
     <div className="space-y-1.5">
       {label && (
-        <label htmlFor={id} className="block text-sm font-medium text-ink">
+        <label htmlFor={id} className="block text-sm font-semibold text-ink">
           {label}
           {required && <span className="ml-0.5 text-crimson">*</span>}
         </label>
       )}
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-crimson">
+        <p id={`${id}-error`} role="alert" className="text-xs font-medium text-crimson">
           {error}
         </p>
       ) : helper ? (
-        <p className="text-sm text-slate-muted">{helper}</p>
+        <p className="text-sm leading-snug text-slate-muted">{helper}</p>
       ) : null}
     </div>
   );

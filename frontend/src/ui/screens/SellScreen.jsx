@@ -28,9 +28,11 @@ import { ToastBanner } from '../components/ToastBanner';
 function StepHeading({ number, title, subtitle }) {
   return (
     <div className="flex items-start gap-3 border-b border-hairline pb-3">
-      <span className="font-serif text-lg font-semibold text-brass">{number}</span>
+      <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-navy font-mono text-xs font-medium tabular-nums text-white">
+        {number}
+      </span>
       <div>
-        <h2 className="font-serif text-xl font-semibold text-ink">{title}</h2>
+        <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
         {subtitle && <p className="text-sm text-slate">{subtitle}</p>}
       </div>
     </div>
@@ -162,15 +164,15 @@ export function SellScreen() {
     >
       <form
         onSubmit={handleSubmit}
-        className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12"
+        className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12"
         noValidate
       >
-        <div className="space-y-6 lg:col-span-8">
+        <div className="space-y-5 lg:col-span-8">
           {serverError && (
             <ToastBanner type="error" message={serverError} onDismiss={() => setServerError('')} />
           )}
 
-          <div className="card-surface space-y-4 p-6">
+          <div className="card-surface space-y-4 border-t-[3px] border-t-navy p-5">
             <StepHeading
               number="01"
               title="Listing Mode & Item Details"
@@ -187,7 +189,7 @@ export function SellScreen() {
                     : 'border-slate-muted bg-white text-slate hover:bg-paper'
                 }`}
               >
-                <div className="text-sm font-semibold text-ink">Sell (₹)</div>
+                <div className="text-sm font-bold text-ink">Sell (₹)</div>
                 <div className="mt-0.5 text-sm text-slate">Set a fair student-to-student price</div>
               </button>
               <button
@@ -199,7 +201,7 @@ export function SellScreen() {
                     : 'border-slate-muted bg-white text-slate hover:bg-paper'
                 }`}
               >
-                <div className="text-sm font-semibold text-ink">Donate (₹0)</div>
+                <div className="text-sm font-bold text-ink">Donate (₹0)</div>
                 <div className="mt-0.5 text-sm text-slate">
                   Price set to ₹0; routed to Donation Box
                 </div>
@@ -229,8 +231,8 @@ export function SellScreen() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div className="space-y-1.5">
-                <span className="block text-sm font-medium text-ink">Branch</span>
-                <div className="rounded-lg border border-slate-muted bg-paper px-3.5 py-2 font-mono text-base font-medium text-navy">
+                <span className="block text-sm font-semibold text-ink">Branch</span>
+                <div className="rounded-lg border border-hairline bg-paper px-3.5 py-2 font-mono text-sm font-medium text-navy">
                   {user?.branch}
                 </div>
               </div>
@@ -277,7 +279,7 @@ export function SellScreen() {
             />
           </div>
 
-          <div className="card-surface space-y-4 p-6">
+          <div className="card-surface space-y-4 border-t-[3px] border-t-navy p-5">
             <StepHeading
               number="02"
               title="Gear Photo (Max 300 KB)"
@@ -294,8 +296,8 @@ export function SellScreen() {
               </div>
 
               <div className="space-y-3 sm:col-span-8">
-                <div className="flex flex-wrap items-center gap-3">
-                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-navy bg-paper px-3.5 py-2 text-sm font-medium text-navy focus-within:ring-2 focus-within:ring-teal hover:bg-vellum">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-navy bg-paper px-3.5 py-2 text-xs font-semibold text-navy focus-within:ring-2 focus-within:ring-teal hover:bg-vellum">
                     <Upload className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                     <span>Upload &amp; Compress Photo</span>
                     <input
@@ -305,17 +307,17 @@ export function SellScreen() {
                       className="sr-only"
                     />
                   </label>
-                  <span className="font-mono text-xs text-slate">
+                  <span className="font-mono text-xs tabular-nums text-slate">
                     {photoInfo} (
                     {Math.max(1, Math.round(estimateDataUrlBytes(form.photoDataUrl) / 1024))} KB)
                   </span>
                 </div>
 
-                {photoError && <p className="text-sm font-medium text-crimson">{photoError}</p>}
+                {photoError && <p className="text-xs font-medium text-crimson">{photoError}</p>}
 
                 <div className="space-y-1.5">
-                  <p className="text-sm font-medium text-slate">Or pick a sample photo:</p>
-                  <div className="flex flex-wrap gap-2">
+                  <p className="text-sm font-semibold text-slate">Or pick a sample photo:</p>
+                  <div className="flex flex-wrap gap-1.5">
                     {SAMPLE_PHOTO_OPTIONS.map((opt) => (
                       <button
                         key={opt.id}
@@ -325,7 +327,7 @@ export function SellScreen() {
                           setPhotoInfo(`Sample ${opt.label} selected`);
                           setPhotoError('');
                         }}
-                        className="rounded border border-slate-muted bg-white px-2.5 py-1 text-xs font-medium text-ink hover:border-navy hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                        className="rounded border border-rule-strong bg-white px-2.5 py-1 text-xs font-medium text-ink hover:border-teal hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
                       >
                         {opt.label}
                       </button>
@@ -336,7 +338,7 @@ export function SellScreen() {
             </div>
           </div>
 
-          <div className="card-surface space-y-4 p-6">
+          <div className="card-surface space-y-4 border-t-[3px] border-t-navy p-5">
             <StepHeading
               number="03"
               title="Campus Meet-up & Senior Verification"
@@ -462,11 +464,11 @@ export function SellScreen() {
           </div>
         </div>
 
-        <aside className="space-y-6 lg:sticky lg:top-24 lg:col-span-4">
+        <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
           <div className="card-surface overflow-hidden">
             <div className="flex items-center justify-between border-b border-hairline bg-paper px-4 py-2.5">
-              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
-                <Eye className="h-3.5 w-3.5 text-navy" strokeWidth={1.75} aria-hidden="true" />
+              <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-wider text-slate">
+                <Eye className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} aria-hidden="true" />
                 Live Card Preview
               </span>
               <Badge status="Available" />
@@ -485,37 +487,39 @@ export function SellScreen() {
 
             <div className="space-y-3 p-4">
               <div className="space-y-1">
-                <div className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
+                <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
                   {getCategoryLabel(form.category)} · {user?.year} YR SENIOR
                 </div>
-                <h3 className="font-serif text-lg font-semibold text-ink">
+                <h3 className="font-serif text-lg font-semibold leading-snug text-ink">
                   {form.itemName.trim() || 'Untitled Academic Gear'}
                 </h3>
               </div>
 
-              <dl className="divide-y divide-hairline border-y border-hairline text-sm">
-                <div className="flex items-center justify-between gap-2 py-2">
-                  <dt className="text-slate">Branch &amp; Usage</dt>
-                  <dd className="font-medium text-ink">
+              <div className="card-stone grid grid-cols-2 gap-2 p-2.5 text-sm">
+                <div>
+                  <div className="font-mono text-xs uppercase text-slate">Branch &amp; Usage</div>
+                  <div className="mt-0.5 font-semibold text-ink">
                     {user?.branch} · {form.usage}
-                  </dd>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between gap-2 py-2">
-                  <dt className="text-slate">Meet-up Spot</dt>
-                  <dd className="inline-flex items-center gap-1 font-medium text-ink">
+                <div>
+                  <div className="font-mono text-xs uppercase text-slate">Meet-up Spot</div>
+                  <div className="mt-0.5 inline-flex items-center gap-1 font-medium text-ink">
                     <MapPin
-                      className="h-3.5 w-3.5 text-navy"
+                      className="h-3.5 w-3.5 text-teal"
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
                     <span>{form.meetUpSpot}</span>
-                  </dd>
+                  </div>
                 </div>
-              </dl>
+              </div>
 
               <div className="flex items-center justify-between gap-2 tabular-nums">
                 {isDonate ? (
-                  <Badge status="Donate" />
+                  <span className="rounded border border-emerald bg-emerald-tint px-2 py-0.5 font-mono text-xs font-medium text-emerald">
+                    ₹0 FREE
+                  </span>
                 ) : (
                   <div className="flex items-baseline gap-2">
                     <span className="font-mono text-lg font-medium text-ink">
@@ -529,7 +533,7 @@ export function SellScreen() {
                   </div>
                 )}
                 {previewSavings > 0 && (
-                  <span className="font-mono text-xs font-medium text-emerald">
+                  <span className="rounded border border-emerald bg-emerald-tint px-1.5 py-0.5 font-mono text-xs font-medium text-emerald">
                     SAVE {formatCurrency(previewSavings)}
                   </span>
                 )}
@@ -537,44 +541,44 @@ export function SellScreen() {
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-rule-strong pt-4">
-            <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+          <div className="card-surface space-y-3 border-t-[3px] border-t-navy p-4">
+            <div className="flex items-center gap-2 text-sm font-bold text-ink">
               <BadgeCheck className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
               <span>Senior Verification Summary</span>
             </div>
 
-            <dl className="divide-y divide-hairline border-y border-hairline text-sm">
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-slate">Portal Scope</dt>
-                <dd className="font-mono font-medium text-ink">{user?.gender} Portal Only</dd>
+            <div className="card-stone space-y-2 p-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate">Portal Scope</span>
+                <span className="font-mono font-medium text-ink">{user?.gender} Portal Only</span>
               </div>
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-slate">Reg&apos;d ID</dt>
-                <dd className="font-mono font-medium text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate">Reg&apos;d ID</span>
+                <span className="font-mono font-medium tabular-nums text-ink">
                   {form.sellerRegId || user?.regId}
-                </dd>
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-slate">Hall Ticket No.</dt>
-                <dd className="font-mono font-medium text-emerald">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate">Hall Ticket No.</span>
+                <span className="font-mono font-medium tabular-nums text-emerald">
                   {form.hallTicketNo || 'Required below'}
-                </dd>
+                </span>
               </div>
-              <div className="flex items-center justify-between gap-2 py-2">
-                <dt className="text-slate">Time Window</dt>
-                <dd className="font-mono text-xs font-medium text-ink">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-slate">Time Window</span>
+                <span className="font-mono text-xs font-medium text-ink">
                   {form.meetUpTime || 'TBD'}
-                </dd>
+                </span>
               </div>
-            </dl>
+            </div>
 
             {isHallTicketLocked ? (
-              <div className="inline-flex w-full items-center gap-1.5 border-l-2 border-emerald pl-2.5 font-mono text-xs font-medium text-emerald">
+              <div className="inline-flex w-full items-center gap-1.5 rounded border border-emerald bg-emerald-tint px-2.5 py-1.5 font-mono text-xs font-medium text-emerald">
                 <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>HALL TICKET VERIFIED &amp; LOCKED</span>
               </div>
             ) : (
-              <p className="text-sm text-slate-muted">
+              <p className="text-sm leading-relaxed text-slate-muted">
                 Your Hall Ticket locks permanently to your account after your first listing.
               </p>
             )}

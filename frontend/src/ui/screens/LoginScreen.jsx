@@ -1,6 +1,15 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { ShieldCheck, RotateCcw, ArrowRight, LogIn, ChevronDown, ChevronUp } from 'lucide-react';
+import {
+  ShieldCheck,
+  RotateCcw,
+  ArrowRight,
+  UserCheck,
+  Info,
+  LogIn,
+  ChevronDown,
+  ChevronUp,
+} from 'lucide-react';
 import { useApp } from '../../state/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { PortalTrustStrip } from '../components/PortalTrustStrip';
@@ -8,7 +17,6 @@ import { Button } from '../components/Button';
 import { TextInput } from '../components/FormField';
 import { ToastBanner } from '../components/ToastBanner';
 import { Badge } from '../components/Badge';
-import { DraftingBackdrop } from '../components/sketches/DraftingBackdrop';
 import { formatDate, normalizeRegId } from '../../lib/format';
 
 const DEMO_ROLE_HINTS = {
@@ -22,25 +30,6 @@ const DEMO_ROLE_HINTS = {
   usr_f_buyer2: '2nd Yr · Seller & Queue #2',
 };
 
-const PORTAL_RULES = [
-  {
-    heading: '1st Year Access',
-    body: "Browse & request with rostered Reg'd ID only (max 2 active queue slots).",
-  },
-  {
-    heading: '2nd–4th Year Sellers',
-    body: "Sell or ₹0 Donate gear using Reg'd ID + locked Hall Ticket verification.",
-  },
-  {
-    heading: 'FIFO & 4-Digit OTP',
-    body: 'Strict #1 seller lock with 48h timeout; 3 wrong OTPs enforce a 7-day request block.',
-  },
-  {
-    heading: 'Anti-Ragging Oversight',
-    body: 'Safety reports route to Faculty Admin case files with 2-month suspension powers.',
-  },
-];
-
 export function LoginScreen() {
   const { login, demoUsers, quickSwitchUser, resetDemoData } = useApp();
   const navigate = useNavigate();
@@ -53,7 +42,7 @@ export function LoginScreen() {
   const [infoMsg, setInfoMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [genderTab, setGenderTab] = useState('All');
-  const [showDemoList, setShowDemoList] = useState(true);
+  const [showDemoCreds, setShowDemoCreds] = useState(false);
   const [renderNow] = useState(() => Date.now());
 
   useEffect(() => {
@@ -111,11 +100,9 @@ export function LoginScreen() {
   );
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <DraftingBackdrop variant="login" />
-
-      <header className="relative z-10 border-b border-hairline bg-paper">
-        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-hairline bg-white">
+        <div className="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4">
           <Link
             to="/"
             className="flex items-center gap-3 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
@@ -125,7 +112,7 @@ export function LoginScreen() {
 
           <Link
             to="/admin"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-rule-strong bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <ShieldCheck className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
             <span>Faculty / Anti-Ragging Admin</span>
@@ -133,202 +120,261 @@ export function LoginScreen() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto w-full max-w-2xl flex-1 space-y-10 px-4 py-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-5 px-4 py-6">
         <PortalTrustStrip />
 
-        <div className="space-y-4">
-          <div>
-            <div className="flex items-center gap-2 font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
-              <LogIn className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              <span>Campus Student Portal</span>
-            </div>
-            <h1 className="mt-1 font-serif text-2xl font-semibold text-ink sm:text-3xl">
-              Student Sign In
-            </h1>
-            <div className="mt-2 h-[2px] w-14 bg-brass" aria-hidden="true" />
-            <p className="mt-2 text-sm text-slate">
-              Enter your 12-character NEC Registration ID and passkey.
-            </p>
+        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
+          <div className="flex flex-col gap-4 lg:col-span-5">
+            <section className="card-surface space-y-5 border-t-[3px] border-t-navy p-6">
+              <div className="flex items-center gap-3 border-b border-hairline pb-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-teal">
+                  <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </div>
+                <div>
+                  <h1 className="font-serif text-2xl font-semibold leading-tight text-ink">
+                    Student Sign In
+                  </h1>
+                  <p className="mt-0.5 text-sm text-slate">
+                    Enter your 12-character NEC Registration ID and passkey.
+                  </p>
+                </div>
+              </div>
+
+              {serverError && (
+                <ToastBanner
+                  type="error"
+                  message={serverError}
+                  onDismiss={() => setServerError('')}
+                />
+              )}
+              {infoMsg && (
+                <ToastBanner type="success" message={infoMsg} onDismiss={() => setInfoMsg('')} />
+              )}
+
+              <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+                <TextInput
+                  id="login-regid"
+                  label="Registration ID (12 characters)"
+                  required
+                  maxLength={12}
+                  placeholder="e.g. 22NEC0000501"
+                  className="font-mono tracking-wide"
+                  value={regId}
+                  onChange={(e) => setRegId(normalizeRegId(e.target.value))}
+                  helper={`12 characters only (${regId.length}/12)`}
+                  error={fieldErrors.regId}
+                  autoComplete="username"
+                />
+                <TextInput
+                  id="login-passkey"
+                  label="Passkey"
+                  type="password"
+                  required
+                  placeholder="Minimum 6 characters"
+                  value={passkey}
+                  onChange={(e) => setPasskey(e.target.value)}
+                  error={fieldErrors.passkey}
+                  autoComplete="current-password"
+                />
+
+                <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
+                  <span>Sign In to Campus Portal</span>
+                  <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                </Button>
+              </form>
+
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-sm">
+                <Link
+                  to="/forgot-passkey"
+                  className="font-semibold text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                >
+                  Forgot Passkey?
+                </Link>
+                <Link
+                  to="/signup"
+                  className="font-semibold text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                >
+                  New student? Create account
+                </Link>
+              </div>
+            </section>
+
+            <section className="card-surface space-y-3 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                  <Info
+                    className="h-4 w-4 shrink-0 text-navy"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <span>Campus Portal &amp; Demo Rules</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoCreds((prev) => !prev)}
+                  className="inline-flex items-center gap-1 rounded border border-rule-strong bg-paper px-2.5 py-1 font-mono text-xs font-medium text-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                  aria-expanded={showDemoCreds}
+                >
+                  <span>Prototype Demo Credentials</span>
+                  {showDemoCreds ? (
+                    <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+                <div className="card-stone space-y-1 p-3">
+                  <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
+                    1st Year Access
+                  </div>
+                  <p className="leading-relaxed text-slate">
+                    Browse &amp; request with Reg&apos;d ID only (max 2 active queue slots).
+                  </p>
+                </div>
+                <div className="card-stone space-y-1 p-3">
+                  <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
+                    2nd–4th Year Sellers
+                  </div>
+                  <p className="leading-relaxed text-slate">
+                    Sell or ₹0 Donate gear using Reg&apos;d ID + Hall Ticket verification.
+                  </p>
+                </div>
+                <div className="card-stone space-y-1 p-3">
+                  <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
+                    FIFO &amp; 4-Digit OTP
+                  </div>
+                  <p className="leading-relaxed text-slate">
+                    Strict #1 seller lock; 3 wrong OTPs enforce a 7-day request block.
+                  </p>
+                </div>
+                <div className="card-stone space-y-1 p-3">
+                  <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
+                    Anti-Ragging Oversight
+                  </div>
+                  <p className="leading-relaxed text-slate">
+                    Safety reports route to Faculty Admin with 2-month suspension powers.
+                  </p>
+                </div>
+              </div>
+
+              {showDemoCreds && (
+                <div className="card-stone flex flex-wrap items-center justify-between gap-2 p-3 text-sm text-ink">
+                  <div>
+                    <span className="font-semibold">Student Passkey:</span>{' '}
+                    <code className="rounded border border-hairline bg-white px-1.5 py-0.5 font-mono font-medium">
+                      nec123
+                    </code>
+                  </div>
+                  <div>
+                    <span className="font-semibold">Faculty Admin PIN:</span>{' '}
+                    <code className="rounded border border-hairline bg-white px-1.5 py-0.5 font-mono font-medium">
+                      2026
+                    </code>
+                  </div>
+                </div>
+              )}
+            </section>
           </div>
 
-          <section className="card-surface space-y-5 p-6">
-            {serverError && (
-              <ToastBanner
-                type="error"
-                message={serverError}
-                onDismiss={() => setServerError('')}
-              />
-            )}
-            {infoMsg && (
-              <ToastBanner type="success" message={infoMsg} onDismiss={() => setInfoMsg('')} />
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-              <TextInput
-                id="login-regid"
-                label="Registration ID (12 characters)"
-                required
-                maxLength={12}
-                placeholder="e.g. 22NEC0000501"
-                className="font-mono tracking-wide"
-                value={regId}
-                onChange={(e) => setRegId(normalizeRegId(e.target.value))}
-                helper={`12 characters only (${regId.length}/12)`}
-                error={fieldErrors.regId}
-                autoComplete="username"
-              />
-              <TextInput
-                id="login-passkey"
-                label="Passkey"
-                type="password"
-                required
-                placeholder="Minimum 6 characters"
-                value={passkey}
-                onChange={(e) => setPasskey(e.target.value)}
-                error={fieldErrors.passkey}
-                autoComplete="current-password"
-              />
-
-              <Button type="submit" variant="primary" size="lg" fullWidth loading={submitting}>
-                <span>Sign In to Campus Portal</span>
-                <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+          <section className="card-surface space-y-4 border-t-[3px] border-t-navy p-6 lg:col-span-7">
+            <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+              <div className="min-w-0 space-y-1">
+                <div className="flex items-center gap-2">
+                  <UserCheck
+                    className="h-4 w-4 shrink-0 text-teal"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <h2 className="font-serif text-xl font-semibold text-ink">
+                    Prototype Demo Quick-Switch
+                  </h2>
+                </div>
+                <p className="text-sm text-slate">
+                  One-tap sign in across Seller, Buyers #1 &amp; #2, and both gender portals
+                  (passkey:{' '}
+                  <code className="rounded border border-hairline bg-paper px-1.5 py-0.5 font-mono text-xs text-ink">
+                    nec123
+                  </code>
+                  ).
+                </p>
+              </div>
+              <Button variant="secondary" size="sm" onClick={handleResetDemo} className="shrink-0">
+                <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                Reset Sample Data
               </Button>
-            </form>
+            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-sm">
-              <Link
-                to="/forgot-passkey"
-                className="font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-              >
-                Forgot Passkey?
-              </Link>
-              <Link
-                to="/signup"
-                className="font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-              >
-                New student? Create account
-              </Link>
+            <div className="flex items-center gap-1.5 border-b border-hairline pb-3">
+              {['All', 'Male', 'Female'].map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setGenderTab(tab)}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
+                    genderTab === tab ? 'bg-navy text-white' : 'bg-paper text-slate hover:text-ink'
+                  }`}
+                >
+                  {tab === 'All' ? `All (${demoUsers.length})` : `${tab} Portal`}
+                </button>
+              ))}
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              {filteredDemoUsers.map((u) => {
+                const isSuspended =
+                  u.suspendedUntil && new Date(u.suspendedUntil).getTime() > renderNow;
+                const initials = u.fullName
+                  .split(' ')
+                  .map((p) => p[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
+                const roleHint =
+                  DEMO_ROLE_HINTS[u.id] ||
+                  (u.year === '1st' ? 'Buyer-only (1st Year)' : 'Seller & Buyer');
+
+                return (
+                  <button
+                    key={u.id}
+                    type="button"
+                    onClick={() => handleQuickSwitch(u.id)}
+                    className="flex h-full flex-col justify-between rounded-lg border border-hairline bg-white p-3.5 text-left transition-colors duration-150 hover:border-teal hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+                  >
+                    <div className="flex w-full items-start justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-hairline bg-paper font-mono text-xs font-medium text-navy">
+                          {initials}
+                        </span>
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-ink">
+                            {u.fullName}
+                          </div>
+                          <div className="truncate font-mono text-xs font-medium tabular-nums text-slate">
+                            {u.regId} · {u.year} Yr {u.branch}
+                          </div>
+                        </div>
+                      </div>
+
+                      {isSuspended ? (
+                        <Badge status="Suspended" />
+                      ) : (
+                        <span className="shrink-0 rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium uppercase text-slate">
+                          {u.gender}
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-2 w-full truncate pl-10 text-sm text-slate-muted">
+                      {isSuspended ? `Blocked until ${formatDate(u.suspendedUntil)}` : roleHint}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </section>
         </div>
-
-        <section aria-label="Prototype Demo Quick-Switch" className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
-            <button
-              type="button"
-              onClick={() => setShowDemoList((prev) => !prev)}
-              aria-expanded={showDemoList}
-              className="inline-flex items-center gap-2 text-left font-serif text-xl font-semibold text-ink hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-            >
-              <span>Prototype Demo Credentials &amp; Quick-Switch</span>
-              {showDemoList ? (
-                <ChevronUp className="h-4 w-4 text-slate" strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <ChevronDown className="h-4 w-4 text-slate" strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-
-            <Button variant="secondary" size="sm" onClick={handleResetDemo}>
-              <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Reset Sample Data
-            </Button>
-          </div>
-
-          {showDemoList && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate">
-                <span>
-                  Student Passkey: <code className="font-mono font-medium text-ink">nec123</code>
-                </span>
-                <span>
-                  Faculty Admin PIN: <code className="font-mono font-medium text-ink">2026</code>
-                </span>
-              </div>
-
-              <div className="flex items-center gap-5 border-b border-hairline">
-                {['All', 'Male', 'Female'].map((tab) => (
-                  <button
-                    key={tab}
-                    type="button"
-                    onClick={() => setGenderTab(tab)}
-                    className={`border-b-2 pb-2 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
-                      genderTab === tab
-                        ? 'border-teal text-ink'
-                        : 'border-transparent text-slate hover:text-ink'
-                    }`}
-                  >
-                    {tab === 'All' ? `All (${demoUsers.length})` : `${tab} Portal`}
-                  </button>
-                ))}
-              </div>
-
-              <div className="divide-y divide-hairline border-b border-hairline">
-                {filteredDemoUsers.map((u) => {
-                  const isSuspended =
-                    u.suspendedUntil && new Date(u.suspendedUntil).getTime() > renderNow;
-                  const roleHint =
-                    DEMO_ROLE_HINTS[u.id] ||
-                    (u.year === '1st' ? 'Buyer-only (1st Year)' : 'Seller & Buyer');
-
-                  return (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => handleQuickSwitch(u.id)}
-                      className="flex w-full flex-wrap items-center justify-between gap-3 px-2 py-3 text-left transition-colors duration-150 hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-                    >
-                      <div className="min-w-0 space-y-0.5">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="text-base font-medium text-ink">{u.fullName}</span>
-                          <span className="font-mono text-xs text-slate">
-                            {u.regId} · {u.year} Yr {u.branch}
-                          </span>
-                        </div>
-                        <div className="text-sm text-slate-muted">
-                          {isSuspended ? `Blocked until ${formatDate(u.suspendedUntil)}` : roleHint}
-                        </div>
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-2">
-                        {isSuspended ? (
-                          <Badge status="Suspended" />
-                        ) : (
-                          <span className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
-                            {u.gender}
-                          </span>
-                        )}
-                        <ArrowRight
-                          className="h-4 w-4 text-teal"
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </section>
-
-        <section aria-label="Campus Portal Rules" className="space-y-3">
-          <h2 className="font-serif text-xl font-semibold text-ink">Campus Governance Rules</h2>
-          <div className="grid grid-cols-1 border-y border-hairline sm:grid-cols-2">
-            {PORTAL_RULES.map((rule, idx) => (
-              <div
-                key={rule.heading}
-                className={`space-y-1 py-4 ${
-                  idx % 2 === 0 ? 'sm:border-r sm:border-hairline sm:pr-6' : 'sm:pl-6'
-                } ${idx < 2 ? 'border-b border-hairline' : 'border-b border-hairline last:border-b-0 sm:border-b-0'}`}
-              >
-                <div className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
-                  {rule.heading}
-                </div>
-                <p className="text-sm text-slate">{rule.body}</p>
-              </div>
-            ))}
-          </div>
-        </section>
       </main>
     </div>
   );

@@ -34,7 +34,7 @@ export function ListingCard({ listing, queueCount = 0 }) {
   return (
     <Link
       to={`/item/${listing.id}`}
-      className="card-interactive group flex flex-col overflow-hidden transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:ring-offset-2 focus-visible:ring-offset-vellum"
+      className="card-interactive group flex flex-col overflow-hidden transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
     >
       <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-hairline bg-paper">
         <img
@@ -44,7 +44,7 @@ export function ListingCard({ listing, queueCount = 0 }) {
           loading="lazy"
         />
         <div className="absolute left-2.5 top-2.5">
-          <span className="inline-flex items-center rounded border border-navy bg-white px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
+          <span className="inline-flex items-center rounded border border-navy bg-white px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wider text-navy">
             {listing.sellerBranch}
           </span>
         </div>
@@ -55,43 +55,51 @@ export function ListingCard({ listing, queueCount = 0 }) {
 
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 font-mono text-xs uppercase tracking-[0.08em]">
-            <span className="inline-flex items-center gap-1 text-navy">
+          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate">
+            <span className="inline-flex items-center gap-1 uppercase tracking-wider text-navy">
               <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               {getCategoryLabel(listing.category)}
             </span>
-            <span className="text-slate">{listing.sellerYear} YR SENIOR</span>
+            <span className="font-mono text-xs uppercase text-slate">
+              {listing.sellerYear} YR SENIOR
+            </span>
           </div>
-          <h3 className="line-clamp-2 font-serif text-lg font-semibold text-ink group-hover:text-teal">
+          <h3 className="line-clamp-2 font-serif text-lg font-semibold leading-snug text-ink group-hover:text-teal">
             {listing.itemName}
           </h3>
         </div>
 
         <div className="space-y-3">
-          <dl className="divide-y divide-hairline border-y border-hairline text-sm">
-            <div className="flex items-center justify-between gap-2 py-2">
-              <dt className="text-slate">Branch &amp; Usage</dt>
-              <dd className="truncate font-medium text-ink">
+          <div className="grid grid-cols-2 gap-2 rounded-lg border border-hairline bg-paper p-2.5 text-sm">
+            <div className="min-w-0">
+              <div className="font-mono text-xs uppercase tracking-wider text-slate">
+                Branch &amp; Usage
+              </div>
+              <div className="mt-0.5 truncate font-semibold text-ink">
                 {listing.sellerBranch} · {listing.usage}
-              </dd>
+              </div>
             </div>
-            <div className="flex items-center justify-between gap-2 py-2">
-              <dt className="text-slate">Meet-up Spot</dt>
-              <dd className="inline-flex min-w-0 items-center gap-1 font-medium text-ink">
+            <div className="min-w-0">
+              <div className="font-mono text-xs uppercase tracking-wider text-slate">
+                Meet-up Spot
+              </div>
+              <div className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate font-medium text-ink">
                 <MapPin
-                  className="h-3.5 w-3.5 shrink-0 text-navy"
+                  className="h-3.5 w-3.5 shrink-0 text-teal"
                   strokeWidth={1.75}
                   aria-hidden="true"
                 />
                 <span className="truncate">{listing.meetUpSpot || 'Campus Spot (On Lock)'}</span>
-              </dd>
+              </div>
             </div>
-          </dl>
+          </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center justify-between gap-2">
             <div className="flex items-baseline gap-2 tabular-nums">
               {isDonate ? (
-                <Badge status="Donate" />
+                <span className="inline-flex items-center rounded border border-emerald bg-emerald-tint px-2 py-0.5 font-mono text-xs font-medium text-emerald">
+                  ₹0 FREE
+                </span>
               ) : (
                 <>
                   <span className="font-mono text-lg font-medium text-ink">
@@ -106,11 +114,13 @@ export function ListingCard({ listing, queueCount = 0 }) {
               )}
             </div>
 
-            <div className="flex items-center gap-2 font-mono text-xs text-slate">
+            <div className="flex items-center gap-1.5">
               {!isDonate && savings > 0 && (
-                <span className="font-medium text-emerald">SAVE {formatCurrency(savings)}</span>
+                <span className="rounded border border-emerald bg-emerald-tint px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-emerald">
+                  SAVE {formatCurrency(savings)}
+                </span>
               )}
-              <span className="inline-flex items-center gap-1">
+              <span className="inline-flex items-center gap-1 rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-slate">
                 <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 {queueCount} IN QUEUE
               </span>
@@ -119,12 +129,12 @@ export function ListingCard({ listing, queueCount = 0 }) {
 
           <div className="pt-1">
             {isLocked ? (
-              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-muted bg-paper px-3 py-2 text-sm font-medium text-slate">
+              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rule-strong bg-paper px-3 py-2 text-sm font-semibold text-slate">
                 <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>Locked — View Queue Status</span>
               </span>
             ) : (
-              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-navy bg-navy px-3 py-2 text-sm font-medium text-white group-hover:bg-navy-hover">
+              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-navy bg-navy px-3 py-2 text-sm font-semibold text-white group-hover:bg-navy-hover">
                 <span>Request Item</span>
                 <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               </span>

@@ -17,7 +17,7 @@ const VARIANT_CLASSES = {
 };
 
 const SIZE_CLASSES = {
-  sm: 'px-3 py-1.5 text-sm',
+  sm: 'px-3 py-1.5 text-xs',
   md: 'px-4 py-2 text-sm',
   lg: 'px-5 py-2.5 text-sm',
 };
@@ -39,7 +39,7 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-150',
         'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,

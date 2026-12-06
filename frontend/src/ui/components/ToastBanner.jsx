@@ -21,7 +21,7 @@ export function ToastBanner({ type = 'info', message, onDismiss, className = '' 
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
+      className={`flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm ${
         STYLES[type] || STYLES.info
       } ${className}`}
     >

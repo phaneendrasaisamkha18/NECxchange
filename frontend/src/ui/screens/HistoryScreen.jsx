@@ -33,12 +33,12 @@ import { ToastBanner } from '../components/ToastBanner';
 function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
   const slots = [1, 2, 3];
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-y border-hairline py-2.5">
-      <div className="flex flex-wrap items-center gap-3">
-        <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
+    <div className="card-stone flex flex-wrap items-center justify-between gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-xs font-medium uppercase tracking-wider text-slate">
           FIFO Queue Tracker
         </span>
-        <div className="flex items-center gap-2 font-mono text-xs">
+        <div className="flex items-center gap-1.5">
           {slots.map((pos) => {
             const isMine = pos === currentRank;
             const isOccupied = pos <= Math.max(totalInQueue, currentRank);
@@ -46,14 +46,14 @@ function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
             return (
               <span
                 key={pos}
-                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-medium ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-xs font-medium tabular-nums ${
                   lockedSlot
                     ? 'border-amber bg-amber-tint text-amber'
                     : isMine
                       ? 'border-navy bg-navy text-white'
                       : isOccupied
-                        ? 'border-slate-muted bg-white text-ink'
-                        : 'border-hairline bg-paper text-slate'
+                        ? 'border-rule-strong bg-white text-ink'
+                        : 'border-hairline bg-white text-slate'
                 }`}
               >
                 <span>#{pos}</span>
@@ -63,7 +63,7 @@ function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
             );
           })}
           {Math.max(totalInQueue, currentRank) > 3 && (
-            <span className="font-mono text-xs text-slate">
+            <span className="font-mono text-xs font-medium text-slate">
               +{Math.max(totalInQueue, currentRank) - 3} more
             </span>
           )}
@@ -214,7 +214,7 @@ export function HistoryScreen() {
       ) : error ? (
         <ErrorState message={error} onRetry={() => loadHistory(false)} />
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-5">
           {feedback.message && (
             <ToastBanner
               type={feedback.type}
@@ -223,7 +223,7 @@ export function HistoryScreen() {
             />
           )}
 
-          <div className="flex flex-wrap items-center gap-6 border-b border-hairline">
+          <div className="card-surface inline-flex flex-wrap items-center gap-1.5 p-2">
             {tabs.map((tab) => {
               const TabIcon = tab.icon;
               return (
@@ -231,13 +231,13 @@ export function HistoryScreen() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-2 whitespace-nowrap border-b-2 pb-3 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
                     activeTab === tab.id
-                      ? 'border-teal text-ink'
-                      : 'border-transparent text-slate hover:text-ink'
+                      ? 'bg-navy text-white'
+                      : 'text-slate hover:bg-paper hover:text-ink'
                   }`}
                 >
-                  <TabIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                  <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -245,7 +245,7 @@ export function HistoryScreen() {
           </div>
 
           {activeTab === 'requests' && (
-            <div className="space-y-10">
+            <div className="space-y-6">
               {requestsCount === 0 ? (
                 <EmptyState
                   icon={HistoryIcon}
@@ -257,54 +257,55 @@ export function HistoryScreen() {
               ) : (
                 <>
                   {history.lockedMeetups.length > 0 && (
-                    <section className="space-y-5">
-                      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-amber">
-                        Seller Lock Active · Ready for 4-Digit OTP Handover (
-                        {history.lockedMeetups.length})
-                      </h2>
-                      <div className="divide-y divide-rule-strong border-y border-rule-strong">
+                    <section className="space-y-3">
+                      <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-amber">
+                          Seller Lock Active · Ready for 4-Digit OTP Handover (
+                          {history.lockedMeetups.length})
+                        </h2>
+                      </div>
+                      <div className="space-y-3">
                         {history.lockedMeetups.map(({ request, listing, sellerReportInfo }) => {
                           const reported = alreadyReportedListingIds.has(
                             `${listing.id}:${sellerReportInfo.id}`
                           );
                           return (
-                            <article key={request.id} className="space-y-4 py-6">
+                            <div
+                              key={request.id}
+                              className="card-surface space-y-4 border-t-[3px] border-t-navy p-5"
+                            >
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="space-y-1">
-                                  <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
-                                    <span className="font-medium text-amber">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded border border-amber bg-amber-tint px-2 py-0.5 font-mono text-xs font-medium uppercase text-amber">
                                       RANK #{request.position} · SELLER LOCK
                                     </span>
-                                    <span className="text-slate">
-                                      · {getCategoryLabel(listing.category)}
+                                    <span className="font-mono text-xs text-slate">
+                                      {getCategoryLabel(listing.category)}
                                     </span>
                                   </div>
                                   <Link
                                     to={`/item/${listing.id}`}
-                                    className="block font-serif text-xl font-semibold text-navy hover:text-teal hover:underline"
+                                    className="block font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
                                   >
                                     {listing.itemName}
                                   </Link>
-                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate">
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-slate">
                                     <span>
                                       Seller:{' '}
-                                      <strong className="font-medium text-ink">
-                                        {listing.sellerName}
-                                      </strong>{' '}
+                                      <strong className="text-ink">{listing.sellerName}</strong>{' '}
                                       <span className="font-mono text-xs">
                                         ({listing.sellerPhone})
                                       </span>
                                     </span>
                                     <span className="inline-flex items-center gap-1">
                                       <MapPin
-                                        className="h-4 w-4 text-navy"
+                                        className="h-3.5 w-3.5 text-teal"
                                         strokeWidth={1.75}
                                         aria-hidden="true"
                                       />
-                                      <strong className="font-medium text-ink">
-                                        {listing.meetUpSpot}
-                                      </strong>{' '}
-                                      ({listing.meetUpTime})
+                                      <strong className="text-ink">{listing.meetUpSpot}</strong> (
+                                      {listing.meetUpTime})
                                     </span>
                                   </div>
                                 </div>
@@ -331,8 +332,8 @@ export function HistoryScreen() {
                               {listing.otpCode ? (
                                 <OtpBanner listing={listing} />
                               ) : (
-                                <div className="flex items-center justify-between gap-3 border-l-2 border-amber bg-amber-tint px-4 py-3 text-sm text-amber">
-                                  <div className="flex items-center gap-2">
+                                <div className="flex items-center justify-between gap-3 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
+                                  <div className="flex items-center gap-2 text-amber">
                                     <KeyRound
                                       className="h-4 w-4 shrink-0"
                                       strokeWidth={1.75}
@@ -345,22 +346,22 @@ export function HistoryScreen() {
                                   </div>
                                   <Link
                                     to={`/item/${listing.id}`}
-                                    className="shrink-0 font-medium text-teal hover:underline"
+                                    className="shrink-0 font-semibold text-teal hover:underline"
                                   >
                                     View Item
                                   </Link>
                                 </div>
                               )}
 
-                              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                                <div className="flex items-center gap-4">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
+                                <div className="flex items-center gap-3">
                                   <Link
                                     to={`/item/${listing.id}`}
-                                    className="inline-flex items-center gap-1 text-sm font-medium text-teal hover:underline"
+                                    className="inline-flex items-center gap-1 text-sm font-semibold text-teal hover:underline"
                                   >
                                     <span>Open Listing &amp; Queue</span>
                                     <ArrowRight
-                                      className="h-4 w-4"
+                                      className="h-3.5 w-3.5"
                                       strokeWidth={1.75}
                                       aria-hidden="true"
                                     />
@@ -405,7 +406,7 @@ export function HistoryScreen() {
                                   )}
                                 </div>
                               </div>
-                            </article>
+                            </div>
                           );
                         })}
                       </div>
@@ -413,26 +414,29 @@ export function HistoryScreen() {
                   )}
 
                   {history.activeQueues.length > 0 && (
-                    <section className="space-y-4">
-                      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
+                    <section className="space-y-3">
+                      <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
                         Active FIFO Queue Positions ({history.activeQueues.length})
                       </h2>
-                      <div className="divide-y divide-hairline border-y border-hairline">
+                      <div className="space-y-3">
                         {history.activeQueues.map(({ request, listing, sellerReportInfo }) => {
                           const reported = alreadyReportedListingIds.has(
                             `${listing.id}:${sellerReportInfo.id}`
                           );
                           return (
-                            <article key={request.id} className="space-y-3 py-5">
+                            <div
+                              key={request.id}
+                              className="card-surface space-y-3 border-l-[3px] border-l-navy p-4 sm:p-5"
+                            >
                               <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="space-y-1">
+                                <div>
                                   <Link
                                     to={`/item/${listing.id}`}
                                     className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
                                   >
                                     {listing.itemName}
                                   </Link>
-                                  <div className="font-mono text-xs text-slate">
+                                  <div className="mt-0.5 font-mono text-xs tabular-nums text-slate">
                                     RANK <strong>#{request.position}</strong> ·{' '}
                                     {listing.mode === 'Donate'
                                       ? '₹0 FREE'
@@ -473,7 +477,7 @@ export function HistoryScreen() {
                                 currentRank={request.position}
                                 totalInQueue={request.position}
                               />
-                            </article>
+                            </div>
                           );
                         })}
                       </div>
@@ -481,18 +485,21 @@ export function HistoryScreen() {
                   )}
 
                   {history.completedPurchases.length > 0 && (
-                    <section className="space-y-4">
-                      <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-emerald">
+                    <section className="space-y-3">
+                      <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-emerald">
                         Completed Handover Summary Cards ({history.completedPurchases.length})
                       </h2>
-                      <div className="space-y-4">
+                      <div className="space-y-3">
                         {history.completedPurchases.map(
                           ({ request, listing, sellerReportInfo }) => {
                             const reported = alreadyReportedListingIds.has(
                               `${listing.id}:${sellerReportInfo.id}`
                             );
                             return (
-                              <div key={request.id} className="card-surface space-y-3 p-5">
+                              <div
+                                key={request.id}
+                                className="card-surface space-y-3 border-l-[3px] border-l-emerald p-4"
+                              >
                                 <div className="flex flex-wrap items-center justify-between gap-3">
                                   <div className="space-y-1">
                                     <div className="flex items-center gap-2">
@@ -508,7 +515,7 @@ export function HistoryScreen() {
                                         {listing.itemName}
                                       </Link>
                                     </div>
-                                    <div className="font-mono text-xs text-slate">
+                                    <div className="font-mono text-xs tabular-nums text-slate">
                                       FROM {listing.sellerName} ·{' '}
                                       {listing.mode === 'Donate'
                                         ? '₹0 DONATION'
@@ -561,7 +568,7 @@ export function HistoryScreen() {
                   }
                 />
               ) : (
-                <div className="divide-y divide-rule-strong border-y border-rule-strong">
+                <div className="space-y-3">
                   {history.myListings.map((listing) => {
                     const targetBuyer = listing.lockedBuyer || listing.completedBuyer;
                     const reported =
@@ -571,16 +578,21 @@ export function HistoryScreen() {
                     const isLocked = listing.status === 'Fixed/Locked';
 
                     return (
-                      <article key={listing.id} className="space-y-4 py-6">
+                      <div
+                        key={listing.id}
+                        className={`card-surface border-t-[3px] ${
+                          isCompleted ? 'border-t-emerald' : 'border-t-navy'
+                        } space-y-3 p-4 sm:p-5`}
+                      >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
                             <Link
                               to={`/item/${listing.id}`}
-                              className="font-serif text-xl font-semibold text-navy hover:text-teal hover:underline"
+                              className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
                             >
                               {listing.itemName}
                             </Link>
-                            <div className="font-mono text-xs text-slate">
+                            <div className="font-mono text-xs tabular-nums text-slate">
                               {listing.mode === 'Donate'
                                 ? '₹0 FREE (DONATION)'
                                 : formatCurrency(listing.price)}{' '}
@@ -604,19 +616,19 @@ export function HistoryScreen() {
                         )}
 
                         {isLocked && listing.lockedBuyer && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-amber bg-amber-tint px-4 py-3 text-sm">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
                             <div className="space-y-0.5">
-                              <div className="font-semibold text-amber">
+                              <div className="font-bold text-amber">
                                 Seller Lock on #1: {listing.lockedBuyer.name} (
                                 {listing.lockedBuyer.year} Yr {listing.lockedBuyer.branch})
                               </div>
-                              <div className="font-mono text-xs text-amber">
+                              <div className="font-mono text-xs tabular-nums text-amber">
                                 {listing.otpPending
                                   ? `4-DIGIT OTP ACTIVE · ${formatCountdown(listing.otpExpiresAt)} LEFT · ATTEMPTS ${listing.otpAttempts || 0}/3`
                                   : 'Open listing to send 4-digit handover OTP (10m timer)'}
                               </div>
                             </div>
-                            <span className="inline-flex items-center gap-1 font-mono text-xs font-medium text-amber">
+                            <span className="inline-flex items-center gap-1 rounded border border-amber bg-white px-2 py-1 font-mono text-xs font-medium text-amber">
                               <AlertTriangle
                                 className="h-3.5 w-3.5"
                                 strokeWidth={1.75}
@@ -628,9 +640,9 @@ export function HistoryScreen() {
                         )}
 
                         {isCompleted && (
-                          <div className="space-y-3">
-                            <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-emerald pl-3.5 text-sm">
-                              <div className="flex items-center gap-2 font-mono text-xs font-medium text-emerald">
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald bg-emerald-tint p-3 text-xs">
+                              <div className="flex items-center gap-2 font-mono font-medium text-emerald">
                                 <CheckCircle2
                                   className="h-4 w-4 shrink-0"
                                   strokeWidth={1.75}
@@ -643,7 +655,7 @@ export function HistoryScreen() {
                                     : ''}
                                 </span>
                               </div>
-                              <span className="font-mono text-xs text-slate">
+                              <span className="font-mono text-xs tabular-nums text-slate">
                                 {formatDateTime(listing.completedAt)}
                               </span>
                             </div>
@@ -654,17 +666,21 @@ export function HistoryScreen() {
                           </div>
                         )}
 
-                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
                           <Link
                             to={`/item/${listing.id}`}
-                            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:underline"
+                            className="inline-flex items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
                           >
                             <span>
                               {isLocked
                                 ? 'Complete Inspection & Verify OTP'
                                 : 'Manage Queue & Details'}
                             </span>
-                            <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+                            <ArrowRight
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
                           </Link>
 
                           <div className="flex items-center gap-2">
@@ -699,7 +715,7 @@ export function HistoryScreen() {
                             )}
                           </div>
                         </div>
-                      </article>
+                      </div>
                     );
                   })}
                 </div>
@@ -708,28 +724,28 @@ export function HistoryScreen() {
           )}
 
           {activeTab === 'alerts' && (
-            <section className="space-y-4">
+            <section className="space-y-3">
               <div className="flex items-center gap-2">
                 <Bell className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-                <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
+                <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-slate">
                   Portal Notifications ({notifications.length})
                 </h2>
               </div>
               {notifications.length === 0 ? (
                 <EmptyState title="No notifications yet" />
               ) : (
-                <div className="divide-y divide-hairline border-y border-hairline">
+                <div className="space-y-2">
                   {notifications.map((n) => (
                     <div
                       key={n.id}
-                      className={`flex items-start justify-between gap-4 py-3.5 ${
-                        !n.read ? 'border-l-2 border-teal pl-3' : ''
+                      className={`card-surface flex items-start justify-between gap-3 p-3.5 ${
+                        !n.read ? 'border-l-[3px] border-l-teal bg-paper' : ''
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <div className="text-sm font-semibold text-ink">{n.title}</div>
+                        <div className="text-sm font-bold text-ink">{n.title}</div>
                         <p className="text-sm text-slate">{n.message}</p>
-                        <div className="font-mono text-xs text-slate-muted">
+                        <div className="font-mono text-xs tabular-nums text-slate-muted">
                           {formatDateTime(n.createdAt)}
                         </div>
                       </div>

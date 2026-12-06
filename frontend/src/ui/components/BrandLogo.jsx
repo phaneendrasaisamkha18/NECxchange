@@ -63,7 +63,7 @@ export function ExchangeXMark({ height = 46 }) {
   );
 }
 
-export function BrandEmblem({ size = 34 }) {
+export function BrandEmblem({ size = 36 }) {
   return (
     <div
       style={{ width: size, height: size }}
@@ -78,20 +78,22 @@ export function BrandEmblem({ size = 34 }) {
 export function BrandLogo({ variant = 'nav', slogan, subtitle }) {
   if (variant === 'hero') {
     return (
-      <div className="flex select-none flex-col items-start text-left">
-        <div className="inline-flex items-center leading-none">
-          <span className="font-serif text-hero font-semibold tracking-[-0.01em] text-navy sm:text-4xl">
+      <div className="flex select-none flex-col items-center text-center">
+        <div className="inline-flex items-center justify-center leading-none">
+          <span className="font-serif text-4xl font-bold tracking-tight text-navy sm:text-5xl">
             NEC
           </span>
-          <span className="-mx-0.5 inline-flex translate-y-[3px] items-center">
-            <ExchangeXMark height={46} />
+          <span className="-mx-0.5 inline-flex translate-y-[4px] items-center">
+            <ExchangeXMark height={50} />
           </span>
-          <span className="font-serif text-hero font-semibold tracking-[-0.01em] text-navy sm:text-4xl">
+          <span className="font-serif text-4xl font-bold tracking-tight text-navy sm:text-5xl">
             change
           </span>
         </div>
         {slogan && (
-          <p className="mt-2 font-serif text-lg font-medium italic text-slate">{slogan}</p>
+          <p className="mt-1.5 font-serif text-base font-medium italic text-teal sm:text-lg">
+            {slogan}
+          </p>
         )}
       </div>
     );
@@ -101,7 +103,7 @@ export function BrandLogo({ variant = 'nav', slogan, subtitle }) {
     <div className="flex min-w-0 items-center gap-2.5">
       <BrandEmblem size={34} />
       <div className="min-w-0">
-        <div className="truncate font-serif text-lg font-semibold tracking-[-0.01em] text-ink">
+        <div className="truncate font-serif text-base font-bold tracking-tight text-ink sm:text-lg">
           NECxchange
         </div>
         {subtitle && <div className="truncate text-xs text-slate">{subtitle}</div>}

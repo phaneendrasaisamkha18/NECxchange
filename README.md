@@ -85,8 +85,8 @@ NECxchange/
         ├── state/
         │   └── AppContext.jsx             # Central React Context store (calls src/services/ only)
         └── ui/
-            ├── components/                # Shared accessible UI primitives, BrandLogo & sketches/
-            └── screens/                   # Student & Faculty editorial screens
+            ├── components/                # Shared accessible UI primitives, BrandLogo & ListingCard
+            └── screens/                   # Student & Faculty screens (prototype card layout)
 ```
 
 ### Cloud & Live Backend Readiness
@@ -188,21 +188,11 @@ Semantic status pairs (`>= 4.5:1` WCAG AA contrast):
 - **Amber:** `#92400E` on `#FEFCE8` (`LOCKED`, `OTP`)
 - **Crimson:** `#B91C1C` on `#FEF2F2` (`HIGH`, `SUSPENDED`)
 
-### Typography & Type Scale (`frontend/index.html` + `tailwind.config.js`)
-- **Headings (`serif`):** `Newsreader` (500, 600, 700, italic for the hero slogan), fallback `Georgia, serif`; `-0.01em` tracking, ink color, thin `brass` rule under page titles only.
+### Typography & Accessibility (`frontend/index.html` + `tailwind.config.js`)
+- **Headings (`serif`):** `Newsreader` (500, 600, 700, italic for the hero slogan), fallback `Georgia, serif`; `-0.01em` tracking and crisp ink/white contrast.
 - **UI & Body (`sans`):** `IBM Plex Sans` (400, 500, 600), fallback `system-ui, sans-serif`.
 - **Data (`mono`):** `IBM Plex Mono` (400, 500) with `tabular-nums` and `slashed-zero` for Reg'd IDs, Hall Ticket numbers, OTPs, queue ranks, timestamps, and status badges.
-- **Scale:** Hero `32/36` (mobile) and `48/52` (desktop); H1 `28/34` -> `34/40`; H2 `22/28`; H3 `18/24`; Body `16/26`; Small `14/20`; Label `12/16` uppercase (`0.08em`), never below `12px`.
-
-### The Box Rule & Editorial Layout
-- **Maximum one level of bordered container:** Bordered boxes never nest inside another bordered box.
-- **Bordered / filled containers allowed only for:** Listing cards (`<= 8px` radius), forms & inputs, modals & dialogs, the OTP banner, KPI figures, and status badges.
-- **Decluttered metadata:** Nested sub-boxes are replaced by hairline definition rows (`label` left, `value` right), plain arrowed action rows (`/hub`), hairline-divided rule quadrants (`/login`), calm KPI strips and sticky `rule-strong` tables without zebra striping (`/admin`), and ruled timelines (`/admin/cases/:reportId`).
-
-### Pencil-Sketch Technical Background Motifs (`src/ui/components/sketches/`)
-- **Components:** `MiniDrafter`, `LabApron`, `ScientificCalculator`, `EngineeringCompass`, and `DraftingBackdrop.jsx`.
-- **Drafting Spec:** Pure vector strokes (`stroke="currentColor"`, `fill="none"`, `1px–1.25px`, `vector-effect="non-scaling-stroke"`), `0.5px` offset double-stroke outlines, dashed construction lines, centerlines, dimension arrows, and ticks. Zero filters, blurs, glows, gradients, or masks.
-- **Opacity & Placement:** Controlled via single constants (`SKETCH_OPACITY = 0.05`, `SKETCH_OPACITY_ADMIN = 0.03`, capped `<= 0.055`). Placed strictly in corners/margins (`/` shows MiniDrafter bottom-right + EngineeringCompass top-left; `/login` shows LabApron right edge; `/hub` shows ScientificCalculator bottom-right; `/admin` shows EngineeringCompass at `0.03`), capped to at most one sketch on mobile, and hidden on `@media print` and `@media (prefers-contrast: more)`.
+- **Minimum Readability:** All labels, tags, and controls render at `>= 12px` (`>= 14px` for helper/muted captions).
 
 ### Banned Style & Governance Rules (`frontend/scripts/check-style.mjs`)
 Production builds automatically fail on any violation of:
@@ -213,16 +203,14 @@ Production builds automatically fail on any violation of:
 5. Glassmorphism blur filters on translucent panels.
 6. Decorative generative-AI icon glyphs from `lucide-react`.
 7. Prohibited legacy sustainability tagline phrases checked by `scripts/check-style.mjs`.
-8. Sketch opacity values exceeding `0.055`.
-9. Raw hex colour literals outside `frontend/tailwind.config.js`.
-10. Fonts outside `Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono` (and their fallbacks), or sub-`12px` font classes.
+8. Raw hex colour literals outside `frontend/tailwind.config.js`.
+9. Fonts outside `Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono` (and their fallbacks), or sub-`12px` font classes.
 
 ---
 
 ## 7. Changelog
 
-- **Visual, Typographic & Colour Upgrade (Archival Drafting Edition):**
-  - Replaced legacy colour/font classes with a single-source-of-truth token system in `tailwind.config.js` (`vellum`, `paper`, `white`, `ink`, `ink-2`, `slate`, `slate-muted`, `hairline`, `rule-strong`, `navy`, `teal`, `brass`, and semantic Emerald/Amber/Crimson) and Google Fonts (`Newsreader`, `IBM Plex Sans`, `IBM Plex Mono` with tabular slashed-zero numerals).
-  - Eliminated nested boxes across all 11 routes, `ListingCard`, `PortalTrustStrip`, `InspectionChecklistBox`, `ReportModal`, `/`, `/login`, `/hub`, and `/admin` in favour of hairline definition rows, arrowed hub rows, a number impact strip, sticky `rule-strong` admin tables, and a ruled case timeline.
-  - Added inline SVG pencil-sketch technical drafting motifs (`MiniDrafter`, `LabApron`, `ScientificCalculator`, `EngineeringCompass`, `DraftingBackdrop`) with strict `<= 0.055` opacity (`0.03` on Admin) and print/high-contrast suppression.
-  - Extended `scripts/check-style.mjs`, added Vitest WCAG AA token contrast assertions (`tests/unit/theme.test.js`), and added Playwright 390px/1280px visual smoke + `axe-core` contrast verification (`tests/e2e/visual-smoke.spec.js`, screenshots in `docs/screenshots/`).
+- **Prototype Layout + Present Fonts & Archival Colour Tokens:**
+  - Restored the structured prototype card layouts, navy hero headers, 2-column quick-switch sign-in, and dashboard panels across all screens.
+  - Preserved the Google Fonts stack (`Newsreader` headings + italic hero slogan, `IBM Plex Sans` body/UI, `IBM Plex Mono` tabular slashed-zero data) and applied high-contrast `NEC_COLOR_TOKENS` (`vellum`, `paper`, `white`, `ink`, `ink-2`, `slate`, `slate-muted`, `hairline`, `rule-strong`, `navy`, `teal`, `brass`, and semantic Emerald/Amber/Crimson) across every component and screen.
+  - Verified zero WCAG AA colour-contrast violations in Vitest (`tests/unit/theme.test.js`) and Playwright + `axe-core` (`tests/e2e/visual-smoke.spec.js`, screenshots in `docs/screenshots/`).

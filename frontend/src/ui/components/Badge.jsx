@@ -58,7 +58,7 @@ export function Badge({ status, label, className = '' }) {
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] ${style} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wider ${style} ${className}`}
     >
       {dotColor && <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />}
       <span>{text}</span>

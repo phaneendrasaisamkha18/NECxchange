@@ -61,7 +61,8 @@
   box-shadow: theme('boxShadow.card');
 }
 
-.card-paper {
+.card-paper,
+.card-stone {
   background-color: theme('colors.paper');
   border: 1px solid theme('colors.hairline');
   border-radius: 8px;

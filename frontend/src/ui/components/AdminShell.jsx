@@ -9,7 +9,6 @@ import {
   RotateCcw,
   ShieldCheck,
 } from 'lucide-react';
-import { DraftingBackdrop } from './sketches/DraftingBackdrop';
 
 export function AdminShell({
   activeTab,
@@ -29,20 +28,18 @@ export function AdminShell({
   ];
 
   return (
-    <div className="relative flex min-h-screen flex-col lg:flex-row">
-      <DraftingBackdrop variant="admin" />
-
-      <aside className="relative z-10 flex w-full shrink-0 flex-col justify-between border-b border-navy-hover bg-navy text-white lg:w-64 lg:border-b-0 lg:border-r">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="flex w-full shrink-0 flex-col justify-between border-b border-navy-hover bg-navy-hover text-white lg:w-64 lg:border-b-0 lg:border-r">
         <div>
-          <div className="flex h-16 items-center gap-3 border-b border-navy-hover px-4">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/20 bg-navy-hover text-white">
+          <div className="flex h-16 items-center gap-3 border-b border-white/15 p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-white/25 bg-navy text-white">
               <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
               <div className="font-serif text-base font-semibold leading-tight text-white">
                 Anti-Ragging Admin
               </div>
-              <div className="font-mono text-xs uppercase tracking-[0.08em] text-vellum/80">
+              <div className="font-mono text-xs uppercase tracking-wider text-vellum">
                 NEC Governance
               </div>
             </div>
@@ -57,10 +54,10 @@ export function AdminShell({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center justify-between gap-2 whitespace-nowrap rounded px-3 py-2.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
+                  className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal sm:text-sm ${
                     isActive
-                      ? 'border-l-2 border-brass bg-navy-hover text-white'
-                      : 'border-l-2 border-transparent text-vellum/80 hover:bg-navy-hover hover:text-white'
+                      ? 'border border-brass bg-navy text-white'
+                      : 'border border-transparent text-vellum hover:bg-navy hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
@@ -68,12 +65,12 @@ export function AdminShell({
                     <span>{item.label}</span>
                   </span>
                   {item.count > 0 && (
-                    <span className="rounded bg-crimson px-2 py-0.5 font-mono text-xs font-medium text-white">
+                    <span className="rounded bg-crimson px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-white">
                       {item.count}
                     </span>
                   )}
                   {item.metaCount > 0 && !item.count && (
-                    <span className="rounded bg-navy px-2 py-0.5 font-mono text-xs font-medium text-vellum/80">
+                    <span className="rounded bg-navy-hover px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-vellum">
                       {item.metaCount}
                     </span>
                   )}
@@ -83,18 +80,18 @@ export function AdminShell({
           </nav>
         </div>
 
-        <div className="space-y-2 border-t border-navy-hover p-4">
+        <div className="space-y-2 border-t border-white/15 p-3.5">
           <button
             type="button"
             onClick={onResetDemo}
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-navy-hover px-3 py-2 text-sm font-medium text-white hover:border-white hover:bg-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-navy px-3 py-2 text-xs font-semibold text-white hover:border-white hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>Reset Sample Data</span>
           </button>
           <Link
             to="/hub"
-            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-sm font-medium text-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Switch to Student Portal
@@ -103,7 +100,7 @@ export function AdminShell({
             <button
               type="button"
               onClick={onLockAdmin}
-              className="w-full py-1 text-center text-sm font-medium text-vellum/80 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              className="w-full py-1 text-center text-xs font-medium text-vellum hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
             >
               Lock Admin Session
             </button>
@@ -111,9 +108,7 @@ export function AdminShell({
         </div>
       </aside>
 
-      <main className="relative z-10 w-full max-w-6xl flex-1 space-y-8 p-5 sm:p-6 lg:p-8">
-        {children}
-      </main>
+      <main className="w-full max-w-6xl flex-1 space-y-6 p-5 sm:p-6 lg:p-8">{children}</main>
     </div>
   );
 }
