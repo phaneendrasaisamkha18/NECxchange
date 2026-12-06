@@ -15,7 +15,12 @@ import {
 } from 'lucide-react';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
-import { formatCountdown, formatCurrency, formatDateTime, getCategoryLabel } from '../../lib/format';
+import {
+  formatCountdown,
+  formatCurrency,
+  formatDateTime,
+  getCategoryLabel,
+} from '../../lib/format';
 import { AppShell } from '../components/AppShell';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
@@ -27,8 +32,8 @@ import { ToastBanner } from '../components/ToastBanner';
 function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
   const slots = [1, 2, 3];
   return (
-    <div className="card-stone p-3 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-2 flex-wrap">
+    <div className="card-stone flex flex-wrap items-center justify-between gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#475569]">
           FIFO Queue Tracker
         </span>
@@ -40,14 +45,14 @@ function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
             return (
               <span
                 key={pos}
-                className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-mono text-[10px] font-semibold border tabular-nums ${
+                className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums ${
                   lockedSlot
-                    ? 'bg-[#FEFCE8] border-[#FDE68A] text-[#92400E]'
+                    ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#92400E]'
                     : isMine
-                    ? 'bg-[#163052] border-[#163052] text-white'
-                    : isOccupied
-                    ? 'bg-white border-[#DCD9D0] text-[#18181B]'
-                    : 'bg-white/60 border-[#E4E1D8] text-[#94A3B8]'
+                      ? 'border-[#163052] bg-[#163052] text-white'
+                      : isOccupied
+                        ? 'border-[#DCD9D0] bg-white text-[#18181B]'
+                        : 'border-[#E4E1D8] bg-white/60 text-[#94A3B8]'
                 }`}
               >
                 <span>#{pos}</span>
@@ -143,9 +148,7 @@ export function HistoryScreen() {
   );
 
   const requestsCount = history
-    ? history.lockedMeetups.length +
-      history.activeQueues.length +
-      history.completedPurchases.length
+    ? history.lockedMeetups.length + history.activeQueues.length + history.completedPurchases.length
     : 0;
 
   const tabs = history
@@ -175,7 +178,7 @@ export function HistoryScreen() {
             />
           )}
 
-          <div className="card-surface p-2 inline-flex flex-wrap items-center gap-1.5">
+          <div className="card-surface inline-flex flex-wrap items-center gap-1.5 p-2">
             {tabs.map((tab) => {
               const TabIcon = tab.icon;
               return (
@@ -183,13 +186,13 @@ export function HistoryScreen() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors duration-150 tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors duration-150 ${
                     activeTab === tab.id
                       ? 'bg-[#163052] text-white'
                       : 'text-[#475569] hover:bg-[#F2F0EA] hover:text-[#18181B]'
                   }`}
                 >
-                  <TabIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                  <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                   <span>{tab.label}</span>
                 </button>
               );
@@ -212,7 +215,8 @@ export function HistoryScreen() {
                     <section className="space-y-3">
                       <div className="flex items-center justify-between gap-2">
                         <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#92400E]">
-                          Seller Lock Active · Ready for 4-Digit OTP Handover ({history.lockedMeetups.length})
+                          Seller Lock Active · Ready for 4-Digit OTP Handover (
+                          {history.lockedMeetups.length})
                         </h2>
                       </div>
                       <div className="space-y-3">
@@ -223,12 +227,12 @@ export function HistoryScreen() {
                           return (
                             <div
                               key={request.id}
-                              className="card-surface border-t-[3px] border-t-[#163052] p-5 space-y-4"
+                              className="card-surface space-y-4 border-t-[3px] border-t-[#163052] p-5"
                             >
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div className="space-y-1">
-                                  <div className="flex items-center gap-2 flex-wrap">
-                                    <span className="font-mono text-[10px] font-semibold uppercase px-2 py-0.5 rounded bg-[#FEFCE8] border border-[#FDE68A] text-[#92400E]">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <span className="rounded border border-[#FDE68A] bg-[#FEFCE8] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#92400E]">
                                       RANK #{request.position} · SELLER LOCK
                                     </span>
                                     <span className="font-mono text-[10px] text-[#475569]">
@@ -237,18 +241,28 @@ export function HistoryScreen() {
                                   </div>
                                   <Link
                                     to={`/item/${listing.id}`}
-                                    className="font-serif text-lg font-semibold text-[#163052] hover:underline block"
+                                    className="block font-serif text-lg font-semibold text-[#163052] hover:underline"
                                   >
                                     {listing.itemName}
                                   </Link>
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[#475569] tabular-nums">
+                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-[#475569]">
                                     <span>
-                                      Seller: <strong className="text-[#18181B]">{listing.sellerName}</strong>{' '}
+                                      Seller:{' '}
+                                      <strong className="text-[#18181B]">
+                                        {listing.sellerName}
+                                      </strong>{' '}
                                       <span className="font-mono">({listing.sellerPhone})</span>
                                     </span>
                                     <span className="inline-flex items-center gap-1">
-                                      <MapPin className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
-                                      <strong className="text-[#18181B]">{listing.meetUpSpot}</strong> ({listing.meetUpTime})
+                                      <MapPin
+                                        className="h-3.5 w-3.5 text-[#163052]"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                      <strong className="text-[#18181B]">
+                                        {listing.meetUpSpot}
+                                      </strong>{' '}
+                                      ({listing.meetUpTime})
                                     </span>
                                   </div>
                                 </div>
@@ -258,35 +272,48 @@ export function HistoryScreen() {
                                 </div>
                               </div>
 
-                              <FifoTracker currentRank={request.position} totalInQueue={request.position} isLocked />
+                              <FifoTracker
+                                currentRank={request.position}
+                                totalInQueue={request.position}
+                                isLocked
+                              />
 
                               {listing.otpCode ? (
                                 <OtpBanner listing={listing} />
                               ) : (
-                                <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 flex items-center justify-between gap-3 text-xs">
+                                <div className="flex items-center justify-between gap-3 rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 text-xs">
                                   <div className="flex items-center gap-2 text-[#92400E]">
-                                    <KeyRound className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                                    <KeyRound
+                                      className="h-4 w-4 shrink-0"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
                                     <span>
-                                      Waiting for senior to initiate 4-digit OTP handover (10-minute timer, 3-attempt limit).
+                                      Waiting for senior to initiate 4-digit OTP handover (10-minute
+                                      timer, 3-attempt limit).
                                     </span>
                                   </div>
                                   <Link
                                     to={`/item/${listing.id}`}
-                                    className="font-semibold text-[#163052] hover:underline shrink-0"
+                                    className="shrink-0 font-semibold text-[#163052] hover:underline"
                                   >
                                     View Item
                                   </Link>
                                 </div>
                               )}
 
-                              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#DCD9D0]">
+                              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCD9D0] pt-2">
                                 <div className="flex items-center gap-3">
                                   <Link
                                     to={`/item/${listing.id}`}
                                     className="inline-flex items-center gap-1 text-xs font-semibold text-[#163052] hover:underline"
                                   >
                                     <span>Open Listing &amp; Queue</span>
-                                    <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                    <ArrowRight
+                                      className="h-3.5 w-3.5"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
                                   </Link>
                                   <Button
                                     variant="secondary"
@@ -304,7 +331,11 @@ export function HistoryScreen() {
                                       setReportTarget({ user: sellerReportInfo, listing })
                                     }
                                   >
-                                    <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                    <ShieldAlert
+                                      className="h-3.5 w-3.5"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
                                     Report Issue
                                   </Button>
                                 )}
@@ -329,7 +360,7 @@ export function HistoryScreen() {
                           return (
                             <div
                               key={request.id}
-                              className="card-surface border-l-[3px] border-l-[#163052] p-4 sm:p-5 space-y-3"
+                              className="card-surface space-y-3 border-l-[3px] border-l-[#163052] p-4 sm:p-5"
                             >
                               <div className="flex flex-wrap items-start justify-between gap-3">
                                 <div>
@@ -339,10 +370,13 @@ export function HistoryScreen() {
                                   >
                                     {listing.itemName}
                                   </Link>
-                                  <div className="font-mono text-[11px] text-[#475569] mt-0.5 tabular-nums">
+                                  <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#475569]">
                                     RANK <strong>#{request.position}</strong> ·{' '}
-                                    {listing.mode === 'Donate' ? '₹0 FREE' : formatCurrency(listing.price)} ·{' '}
-                                    {listing.sellerName} ({listing.sellerYear} Yr {listing.sellerBranch})
+                                    {listing.mode === 'Donate'
+                                      ? '₹0 FREE'
+                                      : formatCurrency(listing.price)}{' '}
+                                    · {listing.sellerName} ({listing.sellerYear} Yr{' '}
+                                    {listing.sellerBranch})
                                   </div>
                                 </div>
                                 <div className="flex items-center gap-2">
@@ -362,14 +396,21 @@ export function HistoryScreen() {
                                         setReportTarget({ user: sellerReportInfo, listing })
                                       }
                                     >
-                                      <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                                      <ShieldAlert
+                                        className="h-3.5 w-3.5"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
                                       Report Issue
                                     </Button>
                                   )}
                                 </div>
                               </div>
 
-                              <FifoTracker currentRank={request.position} totalInQueue={request.position} />
+                              <FifoTracker
+                                currentRank={request.position}
+                                totalInQueue={request.position}
+                              />
                             </div>
                           );
                         })}
@@ -383,48 +424,56 @@ export function HistoryScreen() {
                         Completed Handover Summary Cards ({history.completedPurchases.length})
                       </h2>
                       <div className="space-y-2.5">
-                        {history.completedPurchases.map(({ request, listing, sellerReportInfo }) => {
-                          const reported = alreadyReportedListingIds.has(
-                            `${listing.id}:${sellerReportInfo.id}`
-                          );
-                          return (
-                            <div
-                              key={request.id}
-                              className="card-surface border-l-[3px] border-l-[#15803D] p-4 flex flex-wrap items-center justify-between gap-3"
-                            >
-                              <div className="space-y-1">
+                        {history.completedPurchases.map(
+                          ({ request, listing, sellerReportInfo }) => {
+                            const reported = alreadyReportedListingIds.has(
+                              `${listing.id}:${sellerReportInfo.id}`
+                            );
+                            return (
+                              <div
+                                key={request.id}
+                                className="card-surface flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[#15803D] p-4"
+                              >
+                                <div className="space-y-1">
+                                  <div className="flex items-center gap-2">
+                                    <CheckCircle2
+                                      className="h-4 w-4 text-[#15803D]"
+                                      strokeWidth={1.75}
+                                      aria-hidden="true"
+                                    />
+                                    <Link
+                                      to={`/item/${listing.id}`}
+                                      className="font-serif text-base font-semibold text-[#18181B] hover:text-[#163052] hover:underline"
+                                    >
+                                      {listing.itemName}
+                                    </Link>
+                                  </div>
+                                  <div className="font-mono text-[11px] tabular-nums text-[#475569]">
+                                    FROM {listing.sellerName} ·{' '}
+                                    {listing.mode === 'Donate'
+                                      ? '₹0 DONATION'
+                                      : formatCurrency(listing.price)}{' '}
+                                    · VERIFIED {formatDateTime(listing.completedAt)}
+                                  </div>
+                                </div>
                                 <div className="flex items-center gap-2">
-                                  <CheckCircle2 className="w-4 h-4 text-[#15803D]" strokeWidth={1.75} aria-hidden="true" />
-                                  <Link
-                                    to={`/item/${listing.id}`}
-                                    className="font-serif text-base font-semibold text-[#18181B] hover:text-[#163052] hover:underline"
-                                  >
-                                    {listing.itemName}
-                                  </Link>
-                                </div>
-                                <div className="font-mono text-[11px] text-[#475569] tabular-nums">
-                                  FROM {listing.sellerName} ·{' '}
-                                  {listing.mode === 'Donate' ? '₹0 DONATION' : formatCurrency(listing.price)} ·{' '}
-                                  VERIFIED {formatDateTime(listing.completedAt)}
+                                  <Badge status={listing.status} />
+                                  {!reported && (
+                                    <Button
+                                      variant="danger-plain"
+                                      size="sm"
+                                      onClick={() =>
+                                        setReportTarget({ user: sellerReportInfo, listing })
+                                      }
+                                    >
+                                      Report Issue
+                                    </Button>
+                                  )}
                                 </div>
                               </div>
-                              <div className="flex items-center gap-2">
-                                <Badge status={listing.status} />
-                                {!reported && (
-                                  <Button
-                                    variant="danger-plain"
-                                    size="sm"
-                                    onClick={() =>
-                                      setReportTarget({ user: sellerReportInfo, listing })
-                                    }
-                                  >
-                                    Report Issue
-                                  </Button>
-                                )}
-                              </div>
-                            </div>
-                          );
-                        })}
+                            );
+                          }
+                        )}
                       </div>
                     </section>
                   )}
@@ -459,10 +508,8 @@ export function HistoryScreen() {
                       <div
                         key={listing.id}
                         className={`card-surface border-t-[3px] ${
-                          isCompleted
-                            ? 'border-t-[#15803D]'
-                            : 'border-t-[#163052]'
-                        } p-4 sm:p-5 space-y-3`}
+                          isCompleted ? 'border-t-[#15803D]' : 'border-t-[#163052]'
+                        } space-y-3 p-4 sm:p-5`}
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="space-y-1">
@@ -472,11 +519,12 @@ export function HistoryScreen() {
                             >
                               {listing.itemName}
                             </Link>
-                            <div className="font-mono text-[11px] text-[#475569] tabular-nums">
+                            <div className="font-mono text-[11px] tabular-nums text-[#475569]">
                               {listing.mode === 'Donate'
                                 ? '₹0 FREE (DONATION)'
                                 : formatCurrency(listing.price)}{' '}
-                              · SPOT: {listing.meetUpSpot || 'Campus'} ({listing.meetUpTime || 'TBD'})
+                              · SPOT: {listing.meetUpSpot || 'Campus'} (
+                              {listing.meetUpTime || 'TBD'})
                             </div>
                           </div>
 
@@ -495,49 +543,65 @@ export function HistoryScreen() {
                         )}
 
                         {isLocked && listing.lockedBuyer && (
-                          <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 text-xs">
                             <div className="space-y-0.5">
                               <div className="font-bold text-[#92400E]">
-                                Seller Lock on #1: {listing.lockedBuyer.name} ({listing.lockedBuyer.year} Yr{' '}
-                                {listing.lockedBuyer.branch})
+                                Seller Lock on #1: {listing.lockedBuyer.name} (
+                                {listing.lockedBuyer.year} Yr {listing.lockedBuyer.branch})
                               </div>
-                              <div className="font-mono text-[11px] text-[#78350F] tabular-nums">
+                              <div className="font-mono text-[11px] tabular-nums text-[#78350F]">
                                 {listing.otpPending
                                   ? `4-DIGIT OTP ACTIVE · ${formatCountdown(listing.otpExpiresAt)} LEFT · ATTEMPTS ${listing.otpAttempts || 0}/3`
                                   : 'Open listing to send 4-digit handover OTP (10m timer)'}
                               </div>
                             </div>
-                            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-[#92400E] bg-white border border-[#FDE68A] px-2 py-1 rounded">
-                              <AlertTriangle className="w-3 h-3" strokeWidth={1.75} aria-hidden="true" />
+                            <span className="inline-flex items-center gap-1 rounded border border-[#FDE68A] bg-white px-2 py-1 font-mono text-[10px] font-semibold text-[#92400E]">
+                              <AlertTriangle
+                                className="h-3 w-3"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                               3 wrong OTPs = 7d block
                             </span>
                           </div>
                         )}
 
                         {isCompleted && (
-                          <div className="rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-                            <div className="flex items-center gap-2 font-mono text-[#15803D] font-semibold">
-                              <CheckCircle2 className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-3 text-xs">
+                            <div className="flex items-center gap-2 font-mono font-semibold text-[#15803D]">
+                              <CheckCircle2
+                                className="h-4 w-4 shrink-0"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                               <span>
                                 HANDOVER SUMMARY ({listing.status.toUpperCase()})
-                                {listing.completedBuyer ? ` · TO ${listing.completedBuyer.name}` : ''}
+                                {listing.completedBuyer
+                                  ? ` · TO ${listing.completedBuyer.name}`
+                                  : ''}
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] text-[#475569] tabular-nums">
+                            <span className="font-mono text-[11px] tabular-nums text-[#475569]">
                               {formatDateTime(listing.completedAt)}
                             </span>
                           </div>
                         )}
 
-                        <div className="pt-2 border-t border-[#DCD9D0] flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#DCD9D0] pt-2">
                           <Link
                             to={`/item/${listing.id}`}
                             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
                           >
                             <span>
-                              {isLocked ? 'Enter 4-Digit OTP / Manage Handover' : 'Manage Queue & Details'}
+                              {isLocked
+                                ? 'Enter 4-Digit OTP / Manage Handover'
+                                : 'Manage Queue & Details'}
                             </span>
-                            <ArrowRight className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            <ArrowRight
+                              className="h-3.5 w-3.5"
+                              strokeWidth={1.75}
+                              aria-hidden="true"
+                            />
                           </Link>
 
                           {targetBuyer && !reported && (
@@ -546,7 +610,11 @@ export function HistoryScreen() {
                               size="sm"
                               onClick={() => setReportTarget({ user: targetBuyer, listing })}
                             >
-                              <ShieldAlert className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                              <ShieldAlert
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
                               Report Issue
                             </Button>
                           )}
@@ -562,7 +630,7 @@ export function HistoryScreen() {
           {activeTab === 'alerts' && (
             <section className="space-y-3">
               <div className="flex items-center gap-2">
-                <Bell className="w-4 h-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+                <Bell className="h-4 w-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
                 <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
                   Portal Notifications ({notifications.length})
                 </h2>
@@ -574,14 +642,14 @@ export function HistoryScreen() {
                   {notifications.map((n) => (
                     <div
                       key={n.id}
-                      className={`card-surface p-3.5 flex items-start justify-between gap-3 ${
+                      className={`card-surface flex items-start justify-between gap-3 p-3.5 ${
                         !n.read ? 'border-l-[3px] border-l-[#163052] bg-[#EDF2F7]/50' : ''
                       }`}
                     >
                       <div className="space-y-0.5">
                         <div className="text-xs font-bold text-[#18181B]">{n.title}</div>
                         <p className="text-xs text-[#475569]">{n.message}</p>
-                        <div className="font-mono text-[10px] text-[#64748B] tabular-nums">
+                        <div className="font-mono text-[10px] tabular-nums text-[#64748B]">
                           {formatDateTime(n.createdAt)}
                         </div>
                       </div>

@@ -63,9 +63,9 @@ export function SignUpScreen() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-[#DCD9D0]">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-[#DCD9D0] bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
           <Link to="/" className="flex items-center gap-3">
             <BrandLogo subtitle="Narayana Engineering College, Nellore · Campus Welfare" />
           </Link>
@@ -74,33 +74,37 @@ export function SignUpScreen() {
               to="/login"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
             >
-              <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               Back to Sign In
             </Link>
             <Link
               to="/admin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#DCD9D0] bg-[#F2F0EA] text-xs font-semibold text-[#18181B] hover:bg-[#E7E4DC]"
+              className="hidden items-center gap-1.5 rounded-lg border border-[#DCD9D0] bg-[#F2F0EA] px-3 py-1.5 text-xs font-semibold text-[#18181B] hover:bg-[#E7E4DC] sm:inline-flex"
             >
-              <ShieldCheck className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+              <ShieldCheck
+                className="h-3.5 w-3.5 text-[#163052]"
+                strokeWidth={1.75}
+                aria-hidden="true"
+              />
               <span>Admin</span>
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-6">
         <PortalTrustStrip />
 
-        <div className="max-w-2xl mx-auto card-surface border-t-[3px] border-t-[#163052] p-6 sm:p-7 space-y-5">
-          <div className="flex items-center gap-3 pb-3 border-b border-[#DCD9D0]">
-            <div className="w-10 h-10 rounded-lg bg-[#EDF2F7] border border-[#C7D3E3] text-[#163052] flex items-center justify-center shrink-0">
-              <UserPlus className="w-5 h-5" strokeWidth={1.75} aria-hidden="true" />
+        <div className="card-surface mx-auto max-w-2xl space-y-5 border-t-[3px] border-t-[#163052] p-6 sm:p-7">
+          <div className="flex items-center gap-3 border-b border-[#DCD9D0] pb-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C7D3E3] bg-[#EDF2F7] text-[#163052]">
+              <UserPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
               <h1 className="font-serif text-2xl font-semibold text-[#18181B]">
                 Create Student Account
               </h1>
-              <p className="text-xs text-[#475569] mt-0.5">
+              <p className="mt-0.5 text-xs text-[#475569]">
                 One account per student. 12-char Registration ID and 10-digit phone must be unique.
               </p>
             </div>
@@ -111,7 +115,7 @@ export function SignUpScreen() {
           )}
 
           <form onSubmit={handleSubmit} className="space-y-4" noValidate>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextInput
                 id="signup-regid"
                 label="Registration ID (12 characters)"
@@ -139,7 +143,7 @@ export function SignUpScreen() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextInput
                 id="signup-name"
                 label="Full Name"
@@ -161,7 +165,7 @@ export function SignUpScreen() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <SelectInput
                 id="signup-gender"
                 label="Gender Portal"
@@ -191,7 +195,7 @@ export function SignUpScreen() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <SelectInput
                 id="signup-block"
                 label="Block"

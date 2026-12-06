@@ -159,7 +159,12 @@ export async function suspendUser({ adminVerified, userId, reportId } = {}) {
       r.updatedAt = nowIso;
 
       const listing = db.listings.find((l) => l.id === r.listingId);
-      if (listing && listing.status !== 'Removed' && listing.status !== 'Sold' && listing.status !== 'Donated') {
+      if (
+        listing &&
+        listing.status !== 'Removed' &&
+        listing.status !== 'Sold' &&
+        listing.status !== 'Donated'
+      ) {
         if (wasLocked) {
           listing.otpCode = null;
           listing.otpExpiresAt = null;

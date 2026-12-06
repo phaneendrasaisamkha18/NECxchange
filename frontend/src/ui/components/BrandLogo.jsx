@@ -14,7 +14,7 @@ export function ExchangeXMark({ height = 46 }) {
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       aria-hidden="true"
-      className="shrink-0 inline-block overflow-visible"
+      className="inline-block shrink-0 overflow-visible"
     >
       <path
         d="M1.5 9.5H6.5L13 15.5"
@@ -58,12 +58,7 @@ export function ExchangeXMark({ height = 46 }) {
         strokeLinecap="round"
         strokeLinejoin="round"
       />
-      <path
-        d="M23.5 13.8L26 12.5"
-        stroke="#163052"
-        strokeWidth="1.8"
-        strokeLinecap="round"
-      />
+      <path d="M23.5 13.8L26 12.5" stroke="#163052" strokeWidth="1.8" strokeLinecap="round" />
     </svg>
   );
 }
@@ -72,10 +67,10 @@ export function BrandEmblem({ size = 36 }) {
   return (
     <div
       style={{ width: size, height: size }}
-      className="rounded-lg bg-[#163052] text-white flex items-center justify-center shrink-0"
+      className="flex shrink-0 items-center justify-center rounded-lg bg-[#163052] text-white"
       aria-hidden="true"
     >
-      <Recycle className="w-4 h-4" strokeWidth={1.75} />
+      <Recycle className="h-4 w-4" strokeWidth={1.75} />
     </div>
   );
 }
@@ -83,20 +78,20 @@ export function BrandEmblem({ size = 36 }) {
 export function BrandLogo({ variant = 'nav', slogan, subtitle }) {
   if (variant === 'hero') {
     return (
-      <div className="flex flex-col items-center text-center select-none">
+      <div className="flex select-none flex-col items-center text-center">
         <div className="inline-flex items-center justify-center leading-none">
-          <span className="font-serif text-4xl sm:text-6xl font-bold tracking-tight text-[#163052]">
+          <span className="font-serif text-4xl font-bold tracking-tight text-[#163052] sm:text-6xl">
             NEC
           </span>
-          <span className="-mx-0.5 inline-flex items-center translate-y-[4px]">
+          <span className="-mx-0.5 inline-flex translate-y-[4px] items-center">
             <ExchangeXMark height={50} />
           </span>
-          <span className="font-serif text-4xl sm:text-6xl font-bold tracking-tight text-[#163052]">
+          <span className="font-serif text-4xl font-bold tracking-tight text-[#163052] sm:text-6xl">
             change
           </span>
         </div>
         {slogan && (
-          <p className="mt-1.5 text-sm sm:text-base font-medium text-[#475569] tracking-normal">
+          <p className="mt-1.5 text-sm font-medium tracking-normal text-[#475569] sm:text-base">
             {slogan}
           </p>
         )}
@@ -105,13 +100,13 @@ export function BrandLogo({ variant = 'nav', slogan, subtitle }) {
   }
 
   return (
-    <div className="flex items-center gap-2.5 min-w-0">
+    <div className="flex min-w-0 items-center gap-2.5">
       <BrandEmblem size={34} />
       <div className="min-w-0">
-        <div className="text-sm sm:text-base font-bold tracking-tight text-[#18181B] truncate">
+        <div className="truncate text-sm font-bold tracking-tight text-[#18181B] sm:text-base">
           NECxchange
         </div>
-        {subtitle && <div className="text-[11px] text-[#475569] truncate">{subtitle}</div>}
+        {subtitle && <div className="truncate text-[11px] text-[#475569]">{subtitle}</div>}
       </div>
     </div>
   );

@@ -68,7 +68,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           : `Showing ${user?.gender} portal listings across all 7 NEC branches.`
       }
     >
-      <div className="card-surface border-t-[3px] border-t-[#163052] p-4 sm:p-5 space-y-3.5">
+      <div className="card-surface space-y-3.5 border-t-[3px] border-t-[#163052] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] p-0.5">
             {[
@@ -80,7 +80,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`px-3.5 py-1.5 rounded-md text-xs font-semibold transition-colors duration-150 ${
+                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                   mode === tab.id ? tab.active : 'text-[#475569] hover:text-[#18181B]'
                 }`}
               >
@@ -89,16 +89,20 @@ export function BrowseScreen({ defaultMode = 'all' }) {
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#F2F0EA] border border-[#E4E1D8] font-mono text-[11px] font-semibold text-[#475569] tabular-nums">
-            <SlidersHorizontal className="w-3.5 h-3.5 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#475569]">
+            <SlidersHorizontal
+              className="h-3.5 w-3.5 text-[#163052]"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <span>{listings.length} ACTIVE LISTINGS</span>
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
           <div className="relative sm:col-span-7">
             <Search
-              className="w-4 h-4 text-[#64748B] absolute left-3.5 top-1/2 -translate-y-1/2"
+              className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -108,7 +112,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
               placeholder="Search drafter, Casio fx-991, lab apron, books..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-[#DCD9D0] bg-white pl-10 pr-3.5 py-2 text-sm text-[#18181B] placeholder:text-[#94A3B8] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
+              className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2 pl-10 pr-3.5 text-sm text-[#18181B] placeholder:text-[#94A3B8] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
             />
           </div>
 
@@ -145,13 +149,13 @@ export function BrowseScreen({ defaultMode = 'all' }) {
                 key={cat.id}
                 type="button"
                 onClick={() => setCategory(cat.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap border transition-colors duration-150 ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
                   category === cat.id
                     ? 'border-[#163052] bg-[#163052] text-white'
                     : 'border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] hover:border-[#163052] hover:text-[#163052]'
                 }`}
               >
-                <CatIcon className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+                <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                 <span>{cat.label}</span>
               </button>
             );
@@ -178,7 +182,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {listings.map((item) => (
             <ListingCard key={item.id} listing={item} queueCount={item.queueCount} />
           ))}

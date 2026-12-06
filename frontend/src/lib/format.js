@@ -14,7 +14,9 @@ export function normalizeHallTicket(value) {
 }
 
 export function normalizePhone(value) {
-  return String(value || '').replace(/\D/g, '').slice(0, 10);
+  return String(value || '')
+    .replace(/\D/g, '')
+    .slice(0, 10);
 }
 
 export function formatCurrency(amount) {

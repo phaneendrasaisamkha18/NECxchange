@@ -26,15 +26,15 @@ export function AdminShell({
   ];
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row">
-      <aside className="w-full lg:w-64 bg-[#0F223A] text-white flex flex-col justify-between shrink-0 border-b lg:border-b-0 lg:border-r border-[#1F3A5C]">
+    <div className="flex min-h-screen flex-col lg:flex-row">
+      <aside className="flex w-full shrink-0 flex-col justify-between border-b border-[#1F3A5C] bg-[#0F223A] text-white lg:w-64 lg:border-b-0 lg:border-r">
         <div>
-          <div className="p-4 h-16 border-b border-[#1F3A5C] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-[#163052] border border-[#2D4F7A] text-white flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex h-16 items-center gap-3 border-b border-[#1F3A5C] p-4">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-[#2D4F7A] bg-[#163052] text-white">
+              <ShieldCheck className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
-              <div className="font-serif text-base font-semibold text-white leading-tight">
+              <div className="font-serif text-base font-semibold leading-tight text-white">
                 Anti-Ragging Admin
               </div>
               <div className="font-mono text-[10px] uppercase tracking-wider text-[#B6C7DC]">
@@ -43,7 +43,7 @@ export function AdminShell({
             </div>
           </div>
 
-          <nav className="p-3 flex lg:flex-col gap-1.5 overflow-x-auto" aria-label="Admin sidebar">
+          <nav className="flex gap-1.5 overflow-x-auto p-3 lg:flex-col" aria-label="Admin sidebar">
             {navItems.map((item) => {
               const Icon = item.icon;
               const isActive = activeTab === item.id;
@@ -52,18 +52,18 @@ export function AdminShell({
                   key={item.id}
                   type="button"
                   onClick={() => onSelectTab(item.id)}
-                  className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
+                  className={`flex items-center justify-between gap-2 whitespace-nowrap rounded-lg px-3 py-2.5 text-xs font-semibold transition-colors duration-150 sm:text-sm ${
                     isActive
-                      ? 'bg-[#163052] text-white border border-[#3B5982]'
-                      : 'text-[#CBD5E1] border border-transparent hover:bg-[#162C49] hover:text-white'
+                      ? 'border border-[#3B5982] bg-[#163052] text-white'
+                      : 'border border-transparent text-[#CBD5E1] hover:bg-[#162C49] hover:text-white'
                   }`}
                 >
                   <span className="flex items-center gap-2.5">
-                    <Icon className="w-4 h-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                    <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
                     <span>{item.label}</span>
                   </span>
                   {item.count > 0 && (
-                    <span className="px-2 py-0.5 rounded font-mono text-[10px] font-semibold bg-[#B91C1C] text-white tabular-nums">
+                    <span className="rounded bg-[#B91C1C] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-white">
                       {item.count}
                     </span>
                   )}
@@ -73,29 +73,29 @@ export function AdminShell({
           </nav>
         </div>
 
-        <div className="p-3.5 border-t border-[#1F3A5C] space-y-2">
+        <div className="space-y-2 border-t border-[#1F3A5C] p-3.5">
           <Button
             variant="secondary"
             size="sm"
             fullWidth
             onClick={onResetDemo}
-            className="bg-[#162C49] text-white border-[#2E4B70] hover:bg-[#1E3B61] hover:border-[#3B5982]"
+            className="border-[#2E4B70] bg-[#162C49] text-white hover:border-[#3B5982] hover:bg-[#1E3B61]"
           >
-            <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Reset Sample Data
           </Button>
           <Link
             to="/hub"
-            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-lg bg-white text-xs font-semibold text-[#0F223A] hover:bg-[#F2F0EA]"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-[#0F223A] hover:bg-[#F2F0EA]"
           >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Switch to Student Portal
           </Link>
           {onLockAdmin && (
             <button
               type="button"
               onClick={onLockAdmin}
-              className="w-full text-center text-xs font-medium text-[#B6C7DC] hover:text-white py-1"
+              className="w-full py-1 text-center text-xs font-medium text-[#B6C7DC] hover:text-white"
             >
               Lock Admin Session
             </button>
@@ -103,7 +103,7 @@ export function AdminShell({
         </div>
       </aside>
 
-      <main className="flex-1 p-5 sm:p-6 lg:p-8 max-w-6xl w-full space-y-6">{children}</main>
+      <main className="w-full max-w-6xl flex-1 space-y-6 p-5 sm:p-6 lg:p-8">{children}</main>
     </div>
   );
 }

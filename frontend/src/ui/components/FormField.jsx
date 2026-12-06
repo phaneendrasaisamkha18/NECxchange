@@ -9,7 +9,7 @@ export function FormField({ id, label, required, error, helper, children }) {
       {label && (
         <label htmlFor={id} className="block text-[13px] font-semibold text-[#18181B]">
           {label}
-          {required && <span className="text-[#B91C1C] ml-0.5">*</span>}
+          {required && <span className="ml-0.5 text-[#B91C1C]">*</span>}
         </label>
       )}
       {children}
@@ -18,7 +18,7 @@ export function FormField({ id, label, required, error, helper, children }) {
           {error}
         </p>
       ) : helper ? (
-        <p className="text-xs text-[#475569] leading-snug">{helper}</p>
+        <p className="text-xs leading-snug text-[#475569]">{helper}</p>
       ) : null}
     </div>
   );
@@ -64,7 +64,7 @@ export function SelectInput({
       >
         {placeholder && <option value="">{placeholder}</option>}
         {options.map((opt) => {
-          const value = typeof opt === 'string' ? opt : opt.value ?? opt.id;
+          const value = typeof opt === 'string' ? opt : (opt.value ?? opt.id);
           const text = typeof opt === 'string' ? opt : opt.label;
           return (
             <option key={value} value={value}>
@@ -77,7 +77,16 @@ export function SelectInput({
   );
 }
 
-export function TextAreaInput({ id, label, required, error, helper, rows = 3, className = '', ...props }) {
+export function TextAreaInput({
+  id,
+  label,
+  required,
+  error,
+  helper,
+  rows = 3,
+  className = '',
+  ...props
+}) {
   return (
     <FormField id={id} label={label} required={required} error={error} helper={helper}>
       <textarea

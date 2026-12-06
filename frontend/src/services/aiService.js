@@ -78,8 +78,7 @@ export async function askAssistant(actorId, { query = '' } = {}) {
 
   const genderListings = db.listings.filter(
     (l) =>
-      l.sellerGender === actor.gender &&
-      (l.status === 'Available' || l.status === 'Fixed/Locked')
+      l.sellerGender === actor.gender && (l.status === 'Available' || l.status === 'Fixed/Locked')
   );
 
   const availableListings = genderListings.filter((l) => l.status === 'Available');
@@ -121,7 +120,12 @@ export async function askAssistant(actorId, { query = '' } = {}) {
   }
 
   // Handover / safety guidance query
-  if (lower.includes('otp') || lower.includes('handover') || lower.includes('safe') || lower.includes('queue')) {
+  if (
+    lower.includes('otp') ||
+    lower.includes('handover') ||
+    lower.includes('safe') ||
+    lower.includes('queue')
+  ) {
     return {
       ok: true,
       data: {
@@ -152,7 +156,13 @@ export async function askAssistant(actorId, { query = '' } = {}) {
   }
 
   // Checklist / 1st-year gear overview
-  if (lower.includes('1st year') || lower.includes('first year') || lower.includes('need') || lower.includes('essential') || lower.includes('checklist')) {
+  if (
+    lower.includes('1st year') ||
+    lower.includes('first year') ||
+    lower.includes('need') ||
+    lower.includes('essential') ||
+    lower.includes('checklist')
+  ) {
     const summaryLines = FIRST_YEAR_ESSENTIALS.map((item) => {
       const count = availableListings.filter((l) => l.category === item.category).length;
       const freeCount = availableListings.filter(

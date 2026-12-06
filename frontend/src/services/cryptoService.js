@@ -86,9 +86,7 @@ export function sha256Sync(message) {
     h7 = (h7 + h) >>> 0;
   }
 
-  return [h0, h1, h2, h3, h4, h5, h6, h7]
-    .map((val) => val.toString(16).padStart(8, '0'))
-    .join('');
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((val) => val.toString(16).padStart(8, '0')).join('');
 }
 
 export async function sha256(message) {

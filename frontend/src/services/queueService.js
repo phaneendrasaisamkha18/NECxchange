@@ -1,4 +1,9 @@
-import { MAX_ACTIVE_REQUESTS, MAX_OTP_ATTEMPTS, OTP_EXPIRY_MS, REQUEST_BLOCK_DAYS } from '../lib/constants';
+import {
+  MAX_ACTIVE_REQUESTS,
+  MAX_OTP_ATTEMPTS,
+  OTP_EXPIRY_MS,
+  REQUEST_BLOCK_DAYS,
+} from '../lib/constants';
 import { addDaysIso, formatDate, normalizeHallTicket } from '../lib/format';
 import { reconcileSuspension } from './authService';
 import { generateFourDigitOtp, generateId } from './cryptoService';
@@ -380,7 +385,9 @@ export async function sendOtp(actorId, { listingId }) {
   const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS).toISOString();
 
   const wasExpiredOrNew =
-    !listing.otpCode || !listing.otpExpiresAt || new Date(listing.otpExpiresAt).getTime() <= Date.now();
+    !listing.otpCode ||
+    !listing.otpExpiresAt ||
+    new Date(listing.otpExpiresAt).getTime() <= Date.now();
   if (wasExpiredOrNew) {
     listing.otpAttempts = 0;
   }
@@ -430,7 +437,11 @@ export async function verifyOtp(actorId, { listingId, otp }) {
     return { ok: false, data: null, error: 'Initiate handover and send OTP first.' };
   }
   if (new Date(listing.otpExpiresAt).getTime() <= Date.now()) {
-    return { ok: false, data: null, error: 'OTP has expired. Click Resend OTP to generate a new code.' };
+    return {
+      ok: false,
+      data: null,
+      error: 'OTP has expired. Click Resend OTP to generate a new code.',
+    };
   }
 
   const cleanOtp = String(otp || '').trim();

@@ -26,7 +26,7 @@ export function ToastBanner({ type = 'info', message, onDismiss, className = '' 
       } ${className}`}
     >
       <div className="flex items-start gap-2.5">
-        <Icon className="w-4 h-4 mt-0.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <Icon className="mt-0.5 h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>{message}</span>
       </div>
       {onDismiss && (
@@ -34,9 +34,9 @@ export function ToastBanner({ type = 'info', message, onDismiss, className = '' 
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="p-0.5 rounded hover:opacity-75 shrink-0"
+          className="shrink-0 rounded p-0.5 hover:opacity-75"
         >
-          <X className="w-4 h-4" strokeWidth={1.75} />
+          <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
       )}
     </div>

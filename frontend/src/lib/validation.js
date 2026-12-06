@@ -81,7 +81,11 @@ export function validateListingForm(form) {
       errors.price = 'Enter a valid selling price in Rupees (greater than 0).';
     }
   }
-  if (form.originalPrice !== '' && form.originalPrice !== null && form.originalPrice !== undefined) {
+  if (
+    form.originalPrice !== '' &&
+    form.originalPrice !== null &&
+    form.originalPrice !== undefined
+  ) {
     const op = Number(form.originalPrice);
     if (Number.isNaN(op) || op < 0) {
       errors.originalPrice = 'Original price must be a positive number.';
@@ -90,7 +94,10 @@ export function validateListingForm(form) {
   const regErr = validateRegId(form.sellerRegId);
   if (regErr) errors.sellerRegId = regErr;
 
-  if (!String(form.hallTicketNo || '').trim() || normalizeHallTicket(form.hallTicketNo).length < 5) {
+  if (
+    !String(form.hallTicketNo || '').trim() ||
+    normalizeHallTicket(form.hallTicketNo).length < 5
+  ) {
     errors.hallTicketNo = 'Hall Ticket No. is required to list items.';
   }
   if (!String(form.sellerName || '').trim()) {

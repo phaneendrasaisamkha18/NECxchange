@@ -22,6 +22,7 @@ npm run preview
 ```
 
 ### Demo Credentials & Prototype Controls
+
 - **Student Quick-Switch**: Available directly on `/login` for both Male and Female portals across 1st–4th year accounts.
 - **Default Demo Passkey**: `nec123` (hashed with SHA-256).
 - **Faculty / Anti-Ragging Admin Portal**: Navigate to `/admin` (or click **Admin Portal** in the header) and enter Prototype PIN **`2026`**.
@@ -67,57 +68,62 @@ src/
 Every service function is `async` and returns `{ ok: boolean, data: object | null, error: string | null }`.
 
 ### Auth & Session (`src/services/authService.js`)
-| Function | Inputs | Output (`data`) |
-| --- | --- | --- |
-| `signUp` | `{ regId, phone, passkey, fullName, gender, year, branch, block, classNo, section, hallTicketNo? }` | `{ user }` (blocks duplicate or suspended Reg'd ID / phone; hashes passkey with SHA-256) |
-| `login` | `{ regId, passkey }` | `{ user }` (auto-restores expired 2-month bans; blocks active bans with end date) |
-| `logout` | none | `{ loggedOut: true }` |
-| `getSessionUser` | none | `{ user }` (`null` if signed out or suspended) |
-| `requestOtpForReset` | `{ regId, phone }` | `{ otp, expiresAt, regId }` (4-digit prototype reset OTP) |
-| `verifyResetOtp` | `{ regId, otp }` | `{ verified: true }` |
-| `resetPasskey` | `{ regId, otp, newPasskey }` | `{ updated: true }` (updates SHA-256 passkeyHash) |
-| `getDemoUsers` | none | `{ users }` |
-| `quickSwitchUser` | `userId` | `{ user }` (prototype one-tap demo switcher) |
-| `verifyAdminPin` | `{ pin }` | `{ unlocked: true }` (checks prototype PIN `2026`) |
-| `getAdminSession` | none | `{ unlocked: boolean }` |
-| `lockAdminSession` | none | `{ unlocked: false }` |
+
+| Function             | Inputs                                                                                              | Output (`data`)                                                                          |
+| -------------------- | --------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| `signUp`             | `{ regId, phone, passkey, fullName, gender, year, branch, block, classNo, section, hallTicketNo? }` | `{ user }` (blocks duplicate or suspended Reg'd ID / phone; hashes passkey with SHA-256) |
+| `login`              | `{ regId, passkey }`                                                                                | `{ user }` (auto-restores expired 2-month bans; blocks active bans with end date)        |
+| `logout`             | none                                                                                                | `{ loggedOut: true }`                                                                    |
+| `getSessionUser`     | none                                                                                                | `{ user }` (`null` if signed out or suspended)                                           |
+| `requestOtpForReset` | `{ regId, phone }`                                                                                  | `{ otp, expiresAt, regId }` (4-digit prototype reset OTP)                                |
+| `verifyResetOtp`     | `{ regId, otp }`                                                                                    | `{ verified: true }`                                                                     |
+| `resetPasskey`       | `{ regId, otp, newPasskey }`                                                                        | `{ updated: true }` (updates SHA-256 passkeyHash)                                        |
+| `getDemoUsers`       | none                                                                                                | `{ users }`                                                                              |
+| `quickSwitchUser`    | `userId`                                                                                            | `{ user }` (prototype one-tap demo switcher)                                             |
+| `verifyAdminPin`     | `{ pin }`                                                                                           | `{ unlocked: true }` (checks prototype PIN `2026`)                                       |
+| `getAdminSession`    | none                                                                                                | `{ unlocked: boolean }`                                                                  |
+| `lockAdminSession`   | none                                                                                                | `{ unlocked: false }`                                                                    |
 
 ### Listings, Privacy & History (`src/services/listingService.js`)
-| Function | Inputs | Output (`data`) |
-| --- | --- | --- |
-| `createListing` | `actorId, { itemName, category, description?, originalPrice?, price, mode, usage, photoDataUrl, sellerRegId, hallTicketNo, sellerName, sellerBlock, sellerClassNo, sellerSection, sellerPhone, meetUpSpot, meetUpTime }` | `{ listing, user }` (2nd-4th yr only; locks Hall Ticket on first save; `Donate` forces `price: 0`) |
-| `getListings` | `actorId, { mode?, branch?, category?, status?, search? }` | `{ listings }` (enforces `sellerGender === actor.gender`; redacts seller phone & meet-up details) |
-| `getListingById` | `actorId, listingId` | `{ listing, queue, myActiveRequest, myRequests, reportableTarget, alreadyReported }` |
-| `getMyHistory` | `actorId` | `{ myListings, myActiveListings, myCompletedSales, activeQueues, lockedMeetups, completedPurchases, myReports }` |
-| `getNotifications` | `actorId` | `{ notifications }` |
-| `markNotificationRead` | `actorId, notificationId` | `{ updated: true }` |
+
+| Function               | Inputs                                                                                                                                                                                                                   | Output (`data`)                                                                                                  |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `createListing`        | `actorId, { itemName, category, description?, originalPrice?, price, mode, usage, photoDataUrl, sellerRegId, hallTicketNo, sellerName, sellerBlock, sellerClassNo, sellerSection, sellerPhone, meetUpSpot, meetUpTime }` | `{ listing, user }` (2nd-4th yr only; locks Hall Ticket on first save; `Donate` forces `price: 0`)               |
+| `getListings`          | `actorId, { mode?, branch?, category?, status?, search? }`                                                                                                                                                               | `{ listings }` (enforces `sellerGender === actor.gender`; redacts seller phone & meet-up details)                |
+| `getListingById`       | `actorId, listingId`                                                                                                                                                                                                     | `{ listing, queue, myActiveRequest, myRequests, reportableTarget, alreadyReported }`                             |
+| `getMyHistory`         | `actorId`                                                                                                                                                                                                                | `{ myListings, myActiveListings, myCompletedSales, activeQueues, lockedMeetups, completedPurchases, myReports }` |
+| `getNotifications`     | `actorId`                                                                                                                                                                                                                | `{ notifications }`                                                                                              |
+| `markNotificationRead` | `actorId, notificationId`                                                                                                                                                                                                | `{ updated: true }`                                                                                              |
 
 ### FIFO Queue & OTP Handover (`src/services/queueService.js`)
-| Function | Inputs | Output (`data`) |
-| --- | --- | --- |
-| `requestItem` | `actorId, { listingId, verificationId }` | `{ request, listing }` (gender-scoped, no self-request, max 2 active, 1st-yr Reg'd ID only, 7-day block check) |
-| `cancelRequest` | `actorId, { requestId }` | `{ listing }` (frees slot; advances/reopens if request was locked) |
-| `acceptRequest` | `actorId, { listingId, requestId }` | `{ listing }` (locks item `"Fixed/Locked"` to strict FIFO `#1`) |
-| `rejectNoShow` | `actorId, { listingId }` | `{ listing }` (no penalty; passes lock to `#2` or reopens listing) |
-| `sendOtp` | `actorId, { listingId }` | `{ sent: true, expiresAt, listing }` (10-min 4-digit OTP sent to locked buyer) |
-| `verifyOtp` | `actorId, { listingId, otp }` | `{ outcome: 'completed' \| 'blocked_and_reassigned', listing }` (3 wrong attempts -> 7-day block + Admin flag + advance queue) |
+
+| Function        | Inputs                                   | Output (`data`)                                                                                                                |
+| --------------- | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `requestItem`   | `actorId, { listingId, verificationId }` | `{ request, listing }` (gender-scoped, no self-request, max 2 active, 1st-yr Reg'd ID only, 7-day block check)                 |
+| `cancelRequest` | `actorId, { requestId }`                 | `{ listing }` (frees slot; advances/reopens if request was locked)                                                             |
+| `acceptRequest` | `actorId, { listingId, requestId }`      | `{ listing }` (locks item `"Fixed/Locked"` to strict FIFO `#1`)                                                                |
+| `rejectNoShow`  | `actorId, { listingId }`                 | `{ listing }` (no penalty; passes lock to `#2` or reopens listing)                                                             |
+| `sendOtp`       | `actorId, { listingId }`                 | `{ sent: true, expiresAt, listing }` (10-min 4-digit OTP sent to locked buyer)                                                 |
+| `verifyOtp`     | `actorId, { listingId, otp }`            | `{ outcome: 'completed' \| 'blocked_and_reassigned', listing }` (3 wrong attempts -> 7-day block + Admin flag + advance queue) |
 
 ### Safety Reports, Admin & Stats (`src/services/reportService.js`)
-| Function | Inputs | Output (`data`) |
-| --- | --- | --- |
-| `submitReport` | `actorId, { listingId, reportedUserId, reason, details }` | `{ report }` (allowed only for shared order/queue; duplicate-blocked; AI urgency tagged) |
-| `suspendUser` | `{ adminVerified, userId, reportId? }` | `{ user, suspendedUntil }` (2-month ban, removes active listings, drops queue spots, unlocks buyers) |
-| `resolveReport` | `{ adminVerified, reportId }` | `{ report }` |
-| `getReports` | `{ adminVerified }` | `{ reports }` |
-| `getWrongOtpFlags` | `{ adminVerified }` | `{ flags }` |
-| `getStats` | none | `{ stats }` (`itemsSold`, `itemsDonated`, `totalReused`, `moneySaved`, `activeListings`, `openReportsCount`, `highUrgencyOpenCount`, `wrongOtpFlagsCount`, `totalUsers`) |
+
+| Function           | Inputs                                                    | Output (`data`)                                                                                                                                                          |
+| ------------------ | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `submitReport`     | `actorId, { listingId, reportedUserId, reason, details }` | `{ report }` (allowed only for shared order/queue; duplicate-blocked; AI urgency tagged)                                                                                 |
+| `suspendUser`      | `{ adminVerified, userId, reportId? }`                    | `{ user, suspendedUntil }` (2-month ban, removes active listings, drops queue spots, unlocks buyers)                                                                     |
+| `resolveReport`    | `{ adminVerified, reportId }`                             | `{ report }`                                                                                                                                                             |
+| `getReports`       | `{ adminVerified }`                                       | `{ reports }`                                                                                                                                                            |
+| `getWrongOtpFlags` | `{ adminVerified }`                                       | `{ flags }`                                                                                                                                                              |
+| `getStats`         | none                                                      | `{ stats }` (`itemsSold`, `itemsDonated`, `totalReused`, `moneySaved`, `activeListings`, `openReportsCount`, `highUrgencyOpenCount`, `wrongOtpFlagsCount`, `totalUsers`) |
 
 ### AI & Demo (`src/services/aiService.js`, `src/services/demoService.js`)
-| Function | Inputs | Output (`data`) |
-| --- | --- | --- |
+
+| Function                | Inputs                | Output (`data`)                                    |
+| ----------------------- | --------------------- | -------------------------------------------------- |
 | `classifyReportUrgency` | `{ reason, details }` | `{ urgency: 'High' \| 'Medium', matchedKeywords }` |
-| `askAssistant` | `actorId, { query }` | `{ reply, matchedListings, suggestedChips }` |
-| `resetDemoData` | none | `{ seeded: true }` |
+| `askAssistant`          | `actorId, { query }`  | `{ reply, matchedListings, suggestedChips }`       |
+| `resetDemoData`         | none                  | `{ seeded: true }`                                 |
 
 ---
 

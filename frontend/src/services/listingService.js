@@ -38,7 +38,10 @@ export function sanitizeListingForViewer(listing, viewerId) {
     status: listing.status,
     lockedRequestId: listing.lockedRequestId,
     lockedBuyerId: listing.lockedBuyerId,
-    otpCode: viewerId === listing.lockedBuyerId && listing.status === 'Fixed/Locked' ? listing.otpCode : null,
+    otpCode:
+      viewerId === listing.lockedBuyerId && listing.status === 'Fixed/Locked'
+        ? listing.otpCode
+        : null,
     otpPending: Boolean(listing.otpCode) && listing.status === 'Fixed/Locked',
     otpExpiresAt: canSeePrivateContact ? listing.otpExpiresAt : null,
     otpAttempts: isSeller ? listing.otpAttempts : undefined,
@@ -75,14 +78,18 @@ export async function createListing(actorId, payload) {
     sellerName: String(payload.sellerName || '').trim(),
     sellerBlock: String(payload.sellerBlock || '').trim(),
     sellerClassNo: String(payload.sellerClassNo || '').trim(),
-    sellerSection: String(payload.sellerSection || '').trim().toUpperCase(),
+    sellerSection: String(payload.sellerSection || '')
+      .trim()
+      .toUpperCase(),
     sellerPhone: normalizePhone(payload.sellerPhone),
     itemName: String(payload.itemName || '').trim(),
     description: String(payload.description || '').trim(),
     meetUpTime: String(payload.meetUpTime || '').trim(),
     price: payload.mode === 'Donate' ? 0 : Number(payload.price),
     originalPrice:
-      payload.originalPrice !== '' && payload.originalPrice !== null && payload.originalPrice !== undefined
+      payload.originalPrice !== '' &&
+      payload.originalPrice !== null &&
+      payload.originalPrice !== undefined
         ? Number(payload.originalPrice)
         : null,
   };
@@ -170,7 +177,9 @@ export async function getListings(actorId, filters = {}) {
     search = '',
   } = filters;
 
-  const q = String(search || '').trim().toLowerCase();
+  const q = String(search || '')
+    .trim()
+    .toLowerCase();
 
   const matching = db.listings.filter((l) => {
     if (l.sellerGender !== actor.gender) return false;
@@ -186,7 +195,8 @@ export async function getListings(actorId, filters = {}) {
     }
 
     if (q) {
-      const hay = `${l.itemName} ${l.description} ${l.category} ${l.sellerBranch} ${l.sellerName}`.toLowerCase();
+      const hay =
+        `${l.itemName} ${l.description} ${l.category} ${l.sellerBranch} ${l.sellerName}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
 
@@ -265,8 +275,7 @@ export async function getListingById(actorId, listingId) {
   let reportableTarget = null;
   if (isSeller) {
     const lockedOrCompleted =
-      allRequests.find((r) => r.status === 'locked' || r.status === 'completed') ||
-      allRequests[0];
+      allRequests.find((r) => r.status === 'locked' || r.status === 'completed') || allRequests[0];
     if (lockedOrCompleted) {
       reportableTarget = {
         id: lockedOrCompleted.buyerId,
@@ -358,7 +367,9 @@ export async function getMyHistory(actorId) {
       };
     })
     .filter(Boolean)
-    .sort((a, b) => new Date(b.request.createdAt).getTime() - new Date(a.request.createdAt).getTime());
+    .sort(
+      (a, b) => new Date(b.request.createdAt).getTime() - new Date(a.request.createdAt).getTime()
+    );
 
   const activeQueues = myRequests.filter(
     (x) => x.request.status === 'pending' && x.listing.status !== 'Removed'
@@ -368,9 +379,7 @@ export async function getMyHistory(actorId) {
   );
   const completedPurchases = myRequests.filter((x) => x.request.status === 'completed');
 
-  const myCompletedSales = myListings.filter(
-    (l) => l.status === 'Sold' || l.status === 'Donated'
-  );
+  const myCompletedSales = myListings.filter((l) => l.status === 'Sold' || l.status === 'Donated');
   const myActiveListings = myListings.filter(
     (l) => l.status === 'Available' || l.status === 'Fixed/Locked'
   );

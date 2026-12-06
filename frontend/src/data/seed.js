@@ -178,7 +178,8 @@ export function createSeedData() {
       sellerPhone: '9848011001',
       itemName: 'Omega Mini Drafter with Carrying Case',
       category: 'drafter',
-      description: 'Clean metal arm mini drafter used for 1st-year Engineering Drawing. Tight clamp and zero scale scratches.',
+      description:
+        'Clean metal arm mini drafter used for 1st-year Engineering Drawing. Tight clamp and zero scale scratches.',
       originalPrice: 650,
       price: 250,
       mode: 'Sell',
@@ -209,7 +210,8 @@ export function createSeedData() {
       sellerPhone: '9848011003',
       itemName: 'Casio fx-991EX ClassWiz Scientific Calculator',
       category: 'scientific calculator',
-      description: 'Working solar + battery display. Ideal for Engineering Maths, Networks, and ECE exams.',
+      description:
+        'Working solar + battery display. Ideal for Engineering Maths, Networks, and ECE exams.',
       originalPrice: 1250,
       price: 550,
       mode: 'Sell',
@@ -666,7 +668,8 @@ export function createSeedData() {
       userId: 'usr_m_buyer1',
       type: 'otp',
       title: 'Handover OTP Ready',
-      message: 'Karthik Reddy initiated handover for Omega Mini Drafter. Show OTP 4829 after inspecting at Library.',
+      message:
+        'Karthik Reddy initiated handover for Omega Mini Drafter. Show OTP 4829 after inspecting at Library.',
       listingId: 'lst_m_1',
       otpCode: '4829',
       read: false,
@@ -677,7 +680,8 @@ export function createSeedData() {
       userId: 'usr_f_buyer1',
       type: 'otp',
       title: 'Handover OTP Ready',
-      message: 'Divya Lakshmi initiated handover for Camlin Mini Drafter. Show OTP 7315 after inspecting at Library.',
+      message:
+        'Divya Lakshmi initiated handover for Camlin Mini Drafter. Show OTP 7315 after inspecting at Library.',
       listingId: 'lst_f_1',
       otpCode: '7315',
       read: false,

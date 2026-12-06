@@ -37,12 +37,15 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="card-surface w-full max-w-md p-5 space-y-4">
+      <div className="card-surface w-full max-w-md space-y-4 p-5">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <ShieldAlert className="w-5 h-5 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+            <ShieldAlert className="h-5 w-5 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
             <div>
-              <h2 id="report-modal-title" className="font-serif text-lg font-semibold text-[#18181B]">
+              <h2
+                id="report-modal-title"
+                className="font-serif text-lg font-semibold text-[#18181B]"
+              >
                 Report Safety or Conduct Issue
               </h2>
               <p className="text-xs text-[#475569]">
@@ -54,13 +57,13 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             type="button"
             onClick={onClose}
             aria-label="Close report form"
-            className="text-[#475569] hover:text-[#18181B] p-1 rounded"
+            className="rounded p-1 text-[#475569] hover:text-[#18181B]"
           >
-            <X className="w-4 h-4" strokeWidth={1.75} />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="card-stone p-3 text-xs space-y-1">
+        <div className="card-stone space-y-1 p-3 text-xs">
           <p className="text-[#475569]">
             <span className="font-semibold text-[#18181B]">Item:</span> {listing.itemName}
           </p>
@@ -93,7 +96,7 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             placeholder="Describe what happened. Reports citing threats, ragging, or coercion are tagged HIGH urgency."
             error={localError || error}
           />
-          <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#DCD9D0]">
+          <div className="flex items-center justify-end gap-2 border-t border-[#DCD9D0] pt-2">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
               Cancel
             </Button>

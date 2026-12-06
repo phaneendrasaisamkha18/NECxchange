@@ -1,6 +1,11 @@
 import { ADMIN_DEMO_PIN } from '../lib/constants';
 import { formatDate, normalizeHallTicket, normalizePhone, normalizeRegId } from '../lib/format';
-import { validatePasskey, validatePhone, validateRegId, validateSignUpForm } from '../lib/validation';
+import {
+  validatePasskey,
+  validatePhone,
+  validateRegId,
+  validateSignUpForm,
+} from '../lib/validation';
 import { generateFourDigitOtp, generateId, sha256 } from './cryptoService';
 import {
   readAdminUnlocked,
@@ -50,7 +55,9 @@ export async function signUp(payload) {
     fullName: String(payload.fullName || '').trim(),
     block: String(payload.block || '').trim(),
     classNo: String(payload.classNo || '').trim(),
-    section: String(payload.section || '').trim().toUpperCase(),
+    section: String(payload.section || '')
+      .trim()
+      .toUpperCase(),
   };
 
   const errors = validateSignUpForm(clean);
@@ -321,7 +328,11 @@ export async function quickSwitchUser(userId) {
 
 export async function verifyAdminPin({ pin }) {
   if (String(pin || '').trim() !== ADMIN_DEMO_PIN) {
-    return { ok: false, data: null, error: `Invalid Admin PIN. Prototype PIN is ${ADMIN_DEMO_PIN}.` };
+    return {
+      ok: false,
+      data: null,
+      error: `Invalid Admin PIN. Prototype PIN is ${ADMIN_DEMO_PIN}.`,
+    };
   }
   writeAdminUnlocked(true);
   return { ok: true, data: { unlocked: true }, error: null };

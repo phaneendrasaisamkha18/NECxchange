@@ -72,9 +72,9 @@ export function ForgotPasskeyScreen() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col">
-      <header className="bg-white border-b border-[#DCD9D0]">
-        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-[#DCD9D0] bg-white">
+        <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4">
           <Link to="/" className="flex items-center gap-3">
             <BrandLogo subtitle="Narayana Engineering College, Nellore · Campus Welfare" />
           </Link>
@@ -82,19 +82,19 @@ export function ForgotPasskeyScreen() {
             to="/login"
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#163052] hover:underline"
           >
-            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <ArrowLeft className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Back to Sign In
           </Link>
         </div>
       </header>
 
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-6 space-y-5">
+      <main className="mx-auto w-full max-w-5xl flex-1 space-y-5 px-4 py-6">
         <PortalTrustStrip />
 
-        <div className="max-w-md mx-auto card-surface border-t-[3px] border-t-[#163052] p-6 space-y-4">
-          <div className="flex items-center gap-3 pb-3 border-b border-[#DCD9D0]">
-            <div className="w-9 h-9 rounded-lg bg-[#F2F0EA] border border-[#E4E1D8] text-[#163052] flex items-center justify-center">
-              <KeyRound className="w-4 h-4" strokeWidth={1.75} aria-hidden="true" />
+        <div className="card-surface mx-auto max-w-md space-y-4 border-t-[3px] border-t-[#163052] p-6">
+          <div className="flex items-center gap-3 border-b border-[#DCD9D0] pb-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] text-[#163052]">
+              <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
               <h1 className="font-serif text-xl font-semibold text-[#18181B]">Reset Passkey</h1>
@@ -139,11 +139,11 @@ export function ForgotPasskeyScreen() {
 
           {step === 2 && (
             <form onSubmit={handleVerifyOtp} className="space-y-4">
-              <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 text-xs text-[#92400E] flex items-center justify-between gap-2">
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3.5 text-xs text-[#92400E]">
                 <span>
                   <strong>Prototype OTP:</strong> Enter this code
                 </span>
-                <span className="font-mono font-bold text-base tracking-[0.25em] bg-white px-2.5 py-1 rounded border border-[#FDE68A] text-[#18181B]">
+                <span className="rounded border border-[#FDE68A] bg-white px-2.5 py-1 font-mono text-base font-bold tracking-[0.25em] text-[#18181B]">
                   {demoOtp}
                 </span>
               </div>

@@ -18,7 +18,7 @@ function RequireStudent({ children }) {
   const { user, authLoading } = useApp();
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F6F2] flex items-center justify-center p-4">
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] p-4">
         <LoadingState message="Restoring campus session..." />
       </div>
     );
@@ -34,7 +34,7 @@ function PublicOnly({ children }) {
   const [searchParams] = useSearchParams();
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F6F2] flex items-center justify-center p-4">
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F6F2] p-4">
         <LoadingState />
       </div>
     );

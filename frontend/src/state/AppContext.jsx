@@ -32,10 +32,7 @@ export function AppProvider({ children }) {
     const res = await services.getSessionUser();
     const currentUser = res.ok ? res.data.user : null;
     setUser(currentUser);
-    await Promise.all([
-      refreshDemoUsers(),
-      refreshNotifications(currentUser?.id || null),
-    ]);
+    await Promise.all([refreshDemoUsers(), refreshNotifications(currentUser?.id || null)]);
     setAuthLoading(false);
     return res;
   }, [refreshDemoUsers, refreshNotifications]);

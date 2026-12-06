@@ -3,26 +3,26 @@
 @tailwind utilities;
 
 :root {
-  --color-canvas: #F7F6F2;
-  --color-stone: #F2F0EA;
-  --color-surface: #FFFFFF;
-  --color-border: #DCD9D0;
-  --color-border-subtle: #E4E1D8;
+  --color-canvas: #f7f6f2;
+  --color-stone: #f2f0ea;
+  --color-surface: #ffffff;
+  --color-border: #dcd9d0;
+  --color-border-subtle: #e4e1d8;
   --color-navy: #163052;
-  --color-navy-hover: #10243E;
-  --color-navy-dark: #0F223A;
-  --color-navy-tint: #EFF3F8;
-  --color-forest: #15803D;
-  --color-forest-tint: #F0FDF4;
-  --color-accent: #92400E;
-  --color-accent-tint: #FEFCE8;
-  --color-success: #15803D;
-  --color-success-tint: #F0FDF4;
-  --color-danger: #B91C1C;
-  --color-danger-tint: #FEF2F2;
-  --color-ink: #18181B;
+  --color-navy-hover: #10243e;
+  --color-navy-dark: #0f223a;
+  --color-navy-tint: #eff3f8;
+  --color-forest: #15803d;
+  --color-forest-tint: #f0fdf4;
+  --color-accent: #92400e;
+  --color-accent-tint: #fefce8;
+  --color-success: #15803d;
+  --color-success-tint: #f0fdf4;
+  --color-danger: #b91c1c;
+  --color-danger-tint: #fef2f2;
+  --color-ink: #18181b;
   --color-ink-secondary: #475569;
-  --color-ink-muted: #64748B;
+  --color-ink-muted: #64748b;
   --radius-sm: 8px;
   --radius-md: 12px;
   --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
@@ -31,7 +31,13 @@
 
 @layer base {
   html {
-    font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    font-family:
+      Inter,
+      system-ui,
+      -apple-system,
+      BlinkMacSystemFont,
+      'Segoe UI',
+      Roboto,
       sans-serif;
     font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
     font-size: 16px;
