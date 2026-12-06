@@ -1,3 +1,4 @@
+import { NEC_COLOR_TOKENS } from '../../tailwind.config.js';
 import { MAX_IMAGE_BYTES } from './constants';
 
 function encodeSvgDataUrl(svg) {
@@ -5,35 +6,41 @@ function encodeSvgDataUrl(svg) {
 }
 
 export function getSampleGearPhoto(category) {
+  const tokens = NEC_COLOR_TOKENS;
   const palette = {
     drafter: {
-      bg: '#E6F4F5',
-      accent: '#99D5DC',
-      stroke: '#0F766E',
+      bg: tokens.vellum,
+      accent: tokens.hairline,
+      stroke: tokens.navy.DEFAULT,
+      detail: tokens.teal,
       label: 'MINI DRAFTER',
     },
     'lab apron': {
-      bg: '#E0F2FE',
-      accent: '#BAE6FD',
-      stroke: '#0369A1',
+      bg: tokens.vellum,
+      accent: tokens.hairline,
+      stroke: tokens.teal,
+      detail: tokens.navy.DEFAULT,
       label: 'LAB APRON',
     },
     'scientific calculator': {
-      bg: '#FEF3C7',
-      accent: '#FDE68A',
-      stroke: '#B45309',
+      bg: tokens.vellum,
+      accent: tokens.hairline,
+      stroke: tokens.ink,
+      detail: tokens.brass,
       label: 'SCIENTIFIC CALCULATOR',
     },
     books: {
-      bg: '#ECFDF5',
-      accent: '#A7F3D0',
-      stroke: '#047857',
+      bg: tokens.vellum,
+      accent: tokens.hairline,
+      stroke: tokens.navy.DEFAULT,
+      detail: tokens.brass,
       label: 'ENGINEERING BOOKS',
     },
     other: {
-      bg: '#F1F5F9',
-      accent: '#CBD5E1',
-      stroke: '#0D4A52',
+      bg: tokens.vellum,
+      accent: tokens.hairline,
+      stroke: tokens.navy.DEFAULT,
+      detail: tokens.slate,
       label: 'CAMPUS GEAR',
     },
   };
@@ -42,70 +49,70 @@ export function getSampleGearPhoto(category) {
   let illustration = '';
   if (category === 'drafter') {
     illustration = `
-      <rect x="64" y="34" width="192" height="114" rx="8" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <rect x="74" y="44" width="172" height="94" rx="4" fill="${cfg.bg}" opacity="0.5"/>
-      <line x1="92" y1="54" x2="212" y2="128" stroke="${cfg.stroke}" stroke-width="3.5" stroke-linecap="round"/>
-      <line x1="154" y1="62" x2="154" y2="124" stroke="${cfg.stroke}" stroke-width="2.5" stroke-linecap="round"/>
-      <line x1="122" y1="93" x2="188" y2="93" stroke="${cfg.stroke}" stroke-width="2.5" stroke-linecap="round"/>
-      <circle cx="154" cy="93" r="10" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <circle cx="154" cy="93" r="3.5" fill="#D97706"/>
+      <rect x="64" y="34" width="192" height="114" rx="6" fill="${tokens.white}" stroke="${cfg.stroke}" stroke-width="2"/>
+      <rect x="74" y="44" width="172" height="94" rx="4" fill="${tokens.paper}" stroke="${tokens.hairline}" stroke-width="1"/>
+      <line x1="92" y1="54" x2="212" y2="128" stroke="${cfg.stroke}" stroke-width="3" stroke-linecap="round"/>
+      <line x1="154" y1="62" x2="154" y2="124" stroke="${cfg.detail}" stroke-width="2.5" stroke-linecap="round"/>
+      <line x1="122" y1="93" x2="188" y2="93" stroke="${cfg.detail}" stroke-width="2.5" stroke-linecap="round"/>
+      <circle cx="154" cy="93" r="10" fill="${tokens.white}" stroke="${cfg.stroke}" stroke-width="2.5"/>
+      <circle cx="154" cy="93" r="3.5" fill="${tokens.brass}"/>
     `;
   } else if (category === 'lab apron') {
     illustration = `
-      <path d="M114 34 L136 34 L144 54 L176 54 L184 34 L206 34 L224 74 L212 154 L108 154 L96 74 Z" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="2.5" stroke-linejoin="round"/>
-      <line x1="160" y1="54" x2="160" y2="154" stroke="${cfg.stroke}" stroke-width="2"/>
-      <rect x="122" y="98" width="24" height="28" rx="3" fill="${cfg.bg}" stroke="${cfg.stroke}" stroke-width="2"/>
-      <rect x="174" y="98" width="24" height="28" rx="3" fill="${cfg.bg}" stroke="${cfg.stroke}" stroke-width="2"/>
-      <circle cx="160" cy="76" r="3" fill="#0F766E"/>
-      <circle cx="160" cy="96" r="3" fill="#0F766E"/>
-      <circle cx="160" cy="116" r="3" fill="#0F766E"/>
+      <path d="M114 34 L136 34 L144 54 L176 54 L184 34 L206 34 L224 74 L212 154 L108 154 L96 74 Z" fill="${tokens.white}" stroke="${cfg.stroke}" stroke-width="2" stroke-linejoin="round"/>
+      <line x1="160" y1="54" x2="160" y2="154" stroke="${cfg.stroke}" stroke-width="1.75"/>
+      <rect x="122" y="98" width="24" height="28" rx="3" fill="${tokens.paper}" stroke="${cfg.stroke}" stroke-width="1.75"/>
+      <rect x="174" y="98" width="24" height="28" rx="3" fill="${tokens.paper}" stroke="${cfg.stroke}" stroke-width="1.75"/>
+      <circle cx="160" cy="76" r="3" fill="${cfg.detail}"/>
+      <circle cx="160" cy="96" r="3" fill="${cfg.detail}"/>
+      <circle cx="160" cy="116" r="3" fill="${cfg.detail}"/>
     `;
   } else if (category === 'scientific calculator') {
     illustration = `
-      <rect x="112" y="24" width="96" height="136" rx="10" fill="#0F172A" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <rect x="124" y="36" width="72" height="28" rx="4" fill="#ECFDF5" stroke="#059669" stroke-width="1.5"/>
-      <text x="188" y="55" text-anchor="end" font-family="monospace" font-size="11" font-weight="700" fill="#065F46">sin(45)</text>
-      <rect x="126" y="76" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="152" y="76" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="178" y="76" width="16" height="12" rx="2.5" fill="#F59E0B"/>
-      <rect x="126" y="96" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="152" y="96" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="178" y="96" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="126" y="116" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="152" y="116" width="16" height="12" rx="2.5" fill="#FFFFFF"/>
-      <rect x="178" y="116" width="16" height="28" rx="2.5" fill="#0F766E"/>
-      <rect x="126" y="134" width="42" height="10" rx="2.5" fill="#94A3B8"/>
+      <rect x="112" y="24" width="96" height="136" rx="8" fill="${tokens.ink}" stroke="${cfg.stroke}" stroke-width="2"/>
+      <rect x="124" y="36" width="72" height="28" rx="4" fill="${tokens.emerald.tint}" stroke="${tokens.emerald.DEFAULT}" stroke-width="1.5"/>
+      <text x="188" y="55" text-anchor="end" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="500" fill="${tokens.emerald.DEFAULT}">sin(45)</text>
+      <rect x="126" y="76" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="152" y="76" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="178" y="76" width="16" height="12" rx="2" fill="${tokens.brass}"/>
+      <rect x="126" y="96" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="152" y="96" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="178" y="96" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="126" y="116" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="152" y="116" width="16" height="12" rx="2" fill="${tokens.white}"/>
+      <rect x="178" y="116" width="16" height="28" rx="2" fill="${tokens.teal}"/>
+      <rect x="126" y="134" width="42" height="10" rx="2" fill="${tokens.slate}"/>
     `;
   } else if (category === 'books') {
     illustration = `
-      <rect x="86" y="42" width="148" height="30" rx="5" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <rect x="94" y="42" width="14" height="30" fill="#0F766E"/>
-      <rect x="96" y="76" width="132" height="30" rx="5" fill="#FFFFFF" stroke="#0284C7" stroke-width="2.5"/>
-      <rect x="104" y="76" width="14" height="30" fill="#0284C7"/>
-      <rect x="82" y="110" width="156" height="34" rx="5" fill="#FFFFFF" stroke="#D97706" stroke-width="2.5"/>
-      <rect x="92" y="110" width="14" height="34" fill="#D97706"/>
+      <rect x="86" y="42" width="148" height="30" rx="4" fill="${tokens.white}" stroke="${cfg.stroke}" stroke-width="2"/>
+      <rect x="94" y="42" width="14" height="30" fill="${tokens.navy.DEFAULT}"/>
+      <rect x="96" y="76" width="132" height="30" rx="4" fill="${tokens.white}" stroke="${tokens.teal}" stroke-width="2"/>
+      <rect x="104" y="76" width="14" height="30" fill="${tokens.teal}"/>
+      <rect x="82" y="110" width="156" height="34" rx="4" fill="${tokens.white}" stroke="${tokens.brass}" stroke-width="2"/>
+      <rect x="92" y="110" width="14" height="34" fill="${tokens.brass}"/>
       <line x1="120" y1="57" x2="212" y2="57" stroke="${cfg.stroke}" stroke-width="2" stroke-linecap="round"/>
-      <line x1="128" y1="91" x2="206" y2="91" stroke="#0284C7" stroke-width="2" stroke-linecap="round"/>
-      <line x1="118" y1="127" x2="218" y2="127" stroke="#D97706" stroke-width="2" stroke-linecap="round"/>
+      <line x1="128" y1="91" x2="206" y2="91" stroke="${tokens.teal}" stroke-width="2" stroke-linecap="round"/>
+      <line x1="118" y1="127" x2="218" y2="127" stroke="${tokens.brass}" stroke-width="2" stroke-linecap="round"/>
     `;
   } else {
     illustration = `
-      <rect x="90" y="48" width="140" height="98" rx="10" fill="#FFFFFF" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <path d="M132 48 L132 34 L188 34 L188 48" fill="none" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <rect x="90" y="48" width="140" height="40" rx="10" fill="${cfg.accent}" opacity="0.45"/>
-      <line x1="90" y1="88" x2="230" y2="88" stroke="${cfg.stroke}" stroke-width="2.5"/>
-      <rect x="148" y="80" width="24" height="16" rx="3" fill="#D97706"/>
+      <rect x="90" y="48" width="140" height="98" rx="8" fill="${tokens.white}" stroke="${cfg.stroke}" stroke-width="2"/>
+      <path d="M132 48 L132 34 L188 34 L188 48" fill="none" stroke="${cfg.stroke}" stroke-width="2"/>
+      <rect x="90" y="48" width="140" height="40" rx="6" fill="${tokens.paper}" stroke="${tokens.hairline}" stroke-width="1"/>
+      <line x1="90" y1="88" x2="230" y2="88" stroke="${cfg.stroke}" stroke-width="2"/>
+      <rect x="148" y="80" width="24" height="16" rx="3" fill="${tokens.brass}"/>
     `;
   }
 
   const svg = `
     <svg xmlns="http://www.w3.org/2000/svg" width="320" height="200" viewBox="0 0 320 200">
       <rect width="320" height="200" fill="${cfg.bg}"/>
-      <circle cx="42" cy="38" r="24" fill="${cfg.accent}" opacity="0.55"/>
-      <circle cx="282" cy="158" r="28" fill="${cfg.accent}" opacity="0.55"/>
+      <line x1="18" y1="18" x2="302" y2="18" stroke="${cfg.accent}" stroke-width="1" stroke-dasharray="4 4"/>
+      <line x1="18" y1="182" x2="302" y2="182" stroke="${cfg.accent}" stroke-width="1" stroke-dasharray="4 4"/>
       ${illustration}
-      <rect x="86" y="168" width="148" height="22" rx="4" fill="#FFFFFF" stroke="${cfg.accent}" stroke-width="1"/>
-      <text x="160" y="183" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="10" font-weight="700" letter-spacing="0.8" fill="${cfg.stroke}">${cfg.label}</text>
+      <rect x="86" y="168" width="148" height="22" rx="4" fill="${tokens.white}" stroke="${tokens.ruleStrong || tokens['rule-strong']}" stroke-width="1"/>
+      <text x="160" y="183" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="10" font-weight="500" letter-spacing="0.8" fill="${cfg.stroke}">${cfg.label}</text>
     </svg>
   `.trim();
 

@@ -1,24 +1,24 @@
 import React from 'react';
 
 const baseInputClass =
-  'w-full rounded-lg border bg-white px-3.5 py-2 text-sm text-[#18181B] placeholder:text-[#94A3B8] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052] focus-visible:border-[#163052] disabled:bg-[#F2F0EA] disabled:text-[#475569] disabled:hover:border-[#DCD9D0]';
+  'w-full rounded-lg border bg-white px-3.5 py-2 text-base text-ink placeholder:text-slate-muted hover:border-ink-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal focus-visible:border-teal disabled:bg-paper disabled:text-slate disabled:border-slate-muted';
 
 export function FormField({ id, label, required, error, helper, children }) {
   return (
     <div className="space-y-1.5">
       {label && (
-        <label htmlFor={id} className="block text-[13px] font-semibold text-[#18181B]">
+        <label htmlFor={id} className="block text-sm font-medium text-ink">
           {label}
-          {required && <span className="ml-0.5 text-[#B91C1C]">*</span>}
+          {required && <span className="ml-0.5 text-crimson">*</span>}
         </label>
       )}
       {children}
       {error ? (
-        <p id={`${id}-error`} role="alert" className="text-xs font-medium text-[#B91C1C]">
+        <p id={`${id}-error`} role="alert" className="text-sm font-medium text-crimson">
           {error}
         </p>
       ) : helper ? (
-        <p className="text-xs leading-snug text-[#475569]">{helper}</p>
+        <p className="text-sm text-slate-muted">{helper}</p>
       ) : null}
     </div>
   );
@@ -32,7 +32,7 @@ export function TextInput({ id, label, required, error, helper, className = '', 
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={`${baseInputClass} ${
-          error ? 'border-[#B91C1C]' : 'border-[#DCD9D0]'
+          error ? 'border-crimson' : 'border-slate-muted'
         } ${className}`}
         {...props}
       />
@@ -58,7 +58,7 @@ export function SelectInput({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={`${baseInputClass} ${
-          error ? 'border-[#B91C1C]' : 'border-[#DCD9D0]'
+          error ? 'border-crimson' : 'border-slate-muted'
         } ${className}`}
         {...props}
       >
@@ -95,7 +95,7 @@ export function TextAreaInput({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={`${baseInputClass} ${
-          error ? 'border-[#B91C1C]' : 'border-[#DCD9D0]'
+          error ? 'border-crimson' : 'border-slate-muted'
         } ${className}`}
         {...props}
       />

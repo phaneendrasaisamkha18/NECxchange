@@ -2,48 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
-  --color-canvas: #f7f6f2;
-  --color-stone: #f2f0ea;
-  --color-surface: #ffffff;
-  --color-border: #dcd9d0;
-  --color-border-subtle: #e4e1d8;
-  --color-navy: #163052;
-  --color-navy-hover: #10243e;
-  --color-navy-dark: #0f223a;
-  --color-navy-tint: #eff3f8;
-  --color-forest: #15803d;
-  --color-forest-tint: #f0fdf4;
-  --color-accent: #92400e;
-  --color-accent-tint: #fefce8;
-  --color-success: #15803d;
-  --color-success-tint: #f0fdf4;
-  --color-danger: #b91c1c;
-  --color-danger-tint: #fef2f2;
-  --color-ink: #18181b;
-  --color-ink-secondary: #475569;
-  --color-ink-muted: #64748b;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-card-hover: 0 4px 12px rgba(15, 23, 42, 0.05);
-}
-
 @layer base {
   html {
-    font-family:
-      Inter,
-      system-ui,
-      -apple-system,
-      BlinkMacSystemFont,
-      'Segoe UI',
-      Roboto,
-      sans-serif;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    font-family: 'IBM Plex Sans', system-ui, sans-serif;
     font-size: 16px;
-    line-height: 1.55;
-    color: var(--color-ink);
-    background-color: var(--color-canvas);
+    line-height: 26px;
+    color: theme('colors.ink');
+    background-color: theme('colors.vellum');
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -52,20 +17,9 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: var(--color-canvas);
-    color: var(--color-ink);
+    background-color: theme('colors.vellum');
+    color: theme('colors.ink');
     position: relative;
-  }
-
-  /* Subtle archival paper texture (~2.5% opacity, non-intrusive) */
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: 0;
-    opacity: 0.025;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   }
 
   #root {
@@ -76,7 +30,17 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.02em;
+    letter-spacing: -0.01em;
+    color: theme('colors.ink');
+  }
+
+  .font-mono,
+  code,
+  pre {
+    font-variant-numeric: tabular-nums slashed-zero;
+    font-feature-settings:
+      'zero' 1,
+      'tnum' 1;
   }
 
   button,
@@ -91,30 +55,42 @@
 }
 
 .card-surface {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  background-color: theme('colors.white');
+  border: 1px solid theme('colors.hairline');
+  border-radius: 8px;
+  box-shadow: theme('boxShadow.card');
 }
 
-.card-stone {
-  background-color: var(--color-stone);
-  border: 1px solid var(--color-border-subtle);
-  border-radius: var(--radius-sm);
+.card-paper {
+  background-color: theme('colors.paper');
+  border: 1px solid theme('colors.hairline');
+  border-radius: 8px;
 }
 
 .card-interactive {
-  background-color: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  box-shadow: var(--shadow-card);
+  background-color: theme('colors.white');
+  border: 1px solid theme('colors.hairline');
+  border-radius: 8px;
+  box-shadow: theme('boxShadow.card');
 }
 
 .card-interactive:hover {
-  border-color: var(--color-navy);
-  box-shadow: var(--shadow-card-hover);
+  border-color: theme('colors.teal');
+  box-shadow: theme('boxShadow.card-hover');
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+@media print {
+  .drafting-backdrop {
+    display: none !important;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .drafting-backdrop {
+    display: none !important;
+  }
 }

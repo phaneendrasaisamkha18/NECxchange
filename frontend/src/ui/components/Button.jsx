@@ -2,25 +2,22 @@ import React from 'react';
 
 const VARIANT_CLASSES = {
   primary:
-    'bg-[#163052] text-white border border-[#163052] hover:bg-[#10243E] hover:border-[#10243E] focus-visible:ring-[#163052]',
+    'bg-navy text-white border border-navy hover:bg-navy-hover hover:border-navy-hover focus-visible:ring-teal',
   secondary:
-    'bg-white text-[#18181B] border border-[#DCD9D0] hover:bg-[#F2F0EA] hover:border-[#C2BEB2] focus-visible:ring-[#163052]',
-  amber:
-    'bg-[#B45309] text-white border border-[#B45309] hover:bg-[#92400E] hover:border-[#92400E] focus-visible:ring-[#B45309]',
-  emerald:
-    'bg-[#15803D] text-white border border-[#15803D] hover:bg-[#166534] hover:border-[#166534] focus-visible:ring-[#15803D]',
-  danger:
-    'bg-[#B91C1C] text-white border border-[#B91C1C] hover:bg-[#991B1B] focus-visible:ring-[#B91C1C]',
+    'bg-white text-ink border border-slate-muted hover:bg-paper hover:border-navy focus-visible:ring-teal',
+  amber: 'bg-amber text-white border border-amber hover:opacity-90 focus-visible:ring-teal',
+  emerald: 'bg-emerald text-white border border-emerald hover:opacity-90 focus-visible:ring-teal',
+  danger: 'bg-crimson text-white border border-crimson hover:opacity-90 focus-visible:ring-teal',
   'danger-outline':
-    'bg-white text-[#B91C1C] border border-[#FECACA] hover:bg-[#FEF2F2] focus-visible:ring-[#B91C1C]',
+    'bg-white text-crimson border border-crimson hover:bg-crimson-tint focus-visible:ring-teal',
   'danger-plain':
-    'bg-transparent text-[#B91C1C] border border-transparent hover:bg-[#FEF2F2] focus-visible:ring-[#B91C1C]',
+    'bg-transparent text-crimson border border-transparent hover:bg-crimson-tint focus-visible:ring-teal',
   ghost:
-    'bg-transparent text-[#475569] border border-transparent hover:bg-[#F2F0EA] hover:text-[#18181B] focus-visible:ring-[#163052]',
+    'bg-transparent text-slate border border-transparent hover:bg-paper hover:text-ink focus-visible:ring-teal',
 };
 
 const SIZE_CLASSES = {
-  sm: 'px-3 py-1.5 text-xs',
+  sm: 'px-3 py-1.5 text-sm',
   md: 'px-4 py-2 text-sm',
   lg: 'px-5 py-2.5 text-sm',
 };
@@ -42,8 +39,8 @@ export function Button({
       type={type}
       disabled={isDisabled}
       className={[
-        'inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors duration-150',
-        'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2',
+        'inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-colors duration-150',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-vellum',
         'disabled:cursor-not-allowed disabled:opacity-50',
         VARIANT_CLASSES[variant] || VARIANT_CLASSES.primary,
         SIZE_CLASSES[size] || SIZE_CLASSES.md,

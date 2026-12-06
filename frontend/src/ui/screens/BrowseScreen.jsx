@@ -86,20 +86,22 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           : `Showing ${user?.gender} portal listings across all 7 NEC branches.`
       }
     >
-      <div className="card-surface space-y-3.5 border-t-[3px] border-t-[#163052] p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] p-0.5">
+      <div className="space-y-4 border-b border-hairline pb-5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline">
+          <div className="flex items-center gap-6">
             {[
-              { id: 'all', label: 'All Gear', active: 'bg-[#163052] text-white' },
-              { id: 'Sell', label: 'Buy (Paid)', active: 'bg-[#163052] text-white' },
-              { id: 'Donate', label: 'Donation Box', active: 'bg-[#15803D] text-white' },
+              { id: 'all', label: 'All Gear' },
+              { id: 'Sell', label: 'Buy (Paid)' },
+              { id: 'Donate', label: 'Donation Box' },
             ].map((tab) => (
               <button
                 key={tab.id}
                 type="button"
                 onClick={() => setMode(tab.id)}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 ${
-                  mode === tab.id ? tab.active : 'text-[#475569] hover:text-[#18181B]'
+                className={`border-b-2 pb-2.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
+                  mode === tab.id
+                    ? 'border-teal text-ink'
+                    : 'border-transparent text-slate hover:text-ink'
                 }`}
               >
                 {tab.label}
@@ -107,9 +109,9 @@ export function BrowseScreen({ defaultMode = 'all' }) {
             ))}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#475569]">
+          <div className="inline-flex items-center gap-1.5 pb-2.5 font-mono text-xs font-medium text-slate">
             <SlidersHorizontal
-              className="h-3.5 w-3.5 text-[#163052]"
+              className="h-3.5 w-3.5 text-navy"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -117,10 +119,10 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-12">
           <div className="relative sm:col-span-7">
             <Search
-              className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+              className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-muted"
               strokeWidth={1.75}
               aria-hidden="true"
             />
@@ -130,7 +132,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
               placeholder="Search drafter, Casio fx-991, lab apron, books..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-[#DCD9D0] bg-white py-2 pl-10 pr-3.5 text-sm text-[#18181B] placeholder:text-[#94A3B8] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
+              className="w-full rounded-lg border border-slate-muted bg-white py-2 pl-10 pr-3.5 text-base text-ink placeholder:text-slate-muted hover:border-ink-2 focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
             />
           </div>
 
@@ -139,7 +141,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
               aria-label="Filter by branch"
               value={branch}
               onChange={(e) => setBranch(e.target.value)}
-              className="w-full rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2 text-sm text-[#18181B] hover:border-[#B8B4A8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
+              className="w-full rounded-lg border border-slate-muted bg-white px-3.5 py-2 text-base text-ink hover:border-ink-2 focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
             >
               <option value="all">All 7 Branches (CSE–Mech)</option>
               {BRANCHES.map((b) => (
@@ -151,7 +153,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1">
           {[{ id: 'all', label: 'All Categories' }, ...CATEGORIES].map((cat) => {
             const iconMap = {
               all: LayoutGrid,
@@ -167,10 +169,10 @@ export function BrowseScreen({ defaultMode = 'all' }) {
                 key={cat.id}
                 type="button"
                 onClick={() => setCategory(cat.id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 ${
+                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
                   category === cat.id
-                    ? 'border-[#163052] bg-[#163052] text-white'
-                    : 'border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] hover:border-[#163052] hover:text-[#163052]'
+                    ? 'border-navy bg-navy text-white'
+                    : 'border-slate-muted bg-white text-slate hover:border-navy hover:text-ink'
                 }`}
               >
                 <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -200,7 +202,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
           }}
         />
       ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {listings.map((item) => (
             <ListingCard key={item.id} listing={item} queueCount={item.queueCount} />
           ))}

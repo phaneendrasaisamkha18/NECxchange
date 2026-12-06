@@ -1,33 +1,33 @@
 import React from 'react';
 
 const BADGE_STYLES = {
-  Available: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  'Fixed/Locked': 'bg-[#FEFCE8] text-[#92400E] border-[#FDE68A]',
-  Sold: 'bg-[#EFF3F8] text-[#163052] border-[#CBD5E1]',
-  Donated: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  Removed: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
-  Suspended: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
-  High: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
-  Medium: 'bg-[#FEFCE8] text-[#92400E] border-[#FDE68A]',
-  Open: 'bg-[#FEFCE8] text-[#92400E] border-[#FDE68A]',
-  Resolved: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  pending: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
-  locked: 'bg-[#FEFCE8] text-[#92400E] border-[#FDE68A]',
-  completed: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
-  cancelled: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
-  rejected: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
-  expired: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
-  Sell: 'bg-[#EFF3F8] text-[#163052] border-[#CBD5E1]',
-  Donate: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
+  Available: 'bg-emerald-tint text-emerald border-emerald',
+  'Fixed/Locked': 'bg-amber-tint text-amber border-amber',
+  Sold: 'bg-paper text-navy border-navy',
+  Donated: 'bg-emerald-tint text-emerald border-emerald',
+  Removed: 'bg-paper text-slate border-slate-muted',
+  Suspended: 'bg-crimson-tint text-crimson border-crimson',
+  High: 'bg-crimson-tint text-crimson border-crimson',
+  Medium: 'bg-amber-tint text-amber border-amber',
+  Open: 'bg-amber-tint text-amber border-amber',
+  Resolved: 'bg-emerald-tint text-emerald border-emerald',
+  pending: 'bg-paper text-slate border-slate-muted',
+  locked: 'bg-amber-tint text-amber border-amber',
+  completed: 'bg-emerald-tint text-emerald border-emerald',
+  cancelled: 'bg-paper text-slate border-slate-muted',
+  rejected: 'bg-crimson-tint text-crimson border-crimson',
+  expired: 'bg-paper text-slate border-slate-muted',
+  Sell: 'bg-paper text-navy border-navy',
+  Donate: 'bg-emerald-tint text-emerald border-emerald',
 };
 
 const DOT_COLORS = {
-  Available: 'bg-[#15803D]',
-  'Fixed/Locked': 'bg-[#92400E]',
-  High: 'bg-[#B91C1C]',
-  Suspended: 'bg-[#B91C1C]',
-  locked: 'bg-[#92400E]',
-  Open: 'bg-[#92400E]',
+  Available: 'bg-emerald',
+  'Fixed/Locked': 'bg-amber',
+  High: 'bg-crimson',
+  Suspended: 'bg-crimson',
+  locked: 'bg-amber',
+  Open: 'bg-amber',
 };
 
 const LABELS = {
@@ -52,13 +52,13 @@ const LABELS = {
 };
 
 export function Badge({ status, label, className = '' }) {
-  const style = BADGE_STYLES[status] || 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]';
+  const style = BADGE_STYLES[status] || 'bg-paper text-slate border-slate-muted';
   const text = label || LABELS[status] || status;
   const dotColor = DOT_COLORS[status];
 
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wider ${style} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded border px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-[0.08em] ${style} ${className}`}
     >
       {dotColor && <span className={`h-1.5 w-1.5 rounded-full ${dotColor}`} aria-hidden="true" />}
       <span>{text}</span>

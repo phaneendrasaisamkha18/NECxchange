@@ -2,10 +2,10 @@ import React from 'react';
 import { AlertCircle, CheckCircle2, Info, AlertTriangle, X } from 'lucide-react';
 
 const STYLES = {
-  success: 'bg-[#ECFDF5] border-[#BBF7D0] text-[#15803D]',
-  error: 'bg-[#FEF2F2] border-[#FECACA] text-[#B91C1C]',
-  warning: 'bg-[#FEFCE8] border-[#FDE68A] text-[#92400E]',
-  info: 'bg-[#EDF2F7] border-[#C7D3E3] text-[#163052]',
+  success: 'bg-emerald-tint border-emerald text-emerald',
+  error: 'bg-crimson-tint border-crimson text-crimson',
+  warning: 'bg-amber-tint border-amber text-amber',
+  info: 'bg-paper border-rule-strong text-navy',
 };
 
 const ICONS = {
@@ -21,7 +21,7 @@ export function ToastBanner({ type = 'info', message, onDismiss, className = '' 
   return (
     <div
       role={type === 'error' ? 'alert' : 'status'}
-      className={`flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm ${
+      className={`flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm ${
         STYLES[type] || STYLES.info
       } ${className}`}
     >
@@ -34,7 +34,7 @@ export function ToastBanner({ type = 'info', message, onDismiss, className = '' 
           type="button"
           onClick={onDismiss}
           aria-label="Dismiss notification"
-          className="shrink-0 rounded p-0.5 hover:opacity-75"
+          className="shrink-0 rounded p-0.5 hover:opacity-75 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
         >
           <X className="h-4 w-4" strokeWidth={1.75} />
         </button>

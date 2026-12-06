@@ -32,23 +32,24 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F223A]/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="report-modal-title"
     >
-      <div className="card-surface w-full max-w-md space-y-4 p-5">
+      <div className="w-full max-w-md space-y-4 rounded-lg border border-rule-strong bg-white p-6 shadow-card">
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <ShieldAlert className="h-5 w-5 text-[#B91C1C]" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex items-start gap-2.5">
+            <ShieldAlert
+              className="mt-0.5 h-5 w-5 shrink-0 text-crimson"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <div>
-              <h2
-                id="report-modal-title"
-                className="font-serif text-lg font-semibold text-[#18181B]"
-              >
+              <h2 id="report-modal-title" className="font-serif text-xl font-semibold text-ink">
                 Report Safety or Conduct Issue
               </h2>
-              <p className="text-xs text-[#475569]">
+              <p className="text-sm text-slate-muted">
                 Submitted directly to NEC Faculty / Anti-Ragging Committee
               </p>
             </div>
@@ -57,27 +58,30 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             type="button"
             onClick={onClose}
             aria-label="Close report form"
-            className="rounded p-1 text-[#475569] hover:text-[#18181B]"
+            className="rounded p-1 text-slate hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
-        <div className="card-stone space-y-1 p-3 text-xs">
-          <p className="text-[#475569]">
-            <span className="font-semibold text-[#18181B]">Item:</span> {listing.itemName}
-          </p>
-          <p className="text-[#475569]">
-            <span className="font-semibold text-[#18181B]">Reported Student:</span>{' '}
-            {targetUser.name}{' '}
-            <span className="font-mono">
-              ({targetUser.regId}
-              {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
-            </span>
-          </p>
-        </div>
+        <dl className="divide-y divide-hairline border-y border-hairline text-sm">
+          <div className="flex items-center justify-between gap-3 py-2">
+            <dt className="text-slate">Item</dt>
+            <dd className="text-right font-medium text-ink">{listing.itemName}</dd>
+          </div>
+          <div className="flex items-center justify-between gap-3 py-2">
+            <dt className="text-slate">Reported Student</dt>
+            <dd className="text-right font-medium text-ink">
+              {targetUser.name}{' '}
+              <span className="font-mono text-xs text-slate">
+                ({targetUser.regId}
+                {targetUser.hallTicketNo ? ` / HT: ${targetUser.hallTicketNo}` : ''})
+              </span>
+            </dd>
+          </div>
+        </dl>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <SelectInput
             id="report-reason"
             label="Reason"
@@ -96,7 +100,7 @@ export function ReportModal({ open, targetUser, listing, loading, error, onSubmi
             placeholder="Describe what happened. Reports citing threats, ragging, or coercion are tagged HIGH urgency."
             error={localError || error}
           />
-          <div className="flex items-center justify-end gap-2 border-t border-[#DCD9D0] pt-2">
+          <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
             <Button variant="secondary" size="sm" onClick={onClose} disabled={loading}>
               Cancel
             </Button>

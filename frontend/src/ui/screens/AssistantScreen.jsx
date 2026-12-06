@@ -167,12 +167,8 @@ export function AssistantScreen() {
       title="Campus Gear Advisor"
       subtitle={`Structured branch & year bundle checklist matched against live ${user?.gender} portal listings.`}
       actions={
-        <span className="inline-flex items-center gap-1.5 rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2.5 py-1 font-mono text-[11px] font-semibold text-[#163052]">
-          <BookOpenCheck
-            className="h-3.5 w-3.5 text-[#163052]"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
+        <span className="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
+          <BookOpenCheck className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
           7-BRANCH ACADEMIC MATCH
         </span>
       }
@@ -182,38 +178,38 @@ export function AssistantScreen() {
       ) : error && messages.length === 0 ? (
         <ErrorState message={error} onRetry={initAdvisor} />
       ) : (
-        <div className="space-y-5">
-          <section className="card-surface space-y-4 border-t-[3px] border-t-[#163052] p-5">
+        <div className="space-y-10">
+          <section className="space-y-4 border-b border-hairline pb-6">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 className="font-serif text-lg font-semibold text-[#18181B]">
+                <h2 className="font-serif text-xl font-semibold text-ink">
                   Branch &amp; Academic Year Selector
                 </h2>
-                <p className="text-xs text-[#475569]">
+                <p className="text-sm text-slate">
                   Select your target year and NEC branch to inspect required bundles and portal
                   inventory.
                 </p>
               </div>
-              <span className="rounded border border-[#C7D3E3] bg-[#EDF2F7] px-2.5 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#163052]">
+              <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
                 {selectedYear} YEAR · {selectedBranch === 'all' ? 'ALL 7 BRANCHES' : selectedBranch}
               </span>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
-              <div className="space-y-1.5 md:col-span-5">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+              <div className="space-y-2 md:col-span-5">
+                <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
                   Academic Year
                 </span>
-                <div className="grid grid-cols-4 gap-1.5">
+                <div className="grid grid-cols-4 gap-2">
                   {ACADEMIC_YEARS.map((yr) => (
                     <button
                       key={yr}
                       type="button"
                       onClick={() => setSelectedYear(yr)}
-                      className={`rounded-lg border px-2.5 py-2 text-xs font-semibold transition-colors duration-150 ${
+                      className={`rounded-lg border px-2.5 py-2 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
                         selectedYear === yr
-                          ? 'border-[#163052] bg-[#163052] text-white'
-                          : 'border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] hover:border-[#163052] hover:text-[#18181B]'
+                          ? 'border-navy bg-navy text-white'
+                          : 'border-slate-muted bg-white text-slate hover:border-navy hover:text-ink'
                       }`}
                     >
                       {yr} Yr
@@ -222,20 +218,20 @@ export function AssistantScreen() {
                 </div>
               </div>
 
-              <div className="space-y-1.5 md:col-span-7">
-                <span className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#64748B]">
+              <div className="space-y-2 md:col-span-7">
+                <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
                   NEC Engineering Branch (All 7)
                 </span>
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {['all', ...BRANCHES].map((b) => (
                     <button
                       key={b}
                       type="button"
                       onClick={() => setSelectedBranch(b)}
-                      className={`rounded-lg border px-3 py-2 font-mono text-xs font-semibold transition-colors duration-150 ${
+                      className={`rounded-lg border px-3 py-2 font-mono text-xs font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
                         selectedBranch === b
-                          ? 'border-[#163052] bg-[#163052] text-white'
-                          : 'border-[#E4E1D8] bg-[#F2F0EA] text-[#475569] hover:border-[#163052] hover:text-[#18181B]'
+                          ? 'border-navy bg-navy text-white'
+                          : 'border-slate-muted bg-white text-slate hover:border-navy hover:text-ink'
                       }`}
                     >
                       {b === 'all' ? 'All 7' : b}
@@ -246,24 +242,23 @@ export function AssistantScreen() {
             </div>
           </section>
 
-          <section aria-label="Bundle Checklist" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
+          <section aria-label="Bundle Checklist" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <CheckSquare
-                  className="h-4 w-4 text-[#163052]"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
+                <CheckSquare className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+                <h2 className="font-serif text-xl font-semibold text-ink">
                   Structured Academic Bundle Checklist ({selectedYear} Year)
                 </h2>
               </div>
-              <Link to="/browse" className="text-xs font-semibold text-[#163052] hover:underline">
+              <Link
+                to="/browse"
+                className="text-sm font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+              >
                 Open Full Marketplace
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 divide-y divide-hairline border-y border-rule-strong sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-4 lg:divide-x">
               {BUNDLE_CHECKLIST.map((item) => {
                 const Icon = item.icon;
                 const matchingAll = availablePortalListings.filter(
@@ -278,33 +273,27 @@ export function AssistantScreen() {
                 return (
                   <div
                     key={item.category}
-                    className="card-surface flex flex-col justify-between gap-3 border-t-[3px] border-t-[#163052] p-4"
+                    className="flex flex-col justify-between gap-4 py-4 sm:px-4 sm:first:pl-0"
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#C7D3E3] bg-[#EDF2F7] text-[#163052]">
-                          <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                        </div>
-                        <span className="rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-[#475569]">
+                        <Icon className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+                        <span className="font-mono text-xs font-medium uppercase text-slate">
                           {item.priority}
                         </span>
                       </div>
-                      <div>
-                        <h3 className="font-serif text-base font-semibold text-[#18181B]">
-                          {item.title}
-                        </h3>
-                        <p className="mt-0.5 text-xs leading-relaxed text-[#475569]">{item.spec}</p>
-                      </div>
+                      <h3 className="font-serif text-lg font-semibold text-ink">{item.title}</h3>
+                      <p className="text-sm text-slate">{item.spec}</p>
                     </div>
 
-                    <div className="card-stone flex items-center justify-between gap-2 p-2.5 font-mono text-[11px] tabular-nums">
-                      <span className="font-semibold text-[#18181B]">
+                    <div className="flex items-center justify-between gap-2 border-t border-hairline pt-2 font-mono text-xs">
+                      <span className="font-medium text-ink">
                         {selectedBranch === 'all'
                           ? `${matchingAll.length} AVAILABLE`
                           : `${matchingBranch.length} IN ${selectedBranch} (${matchingAll.length} TOTAL)`}
                       </span>
                       {freeCount > 0 && (
-                        <span className="font-bold text-[#15803D]">{freeCount} FREE</span>
+                        <span className="font-medium text-emerald">{freeCount} FREE</span>
                       )}
                     </div>
                   </div>
@@ -314,44 +303,42 @@ export function AssistantScreen() {
           </section>
 
           <section aria-label="Matched Portal Listings" className="space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
-                Matched Live Listings ({user?.gender} Portal ·{' '}
-                {branchFilteredListings.length > 0
-                  ? `${branchFilteredListings.length} in ${selectedBranch === 'all' ? 'All Branches' : selectedBranch}`
-                  : `Showing ${displayedMatchedListings.length} portal-wide matches`}
-                )
-              </h2>
-            </div>
+            <h2 className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
+              Matched Live Listings ({user?.gender} Portal ·{' '}
+              {branchFilteredListings.length > 0
+                ? `${branchFilteredListings.length} in ${selectedBranch === 'all' ? 'All Branches' : selectedBranch}`
+                : `Showing ${displayedMatchedListings.length} portal-wide matches`}
+              )
+            </h2>
 
             {displayedMatchedListings.length === 0 ? (
-              <div className="card-stone p-4 text-xs text-[#475569]">
+              <p className="border-y border-hairline py-4 text-sm text-slate">
                 No open listings currently available in the {user?.gender} portal.
-              </div>
+              </p>
             ) : (
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              <div className="divide-y divide-hairline border-y border-hairline">
                 {displayedMatchedListings.map((item) => (
                   <Link
                     key={item.id}
                     to={`/item/${item.id}`}
-                    className="card-interactive flex items-center justify-between gap-2.5 border-l-[3px] border-l-[#163052] p-3.5"
+                    className="group flex flex-wrap items-center justify-between gap-3 px-2 py-3.5 transition-colors duration-150 hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
                   >
-                    <div className="min-w-0">
-                      <div className="font-mono text-[10px] font-semibold uppercase text-[#163052]">
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="font-mono text-xs font-medium uppercase text-navy">
                         {getCategoryLabel(item.category)} · {item.sellerBranch}
                       </div>
-                      <div className="mt-0.5 truncate font-serif text-sm font-semibold text-[#18181B]">
+                      <div className="truncate font-serif text-lg font-semibold text-ink group-hover:text-teal">
                         {item.itemName}
                       </div>
-                      <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#475569]">
+                      <div className="font-mono text-xs text-slate">
                         {item.mode === 'Donate' ? '₹0 FREE' : formatCurrency(item.price)} ·{' '}
                         {item.sellerYear} Yr Senior
                       </div>
                     </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                    <div className="flex shrink-0 items-center gap-3">
                       <Badge status={item.status} />
                       <ArrowRight
-                        className="h-3.5 w-3.5 text-[#163052]"
+                        className="h-4 w-4 text-teal"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
@@ -363,68 +350,70 @@ export function AssistantScreen() {
           </section>
 
           <section className="card-surface overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-2 bg-[#163052] px-4 py-3 text-xs text-white">
-              <span className="font-semibold">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-paper px-5 py-3">
+              <span className="text-sm font-semibold text-ink">
                 Academic Rules &amp; Gear Lookup ({user?.gender} Portal · All 7 Branches)
               </span>
-              <span className="font-mono text-[11px] text-[#CBD5E1]">RULE-BASED ADVISOR</span>
+              <span className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+                RULE-BASED ADVISOR
+              </span>
             </div>
 
-            <div className="flex flex-wrap gap-1.5 border-b border-[#E4E1D8] bg-[#F2F0EA] px-4 py-3">
+            <div className="flex flex-wrap gap-2 border-b border-hairline bg-paper px-5 py-3">
               {chips.map((chip) => (
                 <button
                   key={chip}
                   type="button"
                   disabled={sending}
                   onClick={() => sendQuery(chip)}
-                  className="rounded-lg border border-[#DCD9D0] bg-white px-3 py-1 text-xs font-semibold text-[#18181B] hover:border-[#163052] hover:text-[#163052] disabled:opacity-50"
+                  className="rounded-lg border border-slate-muted bg-white px-3 py-1 text-xs font-medium text-ink hover:border-navy hover:text-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal disabled:opacity-50"
                 >
                   {chip}
                 </button>
               ))}
             </div>
 
-            <div className="max-h-[380px] space-y-4 overflow-y-auto bg-[#F7F6F2] p-4">
+            <div className="max-h-[380px] space-y-4 overflow-y-auto bg-vellum p-5">
               {messages.map((msg) => (
-                <div key={msg.id} className="space-y-2">
+                <div key={msg.id} className="space-y-2.5">
                   <div
                     className={`whitespace-pre-line rounded-lg px-4 py-3 text-sm ${
                       msg.role === 'user'
-                        ? 'ml-auto max-w-[85%] bg-[#163052] text-white'
-                        : 'border border-[#DCD9D0] bg-white text-[#18181B] shadow-card'
+                        ? 'ml-auto max-w-[85%] bg-navy text-white'
+                        : 'border border-hairline bg-white text-ink'
                     }`}
                   >
-                    <div className="mb-1 flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider opacity-75">
-                      <FileText className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+                    <div className="mb-1 flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-[0.08em] opacity-80">
+                      <FileText className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       <span>{msg.role === 'user' ? 'Student Query' : 'Campus Gear Advisor'}</span>
                     </div>
-                    <p className="leading-relaxed">{msg.text}</p>
+                    <p className="text-sm">{msg.text}</p>
                   </div>
 
                   {msg.listings && msg.listings.length > 0 && msg.role === 'assistant' && (
-                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="divide-y divide-hairline rounded-lg border border-hairline bg-white px-4">
                       {msg.listings.map((item) => (
                         <Link
                           key={item.id}
                           to={`/item/${item.id}`}
-                          className="card-interactive flex items-center justify-between gap-2.5 border-l-[3px] border-l-[#163052] p-3"
+                          className="group flex items-center justify-between gap-3 py-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
                         >
                           <div className="min-w-0">
-                            <div className="font-mono text-[10px] font-semibold uppercase text-[#163052]">
+                            <div className="font-mono text-xs uppercase text-navy">
                               {getCategoryLabel(item.category)}
                             </div>
-                            <div className="mt-0.5 truncate font-serif text-sm font-semibold text-[#18181B]">
+                            <div className="truncate font-serif text-base font-semibold text-ink group-hover:text-teal">
                               {item.itemName}
                             </div>
-                            <div className="mt-0.5 font-mono text-[11px] tabular-nums text-[#475569]">
+                            <div className="font-mono text-xs text-slate">
                               {item.mode === 'Donate' ? '₹0 FREE' : formatCurrency(item.price)} ·{' '}
                               {item.sellerYear} Yr {item.sellerBranch}
                             </div>
                           </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-2">
                             <Badge status={item.status} />
                             <ArrowRight
-                              className="h-3.5 w-3.5 text-[#163052]"
+                              className="h-4 w-4 text-teal"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
@@ -437,17 +426,17 @@ export function AssistantScreen() {
               ))}
 
               {sending && (
-                <div className="font-mono text-xs font-medium text-[#163052]">
+                <div className="font-mono text-xs font-medium text-navy">
                   Matching campus listings...
                 </div>
               )}
             </div>
 
-            {error && <p className="px-4 pb-2 text-xs text-[#B91C1C]">{error}</p>}
+            {error && <p className="px-5 pb-2 text-sm text-crimson">{error}</p>}
 
             <form
               onSubmit={handleSubmit}
-              className="flex gap-2 border-t border-[#DCD9D0] bg-white p-3.5"
+              className="flex gap-2 border-t border-hairline bg-white p-4"
             >
               <input
                 type="text"
@@ -455,7 +444,7 @@ export function AssistantScreen() {
                 placeholder="Ask about drafters, lab aprons under Rs. 200, or Donation Box..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                className="flex-1 rounded-lg border border-[#DCD9D0] bg-white px-3.5 py-2 text-sm text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
+                className="flex-1 rounded-lg border border-slate-muted bg-white px-3.5 py-2 text-base text-ink placeholder:text-slate-muted focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
               />
               <Button type="submit" variant="primary" disabled={sending || !input.trim()}>
                 <Send className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />

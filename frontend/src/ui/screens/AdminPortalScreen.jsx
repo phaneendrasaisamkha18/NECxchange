@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   ArrowLeft,
   AlertTriangle,
-  FileCheck2,
   Scale,
   FileText,
   Upload,
@@ -26,6 +25,7 @@ import { Button } from '../components/Button';
 import { EmptyState, ErrorState, LoadingState } from '../components/EmptyState';
 import { TextAreaInput, TextInput } from '../components/FormField';
 import { ToastBanner } from '../components/ToastBanner';
+import { DraftingBackdrop } from '../components/sketches/DraftingBackdrop';
 
 const SAMPLE_ROSTER_CSV = `RegId,Gender,Year,Branch
 24NEC0000593,Female,1st,CSE
@@ -37,21 +37,18 @@ function FacultyActionModal({ dialog, note, noteError, busy, onNoteChange, onCon
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F223A]/50 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="faculty-action-title"
     >
-      <div className="card-surface w-full max-w-md space-y-4 p-5">
+      <div className="w-full max-w-md space-y-4 rounded-lg border border-rule-strong bg-white p-6 shadow-card">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2
-              id="faculty-action-title"
-              className="font-serif text-lg font-semibold text-[#18181B]"
-            >
+            <h2 id="faculty-action-title" className="font-serif text-xl font-semibold text-ink">
               {isSuspend ? 'Suspend Student Account (2 Months)?' : 'Resolve Conduct Report?'}
             </h2>
-            <p className="mt-0.5 text-xs text-[#475569]">
+            <p className="mt-0.5 text-sm text-slate">
               {isSuspend
                 ? `Blocks ${dialog.name} (${dialog.regId}) for 2 months with automatic restoration, clears active listings, and unlocks queues.`
                 : `Mark report ${dialog.reportId} resolved and archive your written review note.`}
@@ -61,7 +58,7 @@ function FacultyActionModal({ dialog, note, noteError, busy, onNoteChange, onCon
             type="button"
             onClick={onCancel}
             aria-label="Close modal"
-            className="rounded p-1 text-[#475569] hover:text-[#18181B]"
+            className="rounded p-1 text-slate hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
@@ -78,7 +75,7 @@ function FacultyActionModal({ dialog, note, noteError, busy, onNoteChange, onCon
           error={noteError}
         />
 
-        <div className="flex items-center justify-end gap-2 border-t border-[#DCD9D0] pt-3">
+        <div className="flex items-center justify-end gap-2 border-t border-hairline pt-4">
           <Button variant="secondary" size="sm" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
@@ -128,12 +125,12 @@ function CaseFilePanel({
   const snapshot = report.evidenceSnapshot;
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline pb-4">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#163052] hover:underline"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Back to Safety Reports
@@ -145,88 +142,84 @@ function CaseFilePanel({
         </div>
       </div>
 
-      <section className="card-surface space-y-4 border-t-[3px] border-t-[#163052] p-5">
+      <section className="space-y-4 border-b border-rule-strong pb-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="space-y-1">
-            <div className="font-mono text-[11px] font-semibold tabular-nums text-[#475569]">
+            <div className="font-mono text-xs font-medium text-slate">
               CASE FILE {report.id.toUpperCase()} · FILED {formatDateTime(report.createdAt)}
             </div>
-            <h2 className="font-serif text-xl font-semibold text-[#18181B] sm:text-2xl">
+            <h2 className="font-serif text-xl font-semibold text-ink sm:text-2xl">
               {report.reason}
             </h2>
           </div>
-          <span className="rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2.5 py-1 font-mono text-xs font-semibold text-[#18181B]">
+          <span className="font-mono text-xs font-medium text-navy">
             Listing: {report.listingTitle}
           </span>
         </div>
 
-        <p className="card-stone p-3.5 text-sm leading-relaxed text-[#18181B]">{report.details}</p>
+        <p className="border-l-2 border-rule-strong pl-4 text-base text-ink">{report.details}</p>
 
-        <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-          <div className="card-stone p-3">
-            <div className="text-[#475569]">Reported Student</div>
-            <div className="mt-0.5 font-semibold tabular-nums text-[#18181B]">
+        <dl className="grid grid-cols-1 divide-y divide-hairline border-y border-hairline text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="py-3 sm:pr-4">
+            <dt className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+              Reported Student
+            </dt>
+            <dd className="mt-1 font-medium text-ink">
               {report.reportedUserName} <span className="font-mono">({report.reportedRegId})</span>
-            </div>
+            </dd>
             {report.reportedHallTicket && (
-              <div className="font-mono text-[11px] tabular-nums text-[#475569]">
-                HT: {report.reportedHallTicket}
-              </div>
+              <div className="font-mono text-xs text-slate">HT: {report.reportedHallTicket}</div>
             )}
             {reportedUser && (
-              <div className="mt-0.5 font-mono text-[11px] text-[#475569]">
+              <div className="font-mono text-xs text-slate">
                 {reportedUser.year} Yr {reportedUser.branch} · {reportedUser.gender} Portal
               </div>
             )}
           </div>
 
-          <div className="card-stone p-3">
-            <div className="text-[#475569]">Reporter Reg&apos;d ID</div>
-            <div className="mt-0.5 font-mono font-semibold tabular-nums text-[#18181B]">
-              {report.reporterRegId}
-            </div>
+          <div className="py-3 sm:px-4">
+            <dt className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+              Reporter Reg&apos;d ID
+            </dt>
+            <dd className="mt-1 font-mono font-medium text-ink">{report.reporterRegId}</dd>
           </div>
 
-          <div className="card-stone p-3">
-            <div className="text-[#475569]">Account Standing</div>
-            <div className="mt-0.5 font-mono font-semibold tabular-nums text-[#18181B]">
+          <div className="py-3 sm:pl-4">
+            <dt className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+              Account Standing
+            </dt>
+            <dd className="mt-1 font-mono font-medium text-ink">
               {isSuspended
                 ? `SUSPENDED UNTIL ${formatDate(report.reportedUserSuspendedUntil)}`
                 : 'ACTIVE STANDING'}
-            </div>
+            </dd>
           </div>
-        </div>
+        </dl>
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-7">
-          <section className="card-surface space-y-3 p-5">
+      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-8 lg:col-span-7">
+          <section className="space-y-3">
             <div className="flex items-center gap-2">
-              <AlertTriangle
-                className="h-4 w-4 text-[#163052]"
-                strokeWidth={1.75}
-                aria-hidden="true"
-              />
-              <h3 className="font-serif text-base font-semibold text-[#18181B]">
-                Urgency Reason Codes
-              </h3>
+              <AlertTriangle className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+              <h3 className="font-serif text-lg font-semibold text-ink">Urgency Reason Codes</h3>
             </div>
             {!report.urgencyReasons || report.urgencyReasons.length === 0 ? (
-              <p className="text-xs text-[#475569]">
+              <p className="text-sm text-slate">
                 Classified as {report.urgency} urgency by default triage rule.
               </p>
             ) : (
-              <div className="space-y-2">
+              <div className="divide-y divide-hairline border-y border-hairline">
                 {report.urgencyReasons.map((reasonItem, idx) => (
                   <div
                     key={`${reasonItem.code}-${idx}`}
-                    className="card-stone flex flex-wrap items-center justify-between gap-2 p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
                   >
                     <div className="space-y-0.5">
-                      <span className="font-mono text-[11px] font-bold text-[#163052]">
+                      <span className="font-mono text-xs font-medium text-navy">
                         {reasonItem.code}
                       </span>
-                      <p className="text-[#475569]">{reasonItem.rule}</p>
+                      <p className="text-slate">{reasonItem.rule}</p>
                     </div>
                     <Badge status={reasonItem.severity || report.urgency} />
                   </div>
@@ -235,39 +228,41 @@ function CaseFilePanel({
             )}
           </section>
 
-          <section className="card-surface space-y-3 p-5">
-            <div className="flex items-center justify-between gap-2">
+          <section className="space-y-4">
+            <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2">
               <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
-                <h3 className="font-serif text-base font-semibold text-[#18181B]">
+                <Clock className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+                <h3 className="font-serif text-lg font-semibold text-ink">
                   Order, Queue &amp; OTP Timeline
                 </h3>
               </div>
-              <span className="font-mono text-[10px] font-semibold text-[#475569]">
+              <span className="font-mono text-xs font-medium text-slate">
                 {timeline.length} EVENTS
               </span>
             </div>
             {timeline.length === 0 ? (
-              <p className="text-xs text-[#475569]">
-                No timeline events recorded for this order yet.
-              </p>
+              <p className="text-sm text-slate">No timeline events recorded for this order yet.</p>
             ) : (
-              <ol className="space-y-2.5">
+              <ol className="relative ml-2 space-y-5 border-l-2 border-rule-strong pl-6">
                 {timeline.map((ev) => (
                   <li
                     key={ev.id}
-                    className="card-stone flex items-start justify-between gap-3 p-3 text-xs"
+                    className="relative flex items-start justify-between gap-3 text-sm"
                   >
+                    <span
+                      className="absolute -left-[31px] top-1.5 h-3 w-3 rounded-full border-2 border-vellum bg-navy"
+                      aria-hidden="true"
+                    />
                     <div className="min-w-0 space-y-0.5">
-                      <div className="font-mono text-[10px] font-bold uppercase text-[#163052]">
+                      <div className="font-mono text-xs font-medium uppercase text-navy">
                         {ev.eventType}
                       </div>
-                      <p className="text-[#18181B]">{ev.note}</p>
-                      <div className="font-mono text-[10px] text-[#64748B]">
+                      <p className="text-ink">{ev.note}</p>
+                      <div className="font-mono text-xs text-slate-muted">
                         Actor: {ev.actorRegId || '-'} {ev.targetRegId ? `-> ${ev.targetRegId}` : ''}
                       </div>
                     </div>
-                    <span className="whitespace-nowrap font-mono text-[10px] tabular-nums text-[#475569]">
+                    <span className="whitespace-nowrap font-mono text-xs text-slate">
                       {formatDateTime(ev.createdAt)}
                     </span>
                   </li>
@@ -276,29 +271,27 @@ function CaseFilePanel({
             )}
           </section>
 
-          <section className="card-surface space-y-3 p-5">
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="font-serif text-base font-semibold text-[#18181B]">
-                Prior Reports &amp; Wrong-OTP Flags ({report.reportedRegId})
-              </h3>
-            </div>
+          <section className="space-y-3">
+            <h3 className="font-serif text-lg font-semibold text-ink">
+              Prior Reports &amp; Wrong-OTP Flags ({report.reportedRegId})
+            </h3>
             {priorReports.length === 0 && priorFlags.length === 0 ? (
-              <p className="text-xs text-[#475569]">
+              <p className="border-y border-hairline py-3 text-sm text-slate">
                 No earlier conduct reports or wrong-OTP flags recorded for this student.
               </p>
             ) : (
-              <div className="space-y-2.5">
+              <div className="divide-y divide-hairline border-y border-hairline">
                 {priorReports.map((pr) => (
-                  <div key={pr.id} className="card-stone space-y-1 p-3 text-xs">
+                  <div key={pr.id} className="space-y-1 py-3 text-sm">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="font-semibold text-[#18181B]">{pr.reason}</span>
+                      <span className="font-medium text-ink">{pr.reason}</span>
                       <div className="flex items-center gap-1.5">
                         <Badge status={pr.urgency} />
                         <Badge status={pr.status} />
                       </div>
                     </div>
-                    <p className="text-[#475569]">{pr.details}</p>
-                    <div className="font-mono text-[10px] tabular-nums text-[#64748B]">
+                    <p className="text-slate">{pr.details}</p>
+                    <div className="font-mono text-xs text-slate-muted">
                       Filed {formatDateTime(pr.createdAt)} · Listing: {pr.listingTitle}
                     </div>
                   </div>
@@ -306,17 +299,17 @@ function CaseFilePanel({
                 {priorFlags.map((pf) => (
                   <div
                     key={pf.id}
-                    className="flex items-center justify-between gap-2 rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-3 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-amber py-3 pl-3 text-sm"
                   >
                     <div>
-                      <div className="font-mono text-[10px] font-bold text-[#92400E]">
+                      <div className="font-mono text-xs font-medium text-amber">
                         3 WRONG-OTP FLAG · {pf.listingTitle}
                       </div>
-                      <div className="font-mono text-[10px] tabular-nums text-[#475569]">
+                      <div className="font-mono text-xs text-slate">
                         Flagged {formatDateTime(pf.flaggedAt)}
                       </div>
                     </div>
-                    <span className="font-mono text-[10px] font-semibold text-[#92400E]">
+                    <span className="font-mono text-xs font-medium text-amber">
                       Blocked until {formatDate(pf.blockedUntil)}
                     </span>
                   </div>
@@ -326,68 +319,68 @@ function CaseFilePanel({
           </section>
         </div>
 
-        <div className="space-y-5 lg:col-span-5">
-          <section className="card-surface space-y-3 border-t-[3px] border-t-[#163052] p-5">
+        <div className="space-y-8 lg:col-span-5">
+          <section className="space-y-3 border-t border-rule-strong pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="font-serif text-base font-semibold text-[#18181B]">
+              <h3 className="font-serif text-lg font-semibold text-ink">
                 Evidence Frozen at Filing
               </h3>
               {snapshot?.capturedAt && (
-                <span className="font-mono text-[10px] tabular-nums text-[#475569]">
+                <span className="font-mono text-xs text-slate">
                   {formatDateTime(snapshot.capturedAt)}
                 </span>
               )}
             </div>
 
             {!snapshot ? (
-              <p className="text-xs text-[#475569]">No frozen snapshot captured for this report.</p>
+              <p className="text-sm text-slate">No frozen snapshot captured for this report.</p>
             ) : (
-              <div className="space-y-2.5 text-xs">
-                <div className="card-stone space-y-1.5 p-3 tabular-nums">
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#475569]">Listing Status</span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+              <div className="space-y-4 text-sm">
+                <dl className="divide-y divide-hairline border-y border-hairline">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-slate">Listing Status</dt>
+                    <dd className="font-mono font-medium text-ink">
                       {snapshot.listingStatus} ({snapshot.mode})
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#475569]">Price</span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-slate">Price</dt>
+                    <dd className="font-mono font-medium text-ink">
                       {snapshot.mode === 'Donate' ? 'Free (Rs. 0)' : formatCurrency(snapshot.price)}
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#475569]">Meet-up Spot</span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-slate">Meet-up Spot</dt>
+                    <dd className="font-mono font-medium text-ink">
                       {snapshot.meetUpSpot} ({snapshot.meetUpTime})
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#475569]">Seller / Locked Buyer</span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-slate">Seller / Locked Buyer</dt>
+                    <dd className="font-mono font-medium text-ink">
                       {snapshot.sellerRegId} / {snapshot.lockedBuyerRegId || 'None'}
-                    </span>
+                    </dd>
                   </div>
-                  <div className="flex justify-between gap-2">
-                    <span className="text-[#475569]">OTP State</span>
-                    <span className="font-mono font-semibold text-[#18181B]">
+                  <div className="flex justify-between gap-2 py-2">
+                    <dt className="text-slate">OTP State</dt>
+                    <dd className="font-mono font-medium text-ink">
                       {snapshot.otpPending ? 'ACTIVE' : 'NONE'} · {snapshot.otpAttempts || 0}/3
                       attempts
-                    </span>
+                    </dd>
                   </div>
-                </div>
+                </dl>
 
-                <div className="card-stone space-y-1 p-3">
-                  <div className="font-mono text-[10px] font-semibold uppercase text-[#475569]">
+                <div className="space-y-1 border-b border-hairline pb-3">
+                  <div className="font-mono text-xs font-medium uppercase text-slate">
                     Inspection Snapshot
                   </div>
-                  <div className="text-[#18181B]">
+                  <div className="text-ink">
                     Seller:{' '}
                     {snapshot.inspection?.seller?.confirmedAt
                       ? `Confirmed (${formatDateTime(snapshot.inspection.seller.confirmedAt)})`
                       : 'Pending'}
                   </div>
-                  <div className="text-[#18181B]">
+                  <div className="text-ink">
                     Buyer:{' '}
                     {snapshot.inspection?.buyer?.confirmedAt
                       ? `Confirmed (${formatDateTime(snapshot.inspection.buyer.confirmedAt)})`
@@ -395,16 +388,16 @@ function CaseFilePanel({
                   </div>
                 </div>
 
-                <div className="card-stone space-y-1.5 p-3">
-                  <div className="font-mono text-[10px] font-semibold uppercase text-[#475569]">
+                <div className="space-y-1.5">
+                  <div className="font-mono text-xs font-medium uppercase text-slate">
                     Frozen Queue ({snapshot.queueSnapshot?.length || 0})
                   </div>
                   {!snapshot.queueSnapshot || snapshot.queueSnapshot.length === 0 ? (
-                    <div className="text-[#475569]">Queue empty at time of report.</div>
+                    <div className="text-slate">Queue empty at time of report.</div>
                   ) : (
-                    <ul className="space-y-1">
+                    <ul className="space-y-1 font-mono text-xs text-ink">
                       {snapshot.queueSnapshot.map((q) => (
-                        <li key={q.id} className="font-mono text-[11px] text-[#18181B]">
+                        <li key={q.id}>
                           #{q.position} {q.buyerName} ({q.buyerRegId}) — {q.status.toUpperCase()}
                         </li>
                       ))}
@@ -415,10 +408,10 @@ function CaseFilePanel({
             )}
           </section>
 
-          <section className="card-surface space-y-3 border-t-[3px] border-t-[#163052] p-5">
+          <section className="card-surface space-y-4 p-6">
             <div className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
-              <h3 className="font-serif text-base font-semibold text-[#18181B]">
+              <FileText className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+              <h3 className="font-serif text-lg font-semibold text-ink">
                 Faculty Decision &amp; Mandatory Note
               </h3>
             </div>
@@ -466,14 +459,12 @@ function CaseFilePanel({
                 </div>
               </div>
             ) : (
-              <div className="card-stone space-y-1.5 p-3.5 text-xs">
-                <div className="font-mono text-[10px] font-semibold uppercase text-[#15803D]">
+              <div className="space-y-1.5 border-l-2 border-emerald pl-3.5 text-sm">
+                <div className="font-mono text-xs font-medium uppercase text-emerald">
                   RESOLVED BY {report.resolvedBy || 'FACULTY ADMIN'} ·{' '}
                   {formatDateTime(report.resolvedAt)}
                 </div>
-                <p className="text-sm text-[#18181B]">
-                  {report.resolutionNote || 'Resolved by Faculty Admin.'}
-                </p>
+                <p className="text-ink">{report.resolutionNote || 'Resolved by Faculty Admin.'}</p>
               </div>
             )}
           </section>
@@ -757,39 +748,40 @@ export function AdminPortalScreen() {
 
   if (!unlocked) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center p-4">
-        <div className="w-full max-w-md space-y-4">
+      <div className="relative flex min-h-screen flex-col items-center justify-center p-4">
+        <DraftingBackdrop variant="admin" />
+
+        <div className="relative z-10 w-full max-w-md space-y-5">
           <Link
             to="/login"
-            className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#163052] hover:underline"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-teal hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
           >
             <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             Back to Student Portal
           </Link>
 
-          <div className="card-surface space-y-5 border-t-[4px] border-t-[#0F223A] p-6">
-            <div className="flex items-center gap-3 border-b border-[#DCD9D0] pb-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#0F223A] text-white">
+          <div className="card-surface space-y-5 p-6">
+            <div className="flex items-start gap-3 border-b border-hairline pb-4">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-navy text-white">
                 <ShieldCheck className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
               </div>
               <div>
-                <h1 className="font-serif text-xl font-semibold text-[#18181B]">
+                <h1 className="font-serif text-xl font-semibold text-ink">
                   Faculty / Anti-Ragging Admin Portal
                 </h1>
-                <p className="font-mono text-[10px] font-semibold uppercase tracking-wider text-[#163052]">
+                <div className="mt-1.5 h-[2px] w-12 bg-brass" aria-hidden="true" />
+                <p className="mt-1.5 font-mono text-xs uppercase tracking-[0.08em] text-navy">
                   GOVERNANCE CONSOLE · PROTOTYPE ONLY
                 </p>
               </div>
             </div>
 
-            <div className="card-stone p-3.5 text-xs leading-relaxed text-[#475569]">
-              <strong className="text-[#18181B]">Prototype PIN:</strong> Enter{' '}
-              <code className="rounded border border-[#DCD9D0] bg-white px-1.5 py-0.5 font-mono font-bold text-[#18181B]">
-                {ADMIN_DEMO_PIN}
-              </code>{' '}
-              to review case files, enforce 2-month suspensions with mandatory notes, and manage the
-              NEC Roster.
-            </div>
+            <p className="border-l-2 border-navy pl-3 text-sm text-slate">
+              <strong className="font-semibold text-ink">Prototype PIN:</strong> Enter{' '}
+              <code className="font-mono font-medium text-ink">{ADMIN_DEMO_PIN}</code> to review
+              case files, enforce 2-month suspensions with mandatory notes, and manage the NEC
+              Roster.
+            </p>
 
             <form onSubmit={handleUnlock} className="space-y-4">
               <TextInput
@@ -834,6 +826,16 @@ export function AdminPortalScreen() {
       .includes(q);
   });
 
+  const pageHeading = reportId
+    ? 'Faculty Case File'
+    : effectiveTab === 'overview'
+      ? 'Governance Overview & Audit Log'
+      : effectiveTab === 'reports'
+        ? 'Anti-Ragging & Conduct Reports'
+        : effectiveTab === 'roster'
+          ? 'NEC Student Roster Management'
+          : 'Wrong-OTP Handover Flags';
+
   return (
     <AdminShell
       activeTab={effectiveTab}
@@ -844,27 +846,22 @@ export function AdminPortalScreen() {
       onResetDemo={handleResetDemo}
       onLockAdmin={handleLock}
     >
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#1F3A5C] bg-[#0F223A] p-5 text-white">
-        <div className="space-y-1">
-          <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-[#B6C7DC]">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-rule-strong pb-4">
+        <div className="space-y-1.5">
+          <div className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-slate">
             NARAYANA ENGINEERING COLLEGE (NEC), NELLORE · ANTI-RAGGING &amp; DISCIPLINARY CONSOLE
           </div>
-          <h1 className="font-serif text-2xl font-semibold text-white sm:text-3xl">
-            {reportId
-              ? 'Faculty Case File'
-              : effectiveTab === 'overview'
-                ? 'Governance Overview & Audit Log'
-                : effectiveTab === 'reports'
-                  ? 'Anti-Ragging & Conduct Reports'
-                  : effectiveTab === 'roster'
-                    ? 'NEC Student Roster Management'
-                    : 'Wrong-OTP Handover Flags'}
-          </h1>
+          <div>
+            <h1 className="font-serif text-2xl font-semibold text-ink sm:text-3xl">
+              {pageHeading}
+            </h1>
+            <div className="mt-2 h-[2px] w-14 bg-brass" aria-hidden="true" />
+          </div>
         </div>
-        <span className="rounded border border-[#2D4F7A] bg-[#163052] px-2.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-wider text-[#E2E8F0]">
+        <span className="font-mono text-xs font-medium uppercase tracking-[0.08em] text-navy">
           FACULTY ADMIN · PROTOTYPE
         </span>
-      </div>
+      </header>
 
       {feedback.message && (
         <ToastBanner
@@ -898,81 +895,87 @@ export function AdminPortalScreen() {
       ) : (
         <>
           {effectiveTab === 'overview' && stats && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="card-surface space-y-2 border-t-[3px] border-t-[#163052] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#475569]">Open Reports</span>
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] text-[#163052]">
-                      <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    </div>
+            <div className="space-y-10">
+              <div className="grid grid-cols-1 divide-y divide-hairline rounded-lg border border-hairline bg-white sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4">
+                <div className="space-y-1 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+                      Open Reports
+                    </span>
+                    <ShieldAlert
+                      className="h-4 w-4 text-navy"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
-                  <div className="font-mono text-2xl font-bold tabular-nums text-[#18181B]">
+                  <div className="font-mono text-3xl font-medium text-ink">
                     {openReports.length}
                   </div>
-                  <div className="font-mono text-[11px] tabular-nums text-[#475569]">
-                    {reports.length} total logged
-                  </div>
+                  <div className="font-mono text-xs text-slate">{reports.length} total logged</div>
                 </div>
 
-                <div className="card-surface space-y-2 border-t-[3px] border-t-[#B91C1C] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#B91C1C]">High Urgency</span>
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]">
-                      <AlertTriangle
-                        className="h-3.5 w-3.5"
-                        strokeWidth={1.75}
-                        aria-hidden="true"
-                      />
-                    </div>
+                <div className="space-y-1 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs uppercase tracking-[0.08em] text-crimson">
+                      High Urgency
+                    </span>
+                    <AlertTriangle
+                      className="h-4 w-4 text-crimson"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
-                  <div className="font-mono text-2xl font-bold tabular-nums text-[#B91C1C]">
+                  <div className="font-mono text-3xl font-medium text-crimson">
                     {stats.highUrgencyOpenCount}
                   </div>
-                  <div className="text-xs text-[#475569]">Immediate anti-ragging triage</div>
+                  <div className="text-sm text-slate-muted">Immediate anti-ragging triage</div>
                 </div>
 
-                <div className="card-surface space-y-2 border-t-[3px] border-t-[#163052] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#475569]">Active Suspensions</span>
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] text-[#163052]">
-                      <Ban className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    </div>
+                <div className="space-y-1 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs uppercase tracking-[0.08em] text-slate">
+                      Active Suspensions
+                    </span>
+                    <Ban className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
                   </div>
-                  <div className="font-mono text-2xl font-bold tabular-nums text-[#18181B]">
+                  <div className="font-mono text-3xl font-medium text-ink">
                     {activeSuspensionsCount}
                   </div>
-                  <div className="font-mono text-[11px] tabular-nums text-[#475569]">
+                  <div className="font-mono text-xs text-slate">
                     2-month ban · {stats.wrongOtpFlagsCount} OTP flags
                   </div>
                 </div>
 
-                <div className="card-surface space-y-2 border-t-[3px] border-t-[#15803D] p-4">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-[#15803D]">Verified Handovers</span>
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]">
-                      <FileCheck2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                    </div>
+                <div className="space-y-1 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-xs uppercase tracking-[0.08em] text-emerald">
+                      Verified Handovers
+                    </span>
+                    <CheckCircle2
+                      className="h-4 w-4 text-emerald"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
                   </div>
-                  <div className="font-mono text-2xl font-bold tabular-nums text-[#15803D]">
+                  <div className="font-mono text-3xl font-medium text-emerald">
                     {stats.totalReused}
                   </div>
-                  <div className="font-mono text-[11px] tabular-nums text-[#475569]">
+                  <div className="font-mono text-xs text-slate">
                     {stats.itemsSold} sold · {stats.itemsDonated} donated (
-                    {formatCurrency(stats.moneySaved)} saved)
+                    {formatCurrency(stats.moneySaved)})
                   </div>
                 </div>
               </div>
 
-              <div className="card-surface space-y-3.5 p-5">
+              <section className="space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <ShieldAlert
-                      className="h-4 w-4 text-[#B91C1C]"
+                      className="h-4 w-4 text-crimson"
                       strokeWidth={1.75}
                       aria-hidden="true"
                     />
-                    <h2 className="font-serif text-base font-semibold text-[#18181B]">
+                    <h2 className="font-serif text-xl font-semibold text-ink">
                       Priority Reports Queue
                     </h2>
                   </div>
@@ -988,25 +991,25 @@ export function AdminPortalScreen() {
                     description="All reported incidents have been reviewed and resolved."
                   />
                 ) : (
-                  <div className="space-y-2.5">
+                  <div className="divide-y divide-hairline border-y border-hairline">
                     {openReports.slice(0, 3).map((rep) => (
                       <div
                         key={rep.id}
-                        className={`rounded-lg border border-l-[3px] border-[#E4E1D8] ${
-                          rep.urgency === 'High' ? 'border-l-[#B91C1C]' : 'border-l-[#92400E]'
-                        } flex flex-wrap items-center justify-between gap-3 bg-[#F2F0EA] p-3.5`}
+                        className={`flex flex-wrap items-center justify-between gap-3 border-l-2 py-3.5 pl-4 ${
+                          rep.urgency === 'High' ? 'border-l-crimson' : 'border-l-amber'
+                        }`}
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <Badge status={rep.urgency} />
-                            <span className="text-sm font-semibold text-[#18181B]">
+                            <span className="text-base font-medium text-ink">
                               {rep.reportedUserName}{' '}
-                              <span className="font-mono text-xs text-[#475569]">
+                              <span className="font-mono text-xs text-slate">
                                 ({rep.reportedRegId})
                               </span>
                             </span>
                           </div>
-                          <p className="text-xs text-[#475569]">{rep.reason}</p>
+                          <p className="text-sm text-slate">{rep.reason}</p>
                         </div>
                         <Button
                           variant="secondary"
@@ -1019,42 +1022,38 @@ export function AdminPortalScreen() {
                     ))}
                   </div>
                 )}
-              </div>
+              </section>
 
-              <section className="card-surface overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#DCD9D0] px-5 py-3.5">
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Scale
-                      className="h-4 w-4 text-[#163052]"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <h2 className="font-serif text-base font-semibold text-[#18181B]">
+                    <Scale className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+                    <h2 className="font-serif text-xl font-semibold text-ink">
                       Governance &amp; Enforcement Audit Log
                     </h2>
                   </div>
-                  <span className="font-mono text-[11px] font-semibold tabular-nums text-[#475569]">
+                  <span className="font-mono text-xs font-medium text-slate">
                     {auditEvents.length} RECORDED EVENTS
                   </span>
                 </div>
 
                 {auditEvents.length === 0 ? (
-                  <div className="p-6 text-center text-xs text-[#475569]">
+                  <div className="border-y border-hairline py-6 text-center text-sm text-slate">
                     No disciplinary or system audit events logged yet.
                   </div>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCD9D0] bg-[#F2F0EA] font-mono text-[10px] uppercase tracking-wider text-[#475569]">
-                          <th className="px-4 py-2.5 font-semibold">Timestamp</th>
-                          <th className="px-4 py-2.5 font-semibold">Event</th>
-                          <th className="px-4 py-2.5 font-semibold">Actor / Target</th>
-                          <th className="px-4 py-2.5 font-semibold">Context</th>
-                          <th className="px-4 py-2.5 font-semibold">Audit / Faculty Note</th>
+                  <div className="overflow-x-auto border-b border-hairline">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead className="sticky top-0 bg-vellum">
+                        <tr className="border-b-2 border-rule-strong font-mono text-xs uppercase tracking-[0.08em] text-ink-2">
+                          <th className="py-3 pr-4 font-medium">Timestamp</th>
+                          <th className="px-4 py-3 font-medium">Event</th>
+                          <th className="px-4 py-3 font-medium">Actor / Target</th>
+                          <th className="px-4 py-3 font-medium">Context</th>
+                          <th className="py-3 pl-4 font-medium">Audit / Faculty Note</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E4E1D8]">
+                      <tbody className="divide-y divide-hairline">
                         {auditEvents.map((ev) => {
                           const tone =
                             ev.eventType.includes('SUSPENDED') ||
@@ -1069,33 +1068,33 @@ export function AdminPortalScreen() {
                                   ? 'emerald'
                                   : 'neutral';
                           return (
-                            <tr key={ev.id} className="hover:bg-[#F7F6F2]">
-                              <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-[#475569]">
+                            <tr key={ev.id} className="hover:bg-paper">
+                              <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-slate">
                                 {formatDateTime(ev.createdAt)}
                               </td>
                               <td className="whitespace-nowrap px-4 py-3">
                                 <span
-                                  className={`inline-flex rounded border px-2 py-0.5 font-mono text-[10px] font-semibold uppercase ${
+                                  className={`inline-flex rounded border px-2 py-0.5 font-mono text-xs font-medium uppercase ${
                                     tone === 'danger'
-                                      ? 'border-[#FECACA] bg-[#FEF2F2] text-[#B91C1C]'
+                                      ? 'border-crimson bg-crimson-tint text-crimson'
                                       : tone === 'amber'
-                                        ? 'border-[#FDE68A] bg-[#FEFCE8] text-[#92400E]'
+                                        ? 'border-amber bg-amber-tint text-amber'
                                         : tone === 'emerald'
-                                          ? 'border-[#BBF7D0] bg-[#F0FDF4] text-[#15803D]'
-                                          : 'border-[#DCD9D0] bg-[#F2F0EA] text-[#163052]'
+                                          ? 'border-emerald bg-emerald-tint text-emerald'
+                                          : 'border-slate-muted bg-paper text-navy'
                                   }`}
                                 >
                                   {ev.eventType}
                                 </span>
                               </td>
-                              <td className="whitespace-nowrap px-4 py-3 font-mono text-[11px] tabular-nums text-[#18181B]">
+                              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-ink">
                                 {ev.actorRegId || '-'}{' '}
                                 {ev.targetRegId ? `-> ${ev.targetRegId}` : ''}
                               </td>
-                              <td className="max-w-[200px] truncate px-4 py-3 text-[#475569]">
+                              <td className="max-w-[200px] truncate px-4 py-3 text-slate">
                                 {ev.listingTitle || '-'}
                               </td>
-                              <td className="max-w-sm px-4 py-3 text-[#18181B]">{ev.note}</td>
+                              <td className="max-w-sm py-3 pl-4 text-ink">{ev.note}</td>
                             </tr>
                           );
                         })}
@@ -1108,8 +1107,8 @@ export function AdminPortalScreen() {
           )}
 
           {effectiveTab === 'reports' && (
-            <div className="space-y-4">
-              <div className="card-surface inline-flex flex-wrap items-center gap-1.5 p-2">
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center gap-6 border-b border-hairline">
                 {[
                   { id: 'all', label: `All Reports (${reports.length})` },
                   { id: 'open', label: `Open (${openReports.length})` },
@@ -1126,10 +1125,10 @@ export function AdminPortalScreen() {
                     key={f.id}
                     type="button"
                     onClick={() => setReportFilter(f.id)}
-                    className={`rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition-colors duration-150 ${
+                    className={`border-b-2 pb-2.5 text-sm font-medium transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
                       reportFilter === f.id
-                        ? 'bg-[#163052] text-white'
-                        : 'text-[#475569] hover:bg-[#F2F0EA] hover:text-[#18181B]'
+                        ? 'border-teal text-ink'
+                        : 'border-transparent text-slate hover:text-ink'
                     }`}
                   >
                     {f.label}
@@ -1144,145 +1143,152 @@ export function AdminPortalScreen() {
                   description="Switch filters or wait for student-submitted conduct reports."
                 />
               ) : (
-                filteredReports.map((rep) => {
-                  const isSuspended = Boolean(rep.reportedUserSuspendedUntil);
-                  return (
-                    <div
-                      key={rep.id}
-                      className={`card-surface border-l-[3px] ${
-                        rep.urgency === 'High' ? 'border-l-[#B91C1C]' : 'border-l-[#92400E]'
-                      } space-y-3.5 p-5`}
-                    >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div className="space-y-1.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Badge status={rep.urgency} />
-                            <Badge status={rep.status} />
-                            {isSuspended && <Badge status="Suspended" />}
-                            <span className="font-mono text-[11px] tabular-nums text-[#64748B]">
-                              LOGGED {formatDateTime(rep.createdAt)}
-                            </span>
-                          </div>
-                          <h3 className="font-serif text-lg font-semibold text-[#18181B]">
-                            {rep.reason}
-                          </h3>
-                        </div>
-
-                        <Button
-                          variant="secondary"
-                          size="sm"
-                          onClick={() => navigate(`/admin/cases/${rep.id}`)}
-                        >
-                          <FolderOpen
-                            className="h-3.5 w-3.5"
-                            strokeWidth={1.75}
-                            aria-hidden="true"
-                          />
-                          Open Case File
-                        </Button>
-                      </div>
-
-                      <p className="card-stone p-3.5 text-sm leading-relaxed text-[#18181B]">
-                        {rep.details}
-                      </p>
-
-                      <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-3">
-                        <div className="card-stone px-3 py-2">
-                          <div className="text-[#475569]">Reported Student</div>
-                          <div className="mt-0.5 font-semibold tabular-nums text-[#18181B]">
-                            {rep.reportedUserName}{' '}
-                            <span className="font-mono">({rep.reportedRegId})</span>
-                          </div>
-                          {rep.reportedHallTicket && (
-                            <div className="font-mono text-[11px] tabular-nums text-[#475569]">
-                              HT: {rep.reportedHallTicket}
+                <div className="divide-y divide-rule-strong border-b border-rule-strong">
+                  {filteredReports.map((rep) => {
+                    const isSuspended = Boolean(rep.reportedUserSuspendedUntil);
+                    return (
+                      <article
+                        key={rep.id}
+                        className={`space-y-4 border-l-2 py-6 pl-4 ${
+                          rep.urgency === 'High' ? 'border-l-crimson' : 'border-l-amber'
+                        }`}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="space-y-1.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Badge status={rep.urgency} />
+                              <Badge status={rep.status} />
+                              {isSuspended && <Badge status="Suspended" />}
+                              <span className="font-mono text-xs text-slate">
+                                LOGGED {formatDateTime(rep.createdAt)}
+                              </span>
                             </div>
-                          )}
-                        </div>
-                        <div className="card-stone px-3 py-2">
-                          <div className="text-[#475569]">Reporter Reg&apos;d ID</div>
-                          <div className="mt-0.5 font-mono font-semibold tabular-nums text-[#18181B]">
-                            {rep.reporterRegId}
+                            <h3 className="font-serif text-xl font-semibold text-ink">
+                              {rep.reason}
+                            </h3>
                           </div>
-                        </div>
-                        <div className="card-stone px-3 py-2">
-                          <div className="text-[#475569]">Related Listing</div>
-                          <div className="mt-0.5 truncate font-semibold text-[#18181B]">
-                            {rep.listingTitle}
-                          </div>
-                        </div>
-                      </div>
 
-                      {isSuspended && (
-                        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2 font-mono text-xs font-semibold text-[#B91C1C]">
-                          <span>2-MONTH SUSPENSION ACTIVE</span>
-                          <span>AUTO-RESTORE ON {formatDate(rep.reportedUserSuspendedUntil)}</span>
-                        </div>
-                      )}
-
-                      {rep.status === 'Open' ? (
-                        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#DCD9D0] pt-3">
                           <Button
                             variant="secondary"
                             size="sm"
-                            disabled={actionBusy}
-                            onClick={() => {
-                              setModalNote('');
-                              setModalNoteError('');
-                              setActionDialog({ type: 'resolve', reportId: rep.id });
-                            }}
+                            onClick={() => navigate(`/admin/cases/${rep.id}`)}
                           >
-                            <CheckCircle2
+                            <FolderOpen
                               className="h-3.5 w-3.5"
                               strokeWidth={1.75}
                               aria-hidden="true"
                             />
-                            Resolve
+                            Open Case File
                           </Button>
-                          {!isSuspended && (
+                        </div>
+
+                        <p className="text-base text-ink">{rep.details}</p>
+
+                        <dl className="grid grid-cols-1 divide-y divide-hairline border-y border-hairline text-sm sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                          <div className="py-2.5 sm:pr-4">
+                            <dt className="text-slate">Reported Student</dt>
+                            <dd className="mt-0.5 font-medium text-ink">
+                              {rep.reportedUserName}{' '}
+                              <span className="font-mono text-xs">({rep.reportedRegId})</span>
+                            </dd>
+                            {rep.reportedHallTicket && (
+                              <div className="font-mono text-xs text-slate">
+                                HT: {rep.reportedHallTicket}
+                              </div>
+                            )}
+                          </div>
+                          <div className="py-2.5 sm:px-4">
+                            <dt className="text-slate">Reporter Reg&apos;d ID</dt>
+                            <dd className="mt-0.5 font-mono font-medium text-ink">
+                              {rep.reporterRegId}
+                            </dd>
+                          </div>
+                          <div className="py-2.5 sm:pl-4">
+                            <dt className="text-slate">Related Listing</dt>
+                            <dd className="mt-0.5 truncate font-medium text-ink">
+                              {rep.listingTitle}
+                            </dd>
+                          </div>
+                        </dl>
+
+                        {isSuspended && (
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-l-2 border-crimson bg-crimson-tint px-3.5 py-2 font-mono text-xs font-medium text-crimson">
+                            <span>2-MONTH SUSPENSION ACTIVE</span>
+                            <span>
+                              AUTO-RESTORE ON {formatDate(rep.reportedUserSuspendedUntil)}
+                            </span>
+                          </div>
+                        )}
+
+                        {rep.status === 'Open' ? (
+                          <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                             <Button
-                              variant="danger"
+                              variant="secondary"
                               size="sm"
                               disabled={actionBusy}
                               onClick={() => {
                                 setModalNote('');
                                 setModalNoteError('');
-                                setActionDialog({
-                                  type: 'suspend',
-                                  userId: rep.reportedUserId,
-                                  regId: rep.reportedRegId,
-                                  name: rep.reportedUserName,
-                                  reportId: rep.id,
-                                });
+                                setActionDialog({ type: 'resolve', reportId: rep.id });
                               }}
                             >
-                              <Ban className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              2-Month Suspend
+                              <CheckCircle2
+                                className="h-3.5 w-3.5"
+                                strokeWidth={1.75}
+                                aria-hidden="true"
+                              />
+                              Resolve
                             </Button>
-                          )}
-                        </div>
-                      ) : (
-                        <div className="space-y-1 border-t border-[#DCD9D0] pt-2 text-xs">
-                          <div className="font-mono text-[11px] tabular-nums text-[#475569]">
-                            RESOLVED BY {rep.resolvedBy || 'ADMIN'} ·{' '}
-                            {formatDateTime(rep.resolvedAt)}
+                            {!isSuspended && (
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                disabled={actionBusy}
+                                onClick={() => {
+                                  setModalNote('');
+                                  setModalNoteError('');
+                                  setActionDialog({
+                                    type: 'suspend',
+                                    userId: rep.reportedUserId,
+                                    regId: rep.reportedRegId,
+                                    name: rep.reportedUserName,
+                                    reportId: rep.id,
+                                  });
+                                }}
+                              >
+                                <Ban
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                2-Month Suspend
+                              </Button>
+                            )}
                           </div>
-                          {rep.resolutionNote && (
-                            <div className="text-[#18181B]">
-                              <strong>Faculty Note:</strong> {rep.resolutionNote}
+                        ) : (
+                          <div className="space-y-1 text-sm">
+                            <div className="font-mono text-xs text-slate">
+                              RESOLVED BY {rep.resolvedBy || 'ADMIN'} ·{' '}
+                              {formatDateTime(rep.resolvedAt)}
                             </div>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })
+                            {rep.resolutionNote && (
+                              <div className="text-ink">
+                                <strong className="font-semibold">Faculty Note:</strong>{' '}
+                                {rep.resolutionNote}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
 
           {effectiveTab === 'flags' && (
-            <div className="space-y-3">
+            <div className="space-y-4">
               {flags.length === 0 ? (
                 <EmptyState
                   icon={KeyRound}
@@ -1290,47 +1296,47 @@ export function AdminPortalScreen() {
                   description="Buyers who enter 3 wrong OTPs during handover are flagged here with a 7-day request block."
                 />
               ) : (
-                flags.map((flag) => (
-                  <div
-                    key={flag.id}
-                    className="card-surface flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[#92400E] p-4"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge status="Medium" label="3 WRONG OTPS" />
-                        <span className="text-sm font-semibold tabular-nums text-[#18181B]">
-                          {flag.buyerName}{' '}
-                          <span className="font-mono text-xs text-[#475569]">
-                            ({flag.buyerRegId})
+                <div className="divide-y divide-hairline border-y border-hairline">
+                  {flags.map((flag) => (
+                    <div
+                      key={flag.id}
+                      className="flex flex-wrap items-center justify-between gap-3 border-l-2 border-l-amber py-4 pl-4"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <Badge status="Medium" label="3 WRONG OTPS" />
+                          <span className="text-base font-medium text-ink">
+                            {flag.buyerName}{' '}
+                            <span className="font-mono text-xs text-slate">
+                              ({flag.buyerRegId})
+                            </span>
                           </span>
-                        </span>
+                        </div>
+                        <p className="text-sm text-slate">
+                          Listing: <strong className="text-ink">{flag.listingTitle}</strong> ·
+                          Flagged{' '}
+                          <span className="font-mono">{formatDateTime(flag.flaggedAt)}</span>
+                        </p>
                       </div>
-                      <p className="text-xs tabular-nums text-[#475569]">
-                        Listing: <strong>{flag.listingTitle}</strong> · Flagged{' '}
-                        <span className="font-mono">{formatDateTime(flag.flaggedAt)}</span>
-                      </p>
+                      <span className="font-mono text-xs font-medium text-amber">
+                        BLOCKED UNTIL {formatDate(flag.blockedUntil)}
+                      </span>
                     </div>
-                    <div className="rounded border border-[#FDE68A] bg-[#FEFCE8] px-3 py-1 font-mono text-[11px] font-semibold tabular-nums text-[#92400E]">
-                      BLOCKED UNTIL {formatDate(flag.blockedUntil)}
-                    </div>
-                  </div>
-                ))
+                  ))}
+                </div>
               )}
             </div>
           )}
 
           {effectiveTab === 'roster' && (
-            <div className="space-y-5">
-              <form
-                onSubmit={handleSubmitRosterCsv}
-                className="card-surface space-y-4 border-t-[3px] border-t-[#163052] p-5"
-              >
+            <div className="space-y-8">
+              <form onSubmit={handleSubmitRosterCsv} className="card-surface space-y-4 p-6">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h2 className="font-serif text-lg font-semibold text-[#18181B]">
+                    <h2 className="font-serif text-xl font-semibold text-ink">
                       Upload Verified Student Roster CSV
                     </h2>
-                    <p className="mt-0.5 text-xs text-[#475569]">
+                    <p className="mt-0.5 text-sm text-slate">
                       Columns: <code className="font-mono">Reg&apos;d ID,Gender,Year,Branch</code>.
                       Sign-up locks gender, academic year, and branch to this roster.
                     </p>
@@ -1343,9 +1349,9 @@ export function AdminPortalScreen() {
                     >
                       Load Sample CSV
                     </Button>
-                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-[#DCD9D0] bg-[#F2F0EA] px-3 py-1.5 text-xs font-semibold text-[#18181B] hover:bg-[#E7E4DC]">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-muted bg-paper px-3 py-1.5 text-sm font-medium text-ink focus-within:ring-2 focus-within:ring-teal hover:border-navy hover:bg-vellum">
                       <Upload
-                        className="h-3.5 w-3.5 text-[#163052]"
+                        className="h-3.5 w-3.5 text-navy"
                         strokeWidth={1.75}
                         aria-hidden="true"
                       />
@@ -1364,7 +1370,7 @@ export function AdminPortalScreen() {
                   id="admin-roster-csv"
                   label="Roster CSV Content"
                   rows={4}
-                  className="font-mono text-xs"
+                  className="font-mono text-sm"
                   placeholder={SAMPLE_ROSTER_CSV}
                   value={rosterCsv}
                   onChange={(e) => setRosterCsv(e.target.value)}
@@ -1377,20 +1383,18 @@ export function AdminPortalScreen() {
                 </div>
               </form>
 
-              <section className="card-surface overflow-hidden">
-                <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#DCD9D0] px-5 py-3.5">
-                  <div>
-                    <h3 className="font-serif text-base font-semibold text-[#18181B]">
-                      Active NEC Roster ({filteredRoster.length} / {roster.length})
-                    </h3>
-                  </div>
+              <section className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h3 className="font-serif text-xl font-semibold text-ink">
+                    Active NEC Roster ({filteredRoster.length} / {roster.length})
+                  </h3>
                   <input
                     type="search"
                     aria-label="Filter roster"
                     placeholder="Filter by Reg'd ID, branch, year..."
                     value={rosterSearch}
                     onChange={(e) => setRosterSearch(e.target.value)}
-                    className="rounded-lg border border-[#DCD9D0] bg-white px-3 py-1.5 text-xs text-[#18181B] placeholder:text-[#94A3B8] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#163052]"
+                    className="rounded-lg border border-slate-muted bg-white px-3.5 py-2 text-sm text-ink placeholder:text-slate-muted focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
                   />
                 </div>
 
@@ -1400,35 +1404,35 @@ export function AdminPortalScreen() {
                     description="Upload a CSV above or clear your search filter."
                   />
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full border-collapse text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#DCD9D0] bg-[#F2F0EA] font-mono text-[10px] uppercase tracking-wider text-[#475569]">
-                          <th className="px-4 py-2.5 font-semibold">Reg&apos;d ID</th>
-                          <th className="px-4 py-2.5 font-semibold">Gender Portal</th>
-                          <th className="px-4 py-2.5 font-semibold">Academic Year</th>
-                          <th className="px-4 py-2.5 font-semibold">Branch</th>
-                          <th className="px-4 py-2.5 font-semibold">Account Status</th>
+                  <div className="overflow-x-auto border-b border-hairline">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead className="sticky top-0 bg-vellum">
+                        <tr className="border-b-2 border-rule-strong font-mono text-xs uppercase tracking-[0.08em] text-ink-2">
+                          <th className="py-3 pr-4 font-medium">Reg&apos;d ID</th>
+                          <th className="px-4 py-3 font-medium">Gender Portal</th>
+                          <th className="px-4 py-3 font-medium">Academic Year</th>
+                          <th className="px-4 py-3 font-medium">Branch</th>
+                          <th className="py-3 pl-4 font-medium">Account Status</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-[#E4E1D8]">
+                      <tbody className="divide-y divide-hairline">
                         {filteredRoster.map((entry) => (
-                          <tr key={entry.regId} className="hover:bg-[#F7F6F2]">
-                            <td className="px-4 py-2.5 font-mono font-semibold tabular-nums text-[#18181B]">
+                          <tr key={entry.regId} className="hover:bg-paper">
+                            <td className="py-3 pr-4 font-mono font-medium text-ink">
                               {entry.regId}
                             </td>
-                            <td className="px-4 py-2.5 text-[#475569]">{entry.gender}</td>
-                            <td className="px-4 py-2.5 text-[#475569]">{entry.year} Year</td>
-                            <td className="px-4 py-2.5 font-mono font-semibold text-[#163052]">
+                            <td className="px-4 py-3 text-slate">{entry.gender}</td>
+                            <td className="px-4 py-3 text-slate">{entry.year} Year</td>
+                            <td className="px-4 py-3 font-mono font-medium text-navy">
                               {entry.branch}
                             </td>
-                            <td className="px-4 py-2.5">
+                            <td className="py-3 pl-4">
                               {entry.registered ? (
-                                <span className="inline-flex rounded border border-[#BBF7D0] bg-[#F0FDF4] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#15803D]">
+                                <span className="inline-flex rounded border border-emerald bg-emerald-tint px-2 py-0.5 font-mono text-xs font-medium text-emerald">
                                   REGISTERED ({entry.studentName})
                                 </span>
                               ) : (
-                                <span className="inline-flex rounded border border-[#E4E1D8] bg-[#F2F0EA] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#475569]">
+                                <span className="inline-flex rounded border border-slate-muted bg-paper px-2 py-0.5 font-mono text-xs font-medium text-slate">
                                   PENDING SIGN-UP
                                 </span>
                               )}

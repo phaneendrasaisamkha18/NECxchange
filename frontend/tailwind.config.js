@@ -1,60 +1,70 @@
+/**
+ * Single source of truth for NECxchange colours, typography, and spacing tokens.
+ */
+export const NEC_COLOR_TOKENS = {
+  vellum: '#F5F3EE',
+  paper: '#FBFAF7',
+  white: '#FFFFFF',
+  ink: '#0F172A',
+  'ink-2': '#1E293B',
+  slate: '#475569',
+  'slate-muted': '#5F6B7A',
+  hairline: '#DDD8CB',
+  'rule-strong': '#C4BDAA',
+  navy: {
+    DEFAULT: '#12263F',
+    hover: '#0C1C30',
+  },
+  teal: '#0F5E63',
+  brass: '#8A6A2F',
+  emerald: {
+    DEFAULT: '#15803D',
+    tint: '#F0FDF4',
+  },
+  amber: {
+    DEFAULT: '#92400E',
+    tint: '#FEFCE8',
+  },
+  crimson: {
+    DEFAULT: '#B91C1C',
+    tint: '#FEF2F2',
+  },
+};
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ['./index.html', './src/**/*.{js,jsx}'],
   theme: {
     extend: {
       fontFamily: {
-        serif: ['"Source Serif 4"', 'Georgia', 'Cambria', 'Times New Roman', 'serif'],
-        sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
-        mono: ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+        serif: ['"Newsreader"', 'Georgia', 'serif'],
+        sans: ['"IBM Plex Sans"', 'system-ui', 'sans-serif'],
+        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+      },
+      fontSize: {
+        xs: ['12px', { lineHeight: '16px' }],
+        label: ['12px', { lineHeight: '16px', letterSpacing: '0.08em', fontWeight: '500' }],
+        sm: ['14px', { lineHeight: '20px' }],
+        base: ['16px', { lineHeight: '26px' }],
+        lg: ['18px', { lineHeight: '24px', letterSpacing: '-0.01em' }],
+        xl: ['22px', { lineHeight: '28px', letterSpacing: '-0.01em' }],
+        '2xl': ['28px', { lineHeight: '34px', letterSpacing: '-0.01em' }],
+        '3xl': ['34px', { lineHeight: '40px', letterSpacing: '-0.01em' }],
+        hero: ['32px', { lineHeight: '36px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        '4xl': ['48px', { lineHeight: '52px', letterSpacing: '-0.01em', fontWeight: '600' }],
       },
       colors: {
-        canvas: '#F7F6F2',
-        stone: '#F2F0EA',
-        surface: '#FFFFFF',
-        border: '#DCD9D0',
-        'border-subtle': '#E4E1D8',
-        navy: {
-          DEFAULT: '#163052',
-          hover: '#10243E',
-          dark: '#0F223A',
-          tint: '#EFF3F8',
-        },
-        primary: {
-          DEFAULT: '#163052',
-          hover: '#10243E',
-          dark: '#0F223A',
-          tint: '#EFF3F8',
-        },
-        forest: {
-          DEFAULT: '#15803D',
-          tint: '#F0FDF4',
-          border: '#BBF7D0',
-        },
-        accent: {
-          DEFAULT: '#92400E',
-          tint: '#FEFCE8',
-          border: '#FDE68A',
-        },
-        success: {
-          DEFAULT: '#15803D',
-          tint: '#F0FDF4',
-          border: '#BBF7D0',
-        },
-        danger: {
-          DEFAULT: '#B91C1C',
-          tint: '#FEF2F2',
-          border: '#FECACA',
-        },
-        ink: {
-          DEFAULT: '#18181B',
-          secondary: '#475569',
-          muted: '#64748B',
-        },
+        ...NEC_COLOR_TOKENS,
+      },
+      borderRadius: {
+        DEFAULT: '6px',
+        md: '6px',
+        lg: '8px',
+        xl: '8px',
       },
       boxShadow: {
         card: '0 1px 2px rgba(15, 23, 42, 0.04)',
-        'card-hover': '0 4px 12px rgba(15, 23, 42, 0.05)',
+        'card-hover': '0 2px 6px rgba(15, 23, 42, 0.06)',
       },
       transitionDuration: {
         150: '150ms',
