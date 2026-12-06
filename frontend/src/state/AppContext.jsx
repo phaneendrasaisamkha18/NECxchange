@@ -27,19 +27,33 @@ export function AppProvider({ children }) {
     }
   }, []);
 
-  const refreshSession = useCallback(async () => {
-    setAuthLoading(true);
-    const res = await services.getSessionUser();
-    const currentUser = res.ok ? res.data.user : null;
-    setUser(currentUser);
-    await Promise.all([refreshDemoUsers(), refreshNotifications(currentUser?.id || null)]);
-    setAuthLoading(false);
-    return res;
-  }, [refreshDemoUsers, refreshNotifications]);
+  const refreshSession = useCallback(
+    async ({ silent = false } = {}) => {
+      if (!silent) setAuthLoading(true);
+      const res = await services.getSessionUser();
+      const currentUser = res.ok ? res.data.user : null;
+      setUser(currentUser);
+      await Promise.all([refreshDemoUsers(), refreshNotifications(currentUser?.id || null)]);
+      if (!silent) setAuthLoading(false);
+      return res;
+    },
+    [refreshDemoUsers, refreshNotifications]
+  );
 
   useEffect(() => {
-    refreshSession();
-  }, [refreshSession]);
+    let active = true;
+    (async () => {
+      const res = await services.getSessionUser();
+      if (!active) return;
+      const currentUser = res.ok ? res.data.user : null;
+      setUser(currentUser);
+      await Promise.all([refreshDemoUsers(), refreshNotifications(currentUser?.id || null)]);
+      if (active) setAuthLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshDemoUsers, refreshNotifications]);
 
   const login = useCallback(
     async ({ regId, passkey }) => {

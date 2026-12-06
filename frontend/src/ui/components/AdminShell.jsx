@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   ShieldAlert,
   KeyRound,
+  Users,
   ArrowLeft,
   RotateCcw,
   ShieldCheck,
@@ -15,6 +16,7 @@ export function AdminShell({
   onSelectTab,
   openReportCount = 0,
   flagCount = 0,
+  rosterCount = 0,
   onResetDemo,
   onLockAdmin,
   children,
@@ -23,6 +25,7 @@ export function AdminShell({
     { id: 'overview', label: 'Overview & Audit Log', icon: LayoutDashboard },
     { id: 'reports', label: 'Safety Reports', icon: ShieldAlert, count: openReportCount },
     { id: 'flags', label: 'Wrong-OTP Flags', icon: KeyRound, count: flagCount },
+    { id: 'roster', label: 'Roster', icon: Users, metaCount: rosterCount },
   ];
 
   return (
@@ -65,6 +68,11 @@ export function AdminShell({
                   {item.count > 0 && (
                     <span className="rounded bg-[#B91C1C] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-white">
                       {item.count}
+                    </span>
+                  )}
+                  {item.metaCount > 0 && !item.count && (
+                    <span className="rounded bg-[#1E3B61] px-2 py-0.5 font-mono text-[10px] font-semibold tabular-nums text-[#CBD5E1]">
+                      {item.metaCount}
                     </span>
                   )}
                 </button>

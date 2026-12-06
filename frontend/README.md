@@ -1,6 +1,6 @@
 # Campus Gear Exchange — NEC Nellore
 
-Peer-to-peer academic gear marketplace, zero-rupee Donation Box, and Anti-Ragging Safety Portal built for **Narayana Engineering College (NEC), Nellore** (Theme 05: Full-Stack AI Apps, **UN SDG 12** — Responsible Consumption & Production).
+Peer-to-peer academic gear marketplace, zero-rupee Donation Box, and Anti-Ragging Safety Portal built for **Narayana Engineering College (NEC), Nellore** (`PromptWars x Narayana! 2026`, `Theme 12: Open Innovation`).
 
 This frontend prototype runs entirely in the browser on `localStorage` + deterministic seed data so every student, queue, OTP handover, AI, and Faculty Admin flow is clickable end-to-end with no backend required.
 

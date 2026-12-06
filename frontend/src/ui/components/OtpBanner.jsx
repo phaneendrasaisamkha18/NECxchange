@@ -1,21 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { KeyRound, Clock, ArrowRight, AlertTriangle } from 'lucide-react';
-import { formatCountdown } from '../../lib/format';
+
+function formatDiff(expiresAt, nowMs) {
+  if (!expiresAt) return '00:00';
+  const diff = Math.max(0, new Date(expiresAt).getTime() - nowMs);
+  const mins = Math.floor(diff / 60000);
+  const secs = Math.floor((diff % 60000) / 1000);
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
 
 export function OtpBanner({ listing, onOpenItem }) {
-  const [countdown, setCountdown] = useState(() => formatCountdown(listing?.otpExpiresAt));
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
-    setCountdown(formatCountdown(listing?.otpExpiresAt));
     const timer = setInterval(() => {
-      setCountdown(formatCountdown(listing?.otpExpiresAt));
+      setNowMs(Date.now());
     }, 1000);
     return () => clearInterval(timer);
-  }, [listing?.otpExpiresAt]);
+  }, []);
 
   if (!listing?.otpCode) return null;
 
-  const expired = new Date(listing.otpExpiresAt).getTime() <= Date.now();
+  const countdown = formatDiff(listing.otpExpiresAt, nowMs);
+  const expired = new Date(listing.otpExpiresAt).getTime() <= nowMs;
 
   return (
     <div className="space-y-3 rounded-xl border border-[#FDE68A] bg-[#FEFCE8] p-4 sm:p-5">

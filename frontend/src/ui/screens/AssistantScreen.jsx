@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BookOpenCheck,
@@ -62,20 +62,15 @@ export function AssistantScreen() {
   const [loadingInit, setLoadingInit] = useState(true);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const msgSeqRef = useRef(0);
 
-  const initAdvisor = async () => {
-    if (!user) return;
-    setLoadingInit(true);
-    setError('');
-    const [advisorRes, listingsRes] = await Promise.all([
-      services.askAssistant(user.id, { query: '' }),
-      services.getListings(user.id, { status: 'active' }),
-    ]);
+  const applyAdvisorInit = useCallback((advisorRes, listingsRes) => {
     setLoadingInit(false);
     if (!advisorRes.ok) {
       setError(advisorRes.error);
       return;
     }
+    setError('');
     setChips(advisorRes.data.suggestedChips || []);
     setPortalListings(listingsRes.ok ? listingsRes.data.listings : []);
     setMessages([
@@ -86,18 +81,43 @@ export function AssistantScreen() {
         listings: advisorRes.data.matchedListings || [],
       },
     ]);
-  };
+  }, []);
+
+  const initAdvisor = useCallback(async () => {
+    if (!user) return;
+    setLoadingInit(true);
+    setError('');
+    const [advisorRes, listingsRes] = await Promise.all([
+      services.askAssistant(user.id, { query: '' }),
+      services.getListings(user.id, { status: 'active' }),
+    ]);
+    applyAdvisorInit(advisorRes, listingsRes);
+  }, [user, applyAdvisorInit]);
 
   useEffect(() => {
-    initAdvisor();
-  }, [user?.id]);
+    if (!user) return undefined;
+    let active = true;
+    Promise.all([
+      services.askAssistant(user.id, { query: '' }),
+      services.getListings(user.id, { status: 'active' }),
+    ]).then(([advisorRes, listingsRes]) => {
+      if (active) applyAdvisorInit(advisorRes, listingsRes);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, applyAdvisorInit]);
 
   const sendQuery = async (queryText) => {
     const clean = String(queryText || '').trim();
     if (!clean || !user) return;
 
+    msgSeqRef.current += 1;
+    const uId = `u_${msgSeqRef.current}`;
+    const aId = `a_${msgSeqRef.current}`;
+
     const userMsg = {
-      id: `u_${Date.now()}`,
+      id: uId,
       role: 'user',
       text: clean,
       listings: [],
@@ -118,7 +138,7 @@ export function AssistantScreen() {
     setMessages((prev) => [
       ...prev,
       {
-        id: `a_${Date.now()}`,
+        id: aId,
         role: 'assistant',
         text: res.data.reply,
         listings: res.data.matchedListings || [],

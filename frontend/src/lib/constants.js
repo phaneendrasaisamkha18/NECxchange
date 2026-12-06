@@ -42,6 +42,12 @@ export const REPORT_REASONS = [
   'Other',
 ];
 
+export const INSPECTION_CHECKS = [
+  { id: 'matchesPhoto', label: 'Matches photo' },
+  { id: 'working', label: 'Working' },
+  { id: 'noDamage', label: 'No damage' },
+];
+
 export const ADMIN_DEMO_PIN = '2026';
 
 export const MAX_ACTIVE_REQUESTS = 2;
@@ -49,4 +55,6 @@ export const OTP_EXPIRY_MS = 10 * 60 * 1000;
 export const MAX_OTP_ATTEMPTS = 3;
 export const REQUEST_BLOCK_DAYS = 7;
 export const SUSPENSION_MONTHS = 2;
+export const LOCK_TIMEOUT_HOURS = 48;
+export const LOCK_TIMEOUT_MS = LOCK_TIMEOUT_HOURS * 60 * 60 * 1000;
 export const MAX_IMAGE_BYTES = 300 * 1024;

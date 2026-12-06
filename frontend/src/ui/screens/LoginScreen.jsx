@@ -43,6 +43,7 @@ export function LoginScreen() {
   const [submitting, setSubmitting] = useState(false);
   const [genderTab, setGenderTab] = useState('All');
   const [showDemoCreds, setShowDemoCreds] = useState(false);
+  const [renderNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (searchParams.get('reset') === '1') {
@@ -316,7 +317,7 @@ export function LoginScreen() {
             <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
               {filteredDemoUsers.map((u) => {
                 const isSuspended =
-                  u.suspendedUntil && new Date(u.suspendedUntil).getTime() > Date.now();
+                  u.suspendedUntil && new Date(u.suspendedUntil).getTime() > renderNow;
                 const initials = u.fullName
                   .split(' ')
                   .map((p) => p[0])

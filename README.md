@@ -16,82 +16,81 @@ Every academic semester, incoming and continuing engineering students face unnec
 
 ## 2. Key Features & Governance
 
-### Student Verification & Gender-Scoped Portals
-- **12-Character Registration ID & Unique Phone Enforcement:** Every student account requires a unique 12-character NEC `Reg'd ID` and unique 10-digit phone number.
-- **SHA-256 Passkey Security:** Passkeys are hashed using deterministic `SHA-256` (`src/services/cryptoService.js`) with a 3-step phone OTP passkey recovery flow (`/forgot-passkey`).
-- **Strict Gender Isolation:** Student portals are strictly separated (`Male` <-> `Male` and `Female` <-> `Female`) across browsing, queue requests, histories, and advisor matches.
-- **All 7 NEC Engineering Branches:** Supports `CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, and `Mechanical`.
+### Roster-Only Student Verification & Gender-Scoped Portals
+- **College Roster Enforcement:** Account sign-up is permitted only when the student's 12-character NEC `Reg'd ID` exists on the verified college roster (`storage.js`). `Gender`, `Academic Year`, and `Branch` are automatically populated from the roster and locked in the sign-up form; unlisted IDs are rejected.
+- **Admin Roster CSV Upload:** Faculty can upload or paste a CSV (`RegId,Gender,Year,Branch`) in the `/admin` **Roster** tab to add or update pre-verified students.
+- **Unique Phone & SHA-256 Security:** Every account enforces a unique `Reg'd ID` and unique 10-digit mobile number. Passkeys are hashed using deterministic `SHA-256` (`src/services/cryptoService.js`) with a 3-step phone OTP reset flow (`/forgot-passkey`).
+- **Strict Gender Isolation:** Student portals are strictly separated (`Male` <-> `Male` and `Female` <-> `Female`) across all 7 NEC branches (`CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, `Mechanical`).
 
 ### Sell & Zero-Rupee Donation Box
-- **Senior Eligibility & Hall Ticket Lock:** Only `2nd`, `3rd`, and `4th` year students can publish listings. Posting a listing requires matching `Reg'd ID` plus a `Hall Ticket No.`, which permanently locks to the senior's profile on first submission. `1st` year students operate in browse-and-request mode (`Reg'd ID` verification).
-- **Dual Modes (`Sell` & `Donate`):** Seniors can list items for fair student-to-student pricing (`Rs.`) or select `Donate` to force the price to `Rs. 0` (`₹0 FREE`) and route the listing into the **Donation Box**.
+- **Senior Eligibility & Hall Ticket Lock:** Only `2nd`, `3rd`, and `4th` year students can publish listings. Posting requires matching `Reg'd ID` plus a `Hall Ticket No.`, which locks permanently to the senior's profile on first save. `1st` year students operate in browse-and-request mode (`Reg'd ID` verification).
+- **Dual Modes (`Sell` & `Donate`):** Seniors can price gear in Rupees (`Rs.`) or select `Donate` to force the price to `Rs. 0` (`FREE`) and route items into the **Donation Box**.
 - **2-Column Listing Workflow:** Includes live card preview, senior verification summary, and client-side photo compression (`<= 300 KB`).
 
-### FIFO Request Queue & 4-Digit OTP Handover
-- **Strict FIFO Queue (`#1, #2...`):** Requests enter an ordered first-in, first-out queue capped at **2 active requests per buyer**.
-- **Privacy Redaction Until Lock:** Seller phone numbers, block/classroom details, and meet-up spots stay hidden from general browsers and unlock strictly for the `#1` buyer once the seller accepts and sets `Fixed/Locked`.
-- **Automatic `#2` Fallback:** Fixed campus meet-up spots (`A-Block`, `B-Block`, `Canteen`, `Library`) coordinate in-person inspection. If `#1` cancels or is marked as a no-show, the queue promotes `#2` automatically without penalty.
-- **10-Minute 4-Digit OTP Handover:** Sellers issue a 4-digit handover OTP valid for 10 minutes. Confirming the code completes the exchange and generates formal **Handover Summary Cards** (`SOLD` / `DONATED`). Three consecutive wrong OTP attempts auto-reassign the lock to `#2`, apply a **7-day request block** on the buyer, and log a flag for Admin inspection.
+### FIFO Request Queue, Inspection Checklist & 4-Digit OTP Handover
+- **Strict FIFO Queue (`#1, #2...`):** Buyers join an ordered queue capped at **2 active requests per buyer**. Seller phone numbers, block/classroom details, and meet-up spots (`A-Block`, `B-Block`, `Canteen`, `Library`) remain hidden until the seller locks `#1`.
+- **48-Hour Lock Timeout:** If a `Fixed/Locked` item has no completed handover after `48` hours, the system automatically releases the lock to `#2` (or reopens the listing) with no penalty to the buyer and logs a `LOCK_TIMEOUT_48H` event in the Audit Log.
+- **Pre-OTP 3-Point Inspection Checklist:** Before the seller can enter the 4-digit handover OTP, **both** seller and buyer must confirm: `Matches photo`, `Working`, and `No damage`. Both confirmation results and timestamps are preserved on the formal **Handover Summary Card** (`SOLD` / `DONATED`).
+- **10-Minute OTP & 3-Strike Safeguard:** Sellers send a 4-digit OTP valid for 10 minutes. Entering 3 wrong OTPs auto-advances the lock to `#2`, applies a **7-day request block** on the buyer, and logs a Wrong-OTP Flag for Admin review.
 
-### Faculty / Anti-Ragging Portal & AI Assistance
-- **Shared-Store Governance Console (`/admin`):** Separate PIN-gated (`2026` prototype PIN) faculty console connected to the shared application store, featuring KPI metrics (`Open Reports`, `High Urgency`, `Active Suspensions`, `Verified Handovers`), filterable conduct reports, Wrong-OTP flags, and a chronological audit log table.
-- **2-Month Suspensions & Auto-Restoration:** Suspending an account removes the user's active listings, clears pending/locked queue spots, unlocks affected buyers, and enforces a 2-month access ban with automatic restoration on expiry.
-- **Campus Gear Advisor & Urgency Triage (`src/services/aiService.js`):**
-  - `askAssistant`: Branch (`CSE`–`Mechanical`) and year (`1st`–`4th`) bundle checklist matcher against live gender-scoped inventory, paired with rule-based academic Q&A.
-  - `classifyReportUrgency`: Automatically tags safety/conduct reports referencing ragging, threats, harassment, coercion, or violence as `HIGH` urgency (`MEDIUM` otherwise).
+### Faculty / Anti-Ragging Case Files, Escalation & AI Layer
+- **"Need help" Immediate Escalation:** Active locked meet-ups include a **Need help** button for both parties that immediately files a `High`-urgency safety report with frozen order evidence and opens its Faculty Case File (`/admin/cases/:reportId`).
+- **Dedicated Faculty Case Files (`/admin/cases/:reportId`):** Each conduct report opens a structured case page showing:
+  - Chronological order, queue change, inspection, and OTP timeline (`auditEvents`).
+  - The reported student's prior reports and wrong-OTP flags.
+  - Evidence snapshot frozen at the exact moment the report was filed.
+  - Explicit **Urgency Reason Codes** showing which rule produced `High` or `Medium` priority.
+- **Mandatory Written Notes & 2-Month Suspensions:** Faculty cannot submit **Resolve** or **2-Month Suspend** without a written review/disciplinary note. Notes are archived in the Case File and displayed in the **Governance & Enforcement Audit Log**. Suspensions enforce a 2-month ban (with automatic restoration on expiry), remove active listings, clear queue spots, and unlock affected buyers.
+- **Campus Gear Advisor & Urgency Triage (`src/services/aiService.js`):** Branch/year bundle checklist matcher against live gender-portal listings plus rule-based urgency classification.
 
 ---
 
 ## 3. Architecture & Folder Structure
 
-The frontend maintains strict separation of concerns across UI views, React Context state, business-rule services, and persistence:
-
 ```text
 NECxchange/
-├── README.md                              # Root project documentation & setup guide
+├── README.md                              # Root project documentation, rules, setup & test guide
 ├── vercel.json                            # Root Vercel build & SPA rewrite configuration
 ├── .gitignore
 └── frontend/
-    ├── index.html                         # Font imports (Source Serif 4, Inter, JetBrains Mono)
-    ├── package.json                       # React 18, Vite 5, Tailwind CSS, React Router v6, Lucide
-    ├── tailwind.config.js                 # Institutional theme palette & typography tokens
+    ├── .prettierrc                        # Prettier + prettier-plugin-tailwindcss config
+    ├── eslint.config.js                   # ESLint flat config (React, Hooks, jsx-a11y)
+    ├── vitest.config.js                   # Vitest (jsdom + RTL) configuration
+    ├── playwright.config.js               # Playwright E2E configuration
+    ├── scripts/
+    │   └── check-style.mjs                # Build-time banned style, emoji, AI-icon & text check
+    ├── index.html                         # Fonts (Source Serif 4, Inter, JetBrains Mono)
+    ├── package.json                       # Scripts: dev, build, format, lint, check:style, test, test:e2e
+    ├── tailwind.config.js
     ├── vite.config.js
     ├── vercel.json                        # Subfolder Vercel SPA rewrite configuration
+    ├── tests/
+    │   ├── unit/
+    │   │   ├── setup.js
+    │   │   └── rules.test.jsx             # Vitest tests (roster, inspection, 48h timeout, notes, Need help)
+    │   └── e2e/
+    │       └── necxchange.spec.js         # Playwright flows (signup/OTP, 3 wrong OTPs, Need help -> suspend)
     └── src/
-        ├── App.jsx                        # BrowserRouter route table & auth guards
-        ├── main.jsx                       # Application bootstrap
-        ├── index.css                      # Global styles, paper texture & card surfaces
+        ├── App.jsx                        # BrowserRouter routes (/admin/cases/:reportId included)
+        ├── main.jsx
+        ├── index.css                      # Archival paper theme tokens & surfaces
         ├── data/
-        │   └── seed.js                    # Deterministic campus users, listings, queues, OTPs & reports
-        ├── lib/
-        │   ├── constants.js               # Branches, years, categories, meet-up spots, limits & demo PIN
-        │   ├── format.js                  # Currency, date/countdown formatting & ID normalization
-        │   ├── image.js                   # Canvas photo compression (<= 300 KB) & sample SVG assets
-        │   └── validation.js              # Form & input validation rules
-        ├── services/                      # Modular async business-logic layer ({ ok, data, error })
-        │   ├── index.js                   # Service barrel exports
-        │   ├── storage.js                 # Single localStorage persistence adapter (swap point)
-        │   ├── cryptoService.js           # Deterministic SHA-256 hashing & 4-digit OTP generation
-        │   ├── authService.js             # Sign-up, login, SHA-256 verification, reset OTP & Admin PIN
-        │   ├── listingService.js          # Listing creation, gender filtering, privacy & user history
-        │   ├── queueService.js            # FIFO request queue, #1 lock, no-show fallback & OTP verification
-        │   ├── reportService.js           # Safety reporting, 2-month suspensions, flags & impact stats
-        │   ├── aiService.js               # Campus Gear Advisor & report urgency classifier (API-ready)
-        │   └── demoService.js             # Prototype dataset reset helper
+        │   └── seed.js                    # Roster, users, listings, queues, reports, flags & auditEvents
+        ├── lib/                           # Constants, formatting, image compression & validation
+        ├── services/                      # Async { ok, data, error } layer & storage.js adapter
         ├── state/
-        │   └── AppContext.jsx             # React Context store (communicates solely via src/services/)
+        │   └── AppContext.jsx             # Central React Context store (calls src/services/ only)
         └── ui/
-            ├── components/                # Shared accessible primitives (AppShell, AdminShell, Badge, ListingCard, OtpBanner, ReportModal, etc.)
-            └── screens/                   # Welcome, Login, SignUp, ForgotPasskey, Hub, Browse, Sell, ItemDetail, History, Assistant & AdminPortal
+            ├── components/                # AppShell, AdminShell, Badge, InspectionChecklistBox, etc.
+            └── screens/                   # Student & Faculty screens
 ```
 
 ### Cloud & Live Backend Readiness
-- **Single Storage Adapter (`frontend/src/services/storage.js`):** No UI component or React Context file calls `localStorage` directly. Every read/write goes through `src/services/`, making migration to **Supabase**, **Firebase**, or a **REST API** a drop-in service replacement.
-- **SMS OTP & LLM Proxy Integration:** `sendOtp`, `requestOtpForReset`, `askAssistant`, and `classifyReportUrgency` return standardized async `{ ok, data, error }` contracts ready to connect to Twilio/MSG91 or a Gemini/LLM backend proxy without altering any React components.
+- **Single Storage Adapter (`frontend/src/services/storage.js`):** No UI component or React Context accesses `localStorage` directly; every operation flows through `src/services/` async `{ ok, data, error }` contracts for straightforward migration to Supabase, Firebase, or a REST backend.
 
 ---
 
-## 4. Setup, Installation & Build Instructions
+## 4. Setup, Installation, Testing & Build Instructions
 
 ### Prerequisites
 - Node.js `18.x` or newer
@@ -111,29 +110,41 @@ npm run dev
 ```
 Open the local URL displayed in your terminal (default: `http://127.0.0.1:5173/`).
 
-### Production Build & Preview
+### Quality Gates & Automated Tests
 ```bash
 # Inside NECxchange/frontend
-npm run build
-npm run preview
-```
-The optimized static bundle is generated in `frontend/dist/`.
 
-### Vercel Deployment Notes
-Root `vercel.json` is preconfigured to install and build from `frontend/` (`cd frontend && npm install && npm run build`), publish `frontend/dist`, and rewrite all client-side routes (`/(.*)`) to `/index.html` so deep links such as `/hub`, `/browse`, `/history`, `/assistant`, and `/admin` work cleanly on direct load or page refresh.
+# Format code with Prettier + Tailwind class sorting
+npm run format
+
+# Run ESLint across all source and test files
+npm run lint
+
+# Run automated style & governance check (no emojis, purple, gradients, AI glow icons, etc.)
+npm run check:style
+
+# Run Vitest unit & React component tests
+npm run test
+
+# Run Playwright headless Chromium end-to-end tests
+npm run test:e2e
+
+# Run pre-build style check and build production bundle into frontend/dist/
+npm run build
+```
 
 ---
 
 ## 5. Demo Credentials & Portal Rules
 
 ### Portal Rules
-- **Registration ID Format:** Exactly `12` uppercase alphanumeric characters (for example, `22NEC0000501` or `24NEC0004201`).
-- **Hall Ticket Requirement:** Optional at sign-up, mandatory when `2nd–4th` year students post their first listing, and permanently locked once saved. `1st` year students can browse and request items using `Reg'd ID` only.
-- **Active Queue Limit:** Up to `2` simultaneous active requests (`pending` or `locked`) per student.
-- **OTP Lockout Rule:** Entering `3` incorrect handover OTPs moves the lock to buyer `#2`, flags the student in the Admin portal, and blocks new requests for `7` days.
+- **Roster Requirement:** Only `Reg'd ID` values on the NEC Roster can sign up (`24NEC0000591`, `24NEC0000592`, `23NEC0000601`, `22NEC0000705` are pre-seeded as available pending sign-up IDs alongside the 8 demo accounts).
+- **Hall Ticket Requirement:** Optional at sign-up, mandatory on first listing by `2nd–4th` year seniors, and locked once saved. `1st` year students can browse and request items using `Reg'd ID` only.
+- **Active Queue Limit:** Up to `2` active requests (`pending` or `locked`) per buyer; `48`-hour lock timeout auto-releases `#1` to `#2` with no penalty.
+- **OTP Lockout Rule:** `3` wrong handover OTPs advance the lock to `#2`, flag the buyer in Admin, and apply a `7`-day request block.
 
 ### Prototype Demo Credentials
-All seeded student accounts use the default demo passkey **`nec123`** (stored as a `SHA-256` hash) and can also be switched in one click from `/login`:
+All seeded student accounts use the demo passkey **`nec123`** (`SHA-256` hashed) and can also be switched in one click from `/login`:
 
 | Portal | Reg'd ID | Student | Year & Branch | Hall Ticket | Role Notes |
 | --- | --- | --- | --- | --- | --- |
@@ -144,4 +155,4 @@ All seeded student accounts use the default demo passkey **`nec123`** (stored as
 | Female | `24NEC0004302` | Ananya Sharma | 1st Yr AI | — | 1st-Year Buyer · Locked `#1` (Has OTP) |
 
 - **Faculty / Anti-Ragging Admin Portal (`/admin`):** Prototype PIN **`2026`**
-- **Reset Sample Data:** Use **Reset Sample Data** on `/login` or in the `/admin` sidebar to restore the deterministic seed state at any time.
+- **Reset Sample Data:** Click **Reset Sample Data** on `/login` or in the `/admin` sidebar to restore all seed accounts, roster entries, queues, and reports.

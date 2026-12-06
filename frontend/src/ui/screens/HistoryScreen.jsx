@@ -1,17 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Bell,
   ShieldAlert,
   ArrowRight,
   History as HistoryIcon,
-  Clock,
   ListOrdered,
   Package,
   CheckCircle2,
   KeyRound,
   AlertTriangle,
   MapPin,
+  LifeBuoy,
 } from 'lucide-react';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
@@ -25,6 +25,7 @@ import { AppShell } from '../components/AppShell';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { EmptyState, ErrorState, LoadingState } from '../components/EmptyState';
+import { InspectionChecklistBox } from '../components/InspectionChecklistBox';
 import { OtpBanner } from '../components/OtpBanner';
 import { ReportModal } from '../components/ReportModal';
 import { ToastBanner } from '../components/ToastBanner';
@@ -70,7 +71,7 @@ function FifoTracker({ currentRank = 1, totalInQueue = 1, isLocked = false }) {
       </div>
 
       <span className="font-mono text-[10px] text-[#475569]">
-        No-show fallback: #1 miss auto-advances #2
+        48h timeout / no-show auto-releases to #2
       </span>
     </div>
   );
@@ -84,22 +85,20 @@ export function HistoryScreen() {
   const [error, setError] = useState('');
   const [history, setHistory] = useState(null);
   const [activeTab, setActiveTab] = useState('requests');
+  const [busyListingId, setBusyListingId] = useState('');
   const [feedback, setFeedback] = useState({ type: '', message: '' });
 
   const [reportTarget, setReportTarget] = useState(null);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
 
-  const loadHistory = async (pickDefaultTab = false) => {
-    if (!user) return;
-    setLoading(true);
-    setError('');
-    const res = await services.getMyHistory(user.id);
+  const applyHistory = useCallback((res, pickDefaultTab) => {
     setLoading(false);
     if (!res.ok) {
       setError(res.error);
       return;
     }
+    setError('');
     setHistory(res.data);
     if (pickDefaultTab) {
       const reqTotal =
@@ -110,11 +109,29 @@ export function HistoryScreen() {
         setActiveTab('listings');
       }
     }
-  };
+  }, []);
+
+  const loadHistory = useCallback(
+    async (pickDefaultTab = false) => {
+      if (!user) return;
+      setLoading(true);
+      setError('');
+      const res = await services.getMyHistory(user.id);
+      applyHistory(res, pickDefaultTab);
+    },
+    [user, applyHistory]
+  );
 
   useEffect(() => {
-    loadHistory(true);
-  }, [user?.id]);
+    if (!user) return undefined;
+    let active = true;
+    services.getMyHistory(user.id).then((res) => {
+      if (active) applyHistory(res, true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, applyHistory]);
 
   const handleCancel = async (requestId) => {
     const res = await services.cancelRequest(user.id, { requestId });
@@ -124,6 +141,34 @@ export function HistoryScreen() {
     }
     setFeedback({ type: 'success', message: 'Request cancelled and queue slot freed.' });
     await Promise.all([loadHistory(false), refreshNotifications(user.id)]);
+  };
+
+  const handleSubmitInspection = async (listingId, checks) => {
+    setBusyListingId(listingId);
+    const res = await services.submitInspection(user.id, { listingId, checks });
+    setBusyListingId('');
+    if (!res.ok) {
+      setFeedback({ type: 'error', message: res.error });
+      return;
+    }
+    setFeedback({
+      type: 'success',
+      message: res.data.bothConfirmed
+        ? 'Both inspections confirmed! Seller can verify the 4-digit OTP.'
+        : 'Inspection checklist confirmed and timestamped.',
+    });
+    await loadHistory(false);
+  };
+
+  const handleNeedHelp = async (listingId) => {
+    setBusyListingId(listingId);
+    const res = await services.requestHelpOnLockedMeetup(user.id, { listingId });
+    setBusyListingId('');
+    if (!res.ok) {
+      setFeedback({ type: 'error', message: res.error });
+      return;
+    }
+    navigate(`/admin/cases/${res.data.report.id}`);
   };
 
   const handleSubmitReport = async (payload) => {
@@ -278,6 +323,14 @@ export function HistoryScreen() {
                                 isLocked
                               />
 
+                              <InspectionChecklistBox
+                                inspection={listing.inspection}
+                                partyRole="buyer"
+                                mode="interactive"
+                                busy={busyListingId === listing.id}
+                                onSubmit={(checks) => handleSubmitInspection(listing.id, checks)}
+                              />
+
                               {listing.otpCode ? (
                                 <OtpBanner listing={listing} />
                               ) : (
@@ -323,22 +376,37 @@ export function HistoryScreen() {
                                     Cancel Request
                                   </Button>
                                 </div>
-                                {!reported && (
+                                <div className="flex items-center gap-2">
                                   <Button
-                                    variant="danger-plain"
+                                    variant="danger"
                                     size="sm"
-                                    onClick={() =>
-                                      setReportTarget({ user: sellerReportInfo, listing })
-                                    }
+                                    loading={busyListingId === listing.id}
+                                    onClick={() => handleNeedHelp(listing.id)}
                                   >
-                                    <ShieldAlert
+                                    <LifeBuoy
                                       className="h-3.5 w-3.5"
                                       strokeWidth={1.75}
                                       aria-hidden="true"
                                     />
-                                    Report Issue
+                                    Need help
                                   </Button>
-                                )}
+                                  {!reported && (
+                                    <Button
+                                      variant="danger-plain"
+                                      size="sm"
+                                      onClick={() =>
+                                        setReportTarget({ user: sellerReportInfo, listing })
+                                      }
+                                    >
+                                      <ShieldAlert
+                                        className="h-3.5 w-3.5"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                      Report Issue
+                                    </Button>
+                                  )}
+                                </div>
                               </div>
                             </div>
                           );
@@ -423,7 +491,7 @@ export function HistoryScreen() {
                       <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#15803D]">
                         Completed Handover Summary Cards ({history.completedPurchases.length})
                       </h2>
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
                         {history.completedPurchases.map(
                           ({ request, listing, sellerReportInfo }) => {
                             const reported = alreadyReportedListingIds.has(
@@ -432,44 +500,51 @@ export function HistoryScreen() {
                             return (
                               <div
                                 key={request.id}
-                                className="card-surface flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-[#15803D] p-4"
+                                className="card-surface space-y-3 border-l-[3px] border-l-[#15803D] p-4"
                               >
-                                <div className="space-y-1">
+                                <div className="flex flex-wrap items-center justify-between gap-3">
+                                  <div className="space-y-1">
+                                    <div className="flex items-center gap-2">
+                                      <CheckCircle2
+                                        className="h-4 w-4 text-[#15803D]"
+                                        strokeWidth={1.75}
+                                        aria-hidden="true"
+                                      />
+                                      <Link
+                                        to={`/item/${listing.id}`}
+                                        className="font-serif text-base font-semibold text-[#18181B] hover:text-[#163052] hover:underline"
+                                      >
+                                        {listing.itemName}
+                                      </Link>
+                                    </div>
+                                    <div className="font-mono text-[11px] tabular-nums text-[#475569]">
+                                      FROM {listing.sellerName} ·{' '}
+                                      {listing.mode === 'Donate'
+                                        ? '₹0 DONATION'
+                                        : formatCurrency(listing.price)}{' '}
+                                      · VERIFIED {formatDateTime(listing.completedAt)}
+                                    </div>
+                                  </div>
                                   <div className="flex items-center gap-2">
-                                    <CheckCircle2
-                                      className="h-4 w-4 text-[#15803D]"
-                                      strokeWidth={1.75}
-                                      aria-hidden="true"
-                                    />
-                                    <Link
-                                      to={`/item/${listing.id}`}
-                                      className="font-serif text-base font-semibold text-[#18181B] hover:text-[#163052] hover:underline"
-                                    >
-                                      {listing.itemName}
-                                    </Link>
-                                  </div>
-                                  <div className="font-mono text-[11px] tabular-nums text-[#475569]">
-                                    FROM {listing.sellerName} ·{' '}
-                                    {listing.mode === 'Donate'
-                                      ? '₹0 DONATION'
-                                      : formatCurrency(listing.price)}{' '}
-                                    · VERIFIED {formatDateTime(listing.completedAt)}
+                                    <Badge status={listing.status} />
+                                    {!reported && (
+                                      <Button
+                                        variant="danger-plain"
+                                        size="sm"
+                                        onClick={() =>
+                                          setReportTarget({ user: sellerReportInfo, listing })
+                                        }
+                                      >
+                                        Report Issue
+                                      </Button>
+                                    )}
                                   </div>
                                 </div>
-                                <div className="flex items-center gap-2">
-                                  <Badge status={listing.status} />
-                                  {!reported && (
-                                    <Button
-                                      variant="danger-plain"
-                                      size="sm"
-                                      onClick={() =>
-                                        setReportTarget({ user: sellerReportInfo, listing })
-                                      }
-                                    >
-                                      Report Issue
-                                    </Button>
-                                  )}
-                                </div>
+
+                                <InspectionChecklistBox
+                                  inspection={listing.inspection}
+                                  mode="summary"
+                                />
                               </div>
                             );
                           }
@@ -567,23 +642,29 @@ export function HistoryScreen() {
                         )}
 
                         {isCompleted && (
-                          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-3 text-xs">
-                            <div className="flex items-center gap-2 font-mono font-semibold text-[#15803D]">
-                              <CheckCircle2
-                                className="h-4 w-4 shrink-0"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              <span>
-                                HANDOVER SUMMARY ({listing.status.toUpperCase()})
-                                {listing.completedBuyer
-                                  ? ` · TO ${listing.completedBuyer.name}`
-                                  : ''}
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-3 text-xs">
+                              <div className="flex items-center gap-2 font-mono font-semibold text-[#15803D]">
+                                <CheckCircle2
+                                  className="h-4 w-4 shrink-0"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                <span>
+                                  HANDOVER SUMMARY ({listing.status.toUpperCase()})
+                                  {listing.completedBuyer
+                                    ? ` · TO ${listing.completedBuyer.name}`
+                                    : ''}
+                                </span>
+                              </div>
+                              <span className="font-mono text-[11px] tabular-nums text-[#475569]">
+                                {formatDateTime(listing.completedAt)}
                               </span>
                             </div>
-                            <span className="font-mono text-[11px] tabular-nums text-[#475569]">
-                              {formatDateTime(listing.completedAt)}
-                            </span>
+                            <InspectionChecklistBox
+                              inspection={listing.inspection}
+                              mode="summary"
+                            />
                           </div>
                         )}
 
@@ -594,7 +675,7 @@ export function HistoryScreen() {
                           >
                             <span>
                               {isLocked
-                                ? 'Enter 4-Digit OTP / Manage Handover'
+                                ? 'Complete Inspection & Verify OTP'
                                 : 'Manage Queue & Details'}
                             </span>
                             <ArrowRight
@@ -604,20 +685,37 @@ export function HistoryScreen() {
                             />
                           </Link>
 
-                          {targetBuyer && !reported && (
-                            <Button
-                              variant="danger-plain"
-                              size="sm"
-                              onClick={() => setReportTarget({ user: targetBuyer, listing })}
-                            >
-                              <ShieldAlert
-                                className="h-3.5 w-3.5"
-                                strokeWidth={1.75}
-                                aria-hidden="true"
-                              />
-                              Report Issue
-                            </Button>
-                          )}
+                          <div className="flex items-center gap-2">
+                            {isLocked && (
+                              <Button
+                                variant="danger"
+                                size="sm"
+                                loading={busyListingId === listing.id}
+                                onClick={() => handleNeedHelp(listing.id)}
+                              >
+                                <LifeBuoy
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                Need help
+                              </Button>
+                            )}
+                            {targetBuyer && !reported && (
+                              <Button
+                                variant="danger-plain"
+                                size="sm"
+                                onClick={() => setReportTarget({ user: targetBuyer, listing })}
+                              >
+                                <ShieldAlert
+                                  className="h-3.5 w-3.5"
+                                  strokeWidth={1.75}
+                                  aria-hidden="true"
+                                />
+                                Report Issue
+                              </Button>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );
@@ -643,7 +741,7 @@ export function HistoryScreen() {
                     <div
                       key={n.id}
                       className={`card-surface flex items-start justify-between gap-3 p-3.5 ${
-                        !n.read ? 'border-l-[3px] border-l-[#163052] bg-[#EDF2F7]/50' : ''
+                        !n.read ? 'border-l-[3px] border-l-[#163052] bg-[#EFF3F8]/50' : ''
                       }`}
                     >
                       <div className="space-y-0.5">

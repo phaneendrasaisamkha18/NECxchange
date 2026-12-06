@@ -1,4 +1,4 @@
-import { ADMIN_DEMO_PIN } from '../lib/constants';
+import { ACADEMIC_YEARS, ADMIN_DEMO_PIN, BRANCHES, GENDERS } from '../lib/constants';
 import { formatDate, normalizeHallTicket, normalizePhone, normalizeRegId } from '../lib/format';
 import {
   validatePasskey,
@@ -20,7 +20,7 @@ import {
 
 export function sanitizeUser(user) {
   if (!user) return null;
-  const { passkeyHash, ...safe } = user;
+  const { passkeyHash: _passkeyHash, ...safe } = user;
   return safe;
 }
 
@@ -46,13 +46,195 @@ export function reconcileSuspension(db, user) {
   return true;
 }
 
+function normalizeYearToken(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (s === '1' || s === '1st' || s === '1st year') return '1st';
+  if (s === '2' || s === '2nd' || s === '2nd year') return '2nd';
+  if (s === '3' || s === '3rd' || s === '3rd year') return '3rd';
+  if (s === '4' || s === '4th' || s === '4th year') return '4th';
+  return ACADEMIC_YEARS.find((y) => y.toLowerCase() === s) || '';
+}
+
+function normalizeGenderToken(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (s === 'm' || s === 'male') return 'Male';
+  if (s === 'f' || s === 'female') return 'Female';
+  return GENDERS.find((g) => g.toLowerCase() === s) || '';
+}
+
+function normalizeBranchToken(raw) {
+  const s = String(raw || '')
+    .trim()
+    .toLowerCase();
+  if (s === 'mech') return 'Mechanical';
+  return BRANCHES.find((b) => b.toLowerCase() === s) || '';
+}
+
+export async function lookupRosterByRegId(regId) {
+  const clean = normalizeRegId(regId);
+  if (!clean) {
+    return { ok: true, data: { entry: null }, error: null };
+  }
+  const db = readDb();
+  const entry = (db.roster || []).find((r) => r.regId === clean) || null;
+  return {
+    ok: true,
+    data: { entry: entry ? { ...entry } : null },
+    error: null,
+  };
+}
+
+export async function getRoster({ adminVerified } = {}) {
+  if (!adminVerified && !readAdminUnlocked()) {
+    return { ok: false, data: null, error: 'Admin authorization required.' };
+  }
+  const db = readDb();
+  const registeredByRegId = new Map(db.users.map((u) => [u.regId, u]));
+  const roster = (db.roster || []).map((entry) => {
+    const account = registeredByRegId.get(entry.regId);
+    return {
+      ...entry,
+      registered: Boolean(account),
+      studentName: account?.fullName || null,
+    };
+  });
+  return { ok: true, data: { roster }, error: null };
+}
+
+export async function uploadRosterCsv({ adminVerified, csvText } = {}) {
+  if (!adminVerified && !readAdminUnlocked()) {
+    return { ok: false, data: null, error: 'Admin authorization required.' };
+  }
+
+  const lines = String(csvText || '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length === 0) {
+    return { ok: false, data: null, error: 'CSV content is empty.' };
+  }
+
+  const db = readDb();
+  if (!Array.isArray(db.roster)) {
+    db.roster = [];
+  }
+
+  let addedCount = 0;
+  let updatedCount = 0;
+  const rejectedRows = [];
+
+  lines.forEach((rawLine, index) => {
+    const cols = rawLine.split(',').map((cell) => cell.trim().replace(/^["']|["']$/g, ''));
+
+    // Skip optional header row
+    if (
+      index === 0 &&
+      cols[0] &&
+      /reg/i.test(cols[0]) &&
+      cols.some((c) => /gender|year|branch/i.test(c))
+    ) {
+      return;
+    }
+
+    if (cols.length < 4) {
+      rejectedRows.push({
+        row: index + 1,
+        reason: 'Expected 4 columns: RegId, Gender, Year, Branch',
+      });
+      return;
+    }
+
+    const regId = normalizeRegId(cols[0]);
+    const gender = normalizeGenderToken(cols[1]);
+    const year = normalizeYearToken(cols[2]);
+    const branch = normalizeBranchToken(cols[3]);
+
+    if (validateRegId(regId)) {
+      rejectedRows.push({
+        row: index + 1,
+        reason: `Invalid Reg'd ID "${cols[0]}" (must be 12 chars)`,
+      });
+      return;
+    }
+    if (!gender) {
+      rejectedRows.push({ row: index + 1, reason: `Invalid gender "${cols[1]}" (Male/Female)` });
+      return;
+    }
+    if (!year) {
+      rejectedRows.push({ row: index + 1, reason: `Invalid year "${cols[2]}" (1st-4th)` });
+      return;
+    }
+    if (!branch) {
+      rejectedRows.push({ row: index + 1, reason: `Invalid branch "${cols[3]}"` });
+      return;
+    }
+
+    const existing = db.roster.find((r) => r.regId === regId);
+    if (existing) {
+      existing.gender = gender;
+      existing.year = year;
+      existing.branch = branch;
+      updatedCount += 1;
+    } else {
+      db.roster.push({ regId, gender, year, branch });
+      addedCount += 1;
+    }
+  });
+
+  if (addedCount === 0 && updatedCount === 0) {
+    return {
+      ok: false,
+      data: { rejectedRows },
+      error: rejectedRows[0]?.reason || 'No valid roster rows found in CSV.',
+    };
+  }
+
+  db.auditEvents.unshift({
+    id: generateId('aud'),
+    eventType: 'ROSTER_UPLOADED',
+    listingId: null,
+    listingTitle: 'NEC Student Roster',
+    actorRegId: 'FACULTY_ADMIN',
+    targetRegId: `${addedCount + updatedCount} RECORDS`,
+    note: `Faculty uploaded roster CSV: ${addedCount} added, ${updatedCount} updated${
+      rejectedRows.length > 0 ? `, ${rejectedRows.length} rejected` : ''
+    }.`,
+    createdAt: new Date().toISOString(),
+  });
+
+  writeDb(db);
+
+  return {
+    ok: true,
+    data: {
+      addedCount,
+      updatedCount,
+      rejectedRows,
+      totalCount: db.roster.length,
+    },
+    error: null,
+  };
+}
+
 export async function signUp(payload) {
+  const cleanRegId = normalizeRegId(payload.regId);
+  const db = readDb();
+  const rosterEntry = (db.roster || []).find((r) => r.regId === cleanRegId) || null;
+
   const clean = {
     ...payload,
-    regId: normalizeRegId(payload.regId),
+    regId: cleanRegId,
     phone: normalizePhone(payload.phone),
     hallTicketNo: normalizeHallTicket(payload.hallTicketNo),
     fullName: String(payload.fullName || '').trim(),
+    gender: rosterEntry ? rosterEntry.gender : payload.gender,
+    year: rosterEntry ? rosterEntry.year : payload.year,
+    branch: rosterEntry ? rosterEntry.branch : payload.branch,
     block: String(payload.block || '').trim(),
     classNo: String(payload.classNo || '').trim(),
     section: String(payload.section || '')
@@ -60,13 +242,24 @@ export async function signUp(payload) {
       .toUpperCase(),
   };
 
+  if (!rosterEntry) {
+    return {
+      ok: false,
+      data: {
+        errors: {
+          regId: 'Registration ID is not on the NEC Student Roster. Contact Faculty Admin.',
+        },
+      },
+      error:
+        'Registration ID is not on the NEC Student Roster. Only pre-verified college roster IDs can sign up.',
+    };
+  }
+
   const errors = validateSignUpForm(clean);
   if (Object.keys(errors).length > 0) {
     const firstMsg = Object.values(errors)[0];
     return { ok: false, data: { errors }, error: firstMsg };
   }
-
-  const db = readDb();
 
   const existingByReg = db.users.find((u) => u.regId === clean.regId);
   if (existingByReg) {
@@ -111,13 +304,13 @@ export async function signUp(payload) {
     phone: clean.phone,
     passkeyHash,
     fullName: clean.fullName,
-    gender: clean.gender,
-    year: clean.year,
-    branch: clean.branch,
+    gender: rosterEntry.gender,
+    year: rosterEntry.year,
+    branch: rosterEntry.branch,
     block: clean.block,
     classNo: clean.classNo,
     section: clean.section,
-    hallTicketNo: clean.hallTicketNo || '',
+    hallTicketNo: clean.hallTicketNo,
     hallTicketLocked: Boolean(clean.hallTicketNo),
     suspendedUntil: null,
     requestBlockedUntil: null,
@@ -148,22 +341,20 @@ export async function login({ regId, passkey }) {
   const db = readDb();
   const user = db.users.find((u) => u.regId === cleanRegId);
   if (!user) {
-    return { ok: false, data: null, error: 'No student account found for that Registration ID.' };
-  }
-
-  const hash = await sha256(passkey);
-  if (hash !== user.passkeyHash) {
-    return { ok: false, data: null, error: 'Incorrect passkey. Try again or use Forgot Passkey.' };
+    return { ok: false, data: null, error: 'No account found for that Registration ID.' };
   }
 
   if (reconcileSuspension(db, user)) {
     return {
       ok: false,
       data: { suspendedUntil: user.suspendedUntil },
-      error: `Account suspended until ${formatDate(
-        user.suspendedUntil
-      )} following a Faculty Anti-Ragging review. Login is blocked until that date.`,
+      error: `Account suspended until ${formatDate(user.suspendedUntil)}. Access is blocked by NEC Anti-Ragging Admin.`,
     };
+  }
+
+  const incomingHash = await sha256(passkey);
+  if (incomingHash !== user.passkeyHash) {
+    return { ok: false, data: null, error: 'Incorrect passkey.' };
   }
 
   writeSessionUserId(user.id);
@@ -195,7 +386,7 @@ export async function getSessionUser() {
     return {
       ok: false,
       data: { user: null },
-      error: `Your account has been suspended until ${formatDate(user.suspendedUntil)}.`,
+      error: `Account suspended until ${formatDate(user.suspendedUntil)}.`,
     };
   }
   return { ok: true, data: { user: sanitizeUser(user) }, error: null };
@@ -207,7 +398,6 @@ export async function requestOtpForReset({ regId, phone }) {
 
   const regErr = validateRegId(cleanRegId);
   if (regErr) return { ok: false, data: null, error: regErr };
-
   const phoneErr = validatePhone(cleanPhone);
   if (phoneErr) return { ok: false, data: null, error: phoneErr };
 
@@ -217,15 +407,7 @@ export async function requestOtpForReset({ regId, phone }) {
     return {
       ok: false,
       data: null,
-      error: 'Registration ID and phone number do not match any NEC student account.',
-    };
-  }
-
-  if (reconcileSuspension(db, user)) {
-    return {
-      ok: false,
-      data: null,
-      error: `Account is suspended until ${formatDate(user.suspendedUntil)}. Passkey reset is blocked.`,
+      error: 'No matching account found for that Registration ID and phone number.',
     };
   }
 
@@ -244,41 +426,34 @@ export async function requestOtpForReset({ regId, phone }) {
 
 export async function verifyResetOtp({ regId, otp }) {
   const cleanRegId = normalizeRegId(regId);
-  const cleanOtp = String(otp || '').trim();
-  if (!/^\d{4}$/.test(cleanOtp)) {
-    return { ok: false, data: null, error: 'Enter the 4-digit OTP.' };
-  }
-
   const map = readResetOtpMap();
   const entry = map[cleanRegId];
   if (!entry) {
-    return { ok: false, data: null, error: 'No OTP requested for this Registration ID.' };
+    return { ok: false, data: null, error: 'Request an OTP first.' };
   }
   if (new Date(entry.expiresAt).getTime() <= Date.now()) {
-    return { ok: false, data: null, error: 'Reset OTP has expired. Request a new one.' };
+    return { ok: false, data: null, error: 'Reset OTP expired. Request a new one.' };
   }
-  if (entry.otp !== cleanOtp) {
-    return { ok: false, data: null, error: 'Incorrect 4-digit OTP.' };
+  if (String(otp || '').trim() !== entry.otp) {
+    return { ok: false, data: null, error: 'Incorrect 4-digit reset OTP.' };
   }
-
   entry.verified = true;
-  map[cleanRegId] = entry;
   writeResetOtpMap(map);
-
   return { ok: true, data: { verified: true }, error: null };
 }
 
 export async function resetPasskey({ regId, otp, newPasskey }) {
   const cleanRegId = normalizeRegId(regId);
-  const cleanOtp = String(otp || '').trim();
-
   const passErr = validatePasskey(newPasskey);
   if (passErr) return { ok: false, data: null, error: passErr };
 
   const map = readResetOtpMap();
   const entry = map[cleanRegId];
-  if (!entry || entry.otp !== cleanOtp || new Date(entry.expiresAt).getTime() <= Date.now()) {
-    return { ok: false, data: null, error: 'OTP verification is missing or expired.' };
+  if (!entry || (!entry.verified && String(otp || '').trim() !== entry.otp)) {
+    return { ok: false, data: null, error: 'Verify the 4-digit OTP before setting a new passkey.' };
+  }
+  if (new Date(entry.expiresAt).getTime() <= Date.now()) {
+    return { ok: false, data: null, error: 'Reset OTP expired. Request a new one.' };
   }
 
   const db = readDb();
@@ -298,13 +473,11 @@ export async function resetPasskey({ regId, otp, newPasskey }) {
 
 export async function getDemoUsers() {
   const db = readDb();
-  return {
-    ok: true,
-    data: {
-      users: db.users.map(sanitizeUser),
-    },
-    error: null,
-  };
+  const updatedUsers = db.users.map((u) => {
+    reconcileSuspension(db, u);
+    return sanitizeUser(u);
+  });
+  return { ok: true, data: { users: updatedUsers }, error: null };
 }
 
 export async function quickSwitchUser(userId) {
@@ -317,9 +490,7 @@ export async function quickSwitchUser(userId) {
     return {
       ok: false,
       data: null,
-      error: `${user.fullName} (${user.regId}) is currently suspended until ${formatDate(
-        user.suspendedUntil
-      )}.`,
+      error: `Account suspended until ${formatDate(user.suspendedUntil)}.`,
     };
   }
   writeSessionUserId(user.id);
@@ -328,11 +499,7 @@ export async function quickSwitchUser(userId) {
 
 export async function verifyAdminPin({ pin }) {
   if (String(pin || '').trim() !== ADMIN_DEMO_PIN) {
-    return {
-      ok: false,
-      data: null,
-      error: `Invalid Admin PIN. Prototype PIN is ${ADMIN_DEMO_PIN}.`,
-    };
+    return { ok: false, data: null, error: 'Invalid Faculty Admin PIN.' };
   }
   writeAdminUnlocked(true);
   return { ok: true, data: { unlocked: true }, error: null };

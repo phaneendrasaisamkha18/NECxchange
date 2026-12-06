@@ -18,13 +18,16 @@ export function readDb() {
       return seed;
     }
     const parsed = JSON.parse(raw);
+    const seedFallback = !Array.isArray(parsed.roster) ? createSeedData() : null;
     return {
       users: Array.isArray(parsed.users) ? parsed.users : [],
+      roster: Array.isArray(parsed.roster) ? parsed.roster : seedFallback.roster,
       listings: Array.isArray(parsed.listings) ? parsed.listings : [],
       requests: Array.isArray(parsed.requests) ? parsed.requests : [],
       reports: Array.isArray(parsed.reports) ? parsed.reports : [],
       wrongOtpFlags: Array.isArray(parsed.wrongOtpFlags) ? parsed.wrongOtpFlags : [],
       notifications: Array.isArray(parsed.notifications) ? parsed.notifications : [],
+      auditEvents: Array.isArray(parsed.auditEvents) ? parsed.auditEvents : [],
     };
   } catch {
     const seed = createSeedData();

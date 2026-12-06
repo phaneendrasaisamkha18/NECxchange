@@ -7,70 +7,42 @@ import {
 import { addDaysIso, formatDate, normalizeHallTicket } from '../lib/format';
 import { reconcileSuspension } from './authService';
 import { generateFourDigitOtp, generateId } from './cryptoService';
-import { sanitizeListingForViewer } from './listingService';
+import {
+  advanceQueueOrReopen,
+  emptyInspection,
+  isBothInspectionsComplete,
+  reconcileExpiredLocks,
+  recordAuditEvent,
+  renumberQueue,
+  sanitizeListingForViewer,
+} from './queueHelpers';
 import { readDb, writeDb } from './storage';
 
-function renumberQueue(db, listingId) {
-  const active = db.requests
-    .filter((r) => r.listingId === listingId && (r.status === 'pending' || r.status === 'locked'))
-    .sort((a, b) => {
-      if (a.status === 'locked' && b.status !== 'locked') return -1;
-      if (b.status === 'locked' && a.status !== 'locked') return 1;
-      return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
-    });
-
-  active.forEach((req, idx) => {
-    req.position = idx + 1;
-  });
-}
-
-function advanceQueueOrReopen(db, listing) {
-  const nextPending = db.requests
-    .filter((r) => r.listingId === listing.id && r.status === 'pending')
-    .sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime())[0];
-
-  listing.otpCode = null;
-  listing.otpExpiresAt = null;
-  listing.otpAttempts = 0;
-
-  if (nextPending) {
-    nextPending.status = 'locked';
-    nextPending.updatedAt = new Date().toISOString();
-    listing.status = 'Fixed/Locked';
-    listing.lockedRequestId = nextPending.id;
-    listing.lockedBuyerId = nextPending.buyerId;
-    renumberQueue(db, listing.id);
-
-    db.notifications.unshift({
-      id: generateId('notif'),
-      userId: nextPending.buyerId,
-      type: 'queue',
-      title: 'Item Fixed to You',
-      message: `You moved up to #1 for ${listing.itemName}. Meet-up details are now unlocked.`,
-      listingId: listing.id,
-      otpCode: null,
-      read: false,
-      createdAt: new Date().toISOString(),
-    });
-  } else {
-    listing.status = 'Available';
-    listing.lockedRequestId = null;
-    listing.lockedBuyerId = null;
-    renumberQueue(db, listing.id);
+export async function runLockTimeoutSweep({ nowMs } = {}) {
+  const db = readDb();
+  const changed = reconcileExpiredLocks(db, nowMs);
+  if (changed) {
+    writeDb(db);
   }
+  return { ok: true, data: { released: changed }, error: null };
 }
 
 export async function requestItem(actorId, { listingId, verificationId }) {
   const db = readDb();
+  const locksChanged = reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Please sign in to request an item.' };
   }
   if (reconcileSuspension(db, actor)) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Suspended accounts cannot request items.' };
   }
 
   if (actor.requestBlockedUntil && new Date(actor.requestBlockedUntil).getTime() > Date.now()) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -84,10 +56,12 @@ export async function requestItem(actorId, { listingId, verificationId }) {
 
   const listing = db.listings.find((l) => l.id === listingId);
   if (!listing || listing.status === 'Removed') {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Listing not found.' };
   }
 
   if (listing.sellerGender !== actor.gender) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -96,10 +70,12 @@ export async function requestItem(actorId, { listingId, verificationId }) {
   }
 
   if (listing.sellerId === actor.id) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'You cannot request your own listing.' };
   }
 
   if (listing.status !== 'Available') {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -114,6 +90,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
       (r.status === 'pending' || r.status === 'locked')
   );
   if (alreadyQueued) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'You already have an active spot in this queue.' };
   }
 
@@ -121,6 +98,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
     (r) => r.buyerId === actor.id && (r.status === 'pending' || r.status === 'locked')
   );
   if (activeBuyerRequests.length >= MAX_ACTIVE_REQUESTS) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -130,6 +108,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
 
   const cleanVerId = normalizeHallTicket(verificationId);
   if (!cleanVerId) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -142,6 +121,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
 
   if (actor.year === '1st') {
     if (cleanVerId !== actor.regId) {
+      if (locksChanged) writeDb(db);
       return {
         ok: false,
         data: null,
@@ -152,6 +132,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
     const matchesReg = cleanVerId === actor.regId;
     const matchesHt = actor.hallTicketNo && cleanVerId === actor.hallTicketNo;
     if (!matchesReg && !matchesHt) {
+      if (locksChanged) writeDb(db);
       return {
         ok: false,
         data: null,
@@ -166,6 +147,7 @@ export async function requestItem(actorId, { listingId, verificationId }) {
     (r) => r.listingId === listing.id && (r.status === 'pending' || r.status === 'locked')
   );
 
+  const nowIso = new Date().toISOString();
   const newRequest = {
     id: generateId('req'),
     listingId: listing.id,
@@ -179,8 +161,8 @@ export async function requestItem(actorId, { listingId, verificationId }) {
     verificationIdUsed: cleanVerId,
     position: existingActive.length + 1,
     status: 'pending',
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: nowIso,
+    updatedAt: nowIso,
   };
 
   db.requests.push(newRequest);
@@ -195,7 +177,17 @@ export async function requestItem(actorId, { listingId, verificationId }) {
     listingId: listing.id,
     otpCode: null,
     read: false,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
+  });
+
+  recordAuditEvent(db, {
+    eventType: 'QUEUE_JOINED',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: listing.sellerRegId,
+    note: `${actor.fullName} joined queue rank #${newRequest.position}.`,
+    createdAt: nowIso,
   });
 
   writeDb(db);
@@ -212,6 +204,8 @@ export async function requestItem(actorId, { listingId, verificationId }) {
 
 export async function cancelRequest(actorId, { requestId }) {
   const db = readDb();
+  reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
 
@@ -225,8 +219,9 @@ export async function cancelRequest(actorId, { requestId }) {
 
   const listing = db.listings.find((l) => l.id === req.listingId);
   const wasLocked = req.status === 'locked';
+  const nowIso = new Date().toISOString();
   req.status = 'cancelled';
-  req.updatedAt = new Date().toISOString();
+  req.updatedAt = nowIso;
 
   if (listing) {
     if (wasLocked) {
@@ -234,6 +229,17 @@ export async function cancelRequest(actorId, { requestId }) {
     } else {
       renumberQueue(db, listing.id);
     }
+    recordAuditEvent(db, {
+      eventType: 'QUEUE_CANCELLED',
+      listingId: listing.id,
+      listingTitle: listing.itemName,
+      actorRegId: actor.regId,
+      targetRegId: listing.sellerRegId,
+      note: wasLocked
+        ? `Locked buyer ${actor.fullName} cancelled; lock reassigned/reopened.`
+        : `${actor.fullName} cancelled queue request.`,
+      createdAt: nowIso,
+    });
   }
 
   writeDb(db);
@@ -248,6 +254,8 @@ export async function cancelRequest(actorId, { requestId }) {
 
 export async function acceptRequest(actorId, { listingId, requestId }) {
   const db = readDb();
+  reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
 
@@ -277,11 +285,14 @@ export async function acceptRequest(actorId, { listingId, requestId }) {
     };
   }
 
+  const nowIso = new Date().toISOString();
   first.status = 'locked';
-  first.updatedAt = new Date().toISOString();
+  first.updatedAt = nowIso;
   listing.status = 'Fixed/Locked';
   listing.lockedRequestId = first.id;
   listing.lockedBuyerId = first.buyerId;
+  listing.lockedAt = nowIso;
+  listing.inspection = emptyInspection();
   listing.otpCode = null;
   listing.otpExpiresAt = null;
   listing.otpAttempts = 0;
@@ -297,7 +308,17 @@ export async function acceptRequest(actorId, { listingId, requestId }) {
     listingId: listing.id,
     otpCode: null,
     read: false,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
+  });
+
+  recordAuditEvent(db, {
+    eventType: 'LOCK_ACQUIRED',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: first.buyerRegId,
+    note: `Seller accepted #1 (${first.buyerName}); 48-hour lock timer started.`,
+    createdAt: nowIso,
   });
 
   writeDb(db);
@@ -310,6 +331,8 @@ export async function acceptRequest(actorId, { listingId, requestId }) {
 
 export async function rejectNoShow(actorId, { listingId }) {
   const db = readDb();
+  reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
 
@@ -319,11 +342,13 @@ export async function rejectNoShow(actorId, { listingId }) {
     return { ok: false, data: null, error: 'Only the seller can manage the handover queue.' };
   }
 
+  const nowIso = new Date().toISOString();
+
   if (listing.status === 'Fixed/Locked' && listing.lockedRequestId) {
     const lockedReq = db.requests.find((r) => r.id === listing.lockedRequestId);
     if (lockedReq) {
       lockedReq.status = 'rejected';
-      lockedReq.updatedAt = new Date().toISOString();
+      lockedReq.updatedAt = nowIso;
       db.notifications.unshift({
         id: generateId('notif'),
         userId: lockedReq.buyerId,
@@ -333,10 +358,21 @@ export async function rejectNoShow(actorId, { listingId }) {
         listingId: listing.id,
         otpCode: null,
         read: false,
-        createdAt: new Date().toISOString(),
+        createdAt: nowIso,
       });
     }
-    advanceQueueOrReopen(db, listing);
+    const promoted = advanceQueueOrReopen(db, listing);
+    recordAuditEvent(db, {
+      eventType: 'NO_SHOW_PASSED',
+      listingId: listing.id,
+      listingTitle: listing.itemName,
+      actorRegId: actor.regId,
+      targetRegId: lockedReq?.buyerRegId || '',
+      note: promoted
+        ? `Locked buyer marked no-show (no penalty); lock advanced to #2 (${promoted.buyerName}).`
+        : 'Locked buyer marked no-show (no penalty); listing reopened.',
+      createdAt: nowIso,
+    });
     writeDb(db);
     return {
       ok: true,
@@ -354,8 +390,17 @@ export async function rejectNoShow(actorId, { listingId }) {
       return { ok: false, data: null, error: 'No buyer in queue to pass.' };
     }
     firstPending.status = 'rejected';
-    firstPending.updatedAt = new Date().toISOString();
+    firstPending.updatedAt = nowIso;
     renumberQueue(db, listing.id);
+    recordAuditEvent(db, {
+      eventType: 'NO_SHOW_PASSED',
+      listingId: listing.id,
+      listingTitle: listing.itemName,
+      actorRegId: actor.regId,
+      targetRegId: firstPending.buyerRegId,
+      note: `Queue rank #1 (${firstPending.buyerName}) passed by seller.`,
+      createdAt: nowIso,
+    });
     writeDb(db);
     return {
       ok: true,
@@ -367,8 +412,80 @@ export async function rejectNoShow(actorId, { listingId }) {
   return { ok: false, data: null, error: 'Cannot modify queue for a completed or removed item.' };
 }
 
+export async function submitInspection(actorId, { listingId, checks }) {
+  const db = readDb();
+  reconcileExpiredLocks(db);
+
+  const actor = db.users.find((u) => u.id === actorId);
+  if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
+
+  const listing = db.listings.find((l) => l.id === listingId);
+  if (!listing) return { ok: false, data: null, error: 'Listing not found.' };
+  if (listing.status !== 'Fixed/Locked' || !listing.lockedBuyerId) {
+    return { ok: false, data: null, error: 'Inspection is available only on a locked meet-up.' };
+  }
+
+  const isSeller = listing.sellerId === actor.id;
+  const isLockedBuyer = listing.lockedBuyerId === actor.id;
+  if (!isSeller && !isLockedBuyer) {
+    return {
+      ok: false,
+      data: null,
+      error: 'Only the seller or locked buyer can submit the inspection checklist.',
+    };
+  }
+
+  const matchesPhoto = Boolean(checks?.matchesPhoto);
+  const working = Boolean(checks?.working);
+  const noDamage = Boolean(checks?.noDamage);
+
+  if (!matchesPhoto || !working || !noDamage) {
+    return {
+      ok: false,
+      data: null,
+      error: 'All three inspection boxes (Matches photo, Working, No damage) must be ticked.',
+    };
+  }
+
+  if (!listing.inspection) {
+    listing.inspection = emptyInspection();
+  }
+
+  const sideKey = isSeller ? 'seller' : 'buyer';
+  const nowIso = new Date().toISOString();
+  listing.inspection[sideKey] = {
+    matchesPhoto: true,
+    working: true,
+    noDamage: true,
+    confirmedAt: nowIso,
+  };
+
+  recordAuditEvent(db, {
+    eventType: 'INSPECTION_CONFIRMED',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: isSeller ? listing.lockedBuyerId : listing.sellerRegId,
+    note: `${isSeller ? 'Seller' : 'Buyer'} (${actor.fullName}) confirmed matches photo, working, and no damage.`,
+    createdAt: nowIso,
+  });
+
+  writeDb(db);
+
+  return {
+    ok: true,
+    data: {
+      listing: sanitizeListingForViewer(listing, actor.id),
+      bothConfirmed: isBothInspectionsComplete(listing.inspection),
+    },
+    error: null,
+  };
+}
+
 export async function sendOtp(actorId, { listingId }) {
   const db = readDb();
+  reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
 
@@ -382,6 +499,7 @@ export async function sendOtp(actorId, { listingId }) {
   }
 
   const otp = generateFourDigitOtp();
+  const nowIso = new Date().toISOString();
   const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS).toISOString();
 
   const wasExpiredOrNew =
@@ -404,7 +522,18 @@ export async function sendOtp(actorId, { listingId }) {
     listingId: listing.id,
     otpCode: otp,
     read: false,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
+  });
+
+  const buyer = db.users.find((u) => u.id === listing.lockedBuyerId);
+  recordAuditEvent(db, {
+    eventType: 'OTP_SENT',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: buyer?.regId || '',
+    note: 'Seller generated 4-digit handover OTP (valid 10 minutes).',
+    createdAt: nowIso,
   });
 
   writeDb(db);
@@ -422,21 +551,44 @@ export async function sendOtp(actorId, { listingId }) {
 
 export async function verifyOtp(actorId, { listingId, otp }) {
   const db = readDb();
+  const locksChanged = reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
-  if (!actor) return { ok: false, data: null, error: 'Sign in required.' };
+  if (!actor) {
+    if (locksChanged) writeDb(db);
+    return { ok: false, data: null, error: 'Sign in required.' };
+  }
 
   const listing = db.listings.find((l) => l.id === listingId);
-  if (!listing) return { ok: false, data: null, error: 'Listing not found.' };
+  if (!listing) {
+    if (locksChanged) writeDb(db);
+    return { ok: false, data: null, error: 'Listing not found.' };
+  }
   if (listing.sellerId !== actor.id) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Only the seller can verify the handover OTP.' };
   }
   if (listing.status !== 'Fixed/Locked' || !listing.lockedBuyerId) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Item is not currently locked for handover.' };
   }
+
+  if (!isBothInspectionsComplete(listing.inspection)) {
+    if (locksChanged) writeDb(db);
+    return {
+      ok: false,
+      data: null,
+      error:
+        'Both seller and buyer must complete the 3-point inspection checklist (Matches photo, Working, No damage) before entering the 4-digit OTP.',
+    };
+  }
+
   if (!listing.otpCode || !listing.otpExpiresAt) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Initiate handover and send OTP first.' };
   }
   if (new Date(listing.otpExpiresAt).getTime() <= Date.now()) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -446,6 +598,7 @@ export async function verifyOtp(actorId, { listingId, otp }) {
 
   const cleanOtp = String(otp || '').trim();
   if (!/^\d{4}$/.test(cleanOtp)) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Enter the 4-digit OTP from the buyer.' };
   }
 
@@ -466,7 +619,6 @@ export async function verifyOtp(actorId, { listingId, otp }) {
       lockedReq.updatedAt = nowIso;
     }
 
-    // Free active slots for any remaining pending buyers in queue
     db.requests.forEach((r) => {
       if (r.listingId === listing.id && r.status === 'pending') {
         r.status = 'cancelled';
@@ -488,6 +640,16 @@ export async function verifyOtp(actorId, { listingId, otp }) {
       });
     }
 
+    recordAuditEvent(db, {
+      eventType: 'HANDOVER_COMPLETED',
+      listingId: listing.id,
+      listingTitle: listing.itemName,
+      actorRegId: actor.regId,
+      targetRegId: buyer?.regId || '',
+      note: `Handover verified via inspection + 4-digit OTP (${finalStatus}).`,
+      createdAt: nowIso,
+    });
+
     writeDb(db);
     return {
       ok: true,
@@ -501,9 +663,19 @@ export async function verifyOtp(actorId, { listingId, otp }) {
 
   // Wrong OTP attempt
   listing.otpAttempts = (listing.otpAttempts || 0) + 1;
+  const nowIso = new Date().toISOString();
 
   if (listing.otpAttempts < MAX_OTP_ATTEMPTS) {
     const remaining = MAX_OTP_ATTEMPTS - listing.otpAttempts;
+    recordAuditEvent(db, {
+      eventType: 'OTP_WRONG_ATTEMPT',
+      listingId: listing.id,
+      listingTitle: listing.itemName,
+      actorRegId: actor.regId,
+      targetRegId: buyer?.regId || '',
+      note: `Wrong OTP attempt ${listing.otpAttempts}/${MAX_OTP_ATTEMPTS}.`,
+      createdAt: nowIso,
+    });
     writeDb(db);
     return {
       ok: false,
@@ -513,7 +685,6 @@ export async function verifyOtp(actorId, { listingId, otp }) {
   }
 
   // 3 wrong attempts: 7-day request block + admin flag + move to next buyer
-  const nowIso = new Date().toISOString();
   const blockedUntil = addDaysIso(nowIso, REQUEST_BLOCK_DAYS);
 
   if (buyer) {
@@ -550,7 +721,19 @@ export async function verifyOtp(actorId, { listingId, otp }) {
     lockedReq.updatedAt = nowIso;
   }
 
-  advanceQueueOrReopen(db, listing);
+  const promoted = advanceQueueOrReopen(db, listing);
+  recordAuditEvent(db, {
+    eventType: 'OTP_3_STRIKE_BLOCK',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: buyer?.regId || '',
+    note: promoted
+      ? `3 wrong OTPs recorded; 7-day block applied to ${buyer?.regId}. Lock moved to #2 (${promoted.buyerRegId}).`
+      : `3 wrong OTPs recorded; 7-day block applied to ${buyer?.regId}. Listing reopened.`,
+    createdAt: nowIso,
+  });
+
   writeDb(db);
 
   return {

@@ -13,8 +13,39 @@ function daysFromNow(d) {
   return new Date(Date.now() + d * 24 * 3600 * 1000).toISOString();
 }
 
+function emptyInspection() {
+  return {
+    seller: { matchesPhoto: false, working: false, noDamage: false, confirmedAt: null },
+    buyer: { matchesPhoto: false, working: false, noDamage: false, confirmedAt: null },
+  };
+}
+
+function completedInspection(hoursBack) {
+  const ts = hoursAgo(hoursBack);
+  return {
+    seller: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: ts },
+    buyer: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: ts },
+  };
+}
+
 export function createSeedData() {
   const defaultHash = sha256Sync('nec123');
+
+  const roster = [
+    { regId: '22NEC0000501', gender: 'Male', year: '3rd', branch: 'CSE' },
+    { regId: '24NEC0004201', gender: 'Male', year: '1st', branch: 'AIML' },
+    { regId: '23NEC0000412', gender: 'Male', year: '2nd', branch: 'ECE' },
+    { regId: '24NEC0000518', gender: 'Male', year: '1st', branch: 'CSE' },
+    { regId: '22NEC0000314', gender: 'Male', year: '3rd', branch: 'Mechanical' },
+    { regId: '21NEC0000405', gender: 'Female', year: '4th', branch: 'ECE' },
+    { regId: '24NEC0004302', gender: 'Female', year: '1st', branch: 'AI' },
+    { regId: '23NEC0000210', gender: 'Female', year: '2nd', branch: 'EEE' },
+    // Extra pre-verified student IDs on college roster available for new Sign-Up
+    { regId: '24NEC0000591', gender: 'Male', year: '1st', branch: 'CSE' },
+    { regId: '24NEC0000592', gender: 'Female', year: '1st', branch: 'ECE' },
+    { regId: '23NEC0000601', gender: 'Male', year: '2nd', branch: 'Civil' },
+    { regId: '22NEC0000705', gender: 'Female', year: '3rd', branch: 'AIML' },
+  ];
 
   const users = [
     {
@@ -190,6 +221,8 @@ export function createSeedData() {
       status: 'Fixed/Locked',
       lockedRequestId: 'req_m_1',
       lockedBuyerId: 'usr_m_buyer1',
+      lockedAt: hoursAgo(15),
+      inspection: emptyInspection(),
       otpCode: '4829',
       otpExpiresAt: minsFromNow(9),
       otpAttempts: 0,
@@ -222,6 +255,8 @@ export function createSeedData() {
       status: 'Available',
       lockedRequestId: null,
       lockedBuyerId: null,
+      lockedAt: null,
+      inspection: emptyInspection(),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -253,6 +288,8 @@ export function createSeedData() {
       status: 'Available',
       lockedRequestId: null,
       lockedBuyerId: null,
+      lockedAt: null,
+      inspection: emptyInspection(),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -284,6 +321,8 @@ export function createSeedData() {
       status: 'Available',
       lockedRequestId: null,
       lockedBuyerId: null,
+      lockedAt: null,
+      inspection: emptyInspection(),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -315,6 +354,8 @@ export function createSeedData() {
       status: 'Sold',
       lockedRequestId: 'req_m_4',
       lockedBuyerId: 'usr_m_junior2',
+      lockedAt: hoursAgo(50),
+      inspection: completedInspection(48),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -346,6 +387,8 @@ export function createSeedData() {
       status: 'Donated',
       lockedRequestId: 'req_m_5',
       lockedBuyerId: 'usr_m_junior2',
+      lockedAt: hoursAgo(75),
+      inspection: completedInspection(72),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -359,7 +402,6 @@ export function createSeedData() {
       sellerName: 'Divya Lakshmi',
       sellerGender: 'Female',
       sellerYear: '4th',
-      branch: 'ECE',
       sellerBranch: 'ECE',
       sellerBlock: 'B-Block',
       sellerClassNo: '402',
@@ -378,6 +420,8 @@ export function createSeedData() {
       status: 'Fixed/Locked',
       lockedRequestId: 'req_f_1',
       lockedBuyerId: 'usr_f_buyer1',
+      lockedAt: hoursAgo(10),
+      inspection: emptyInspection(),
       otpCode: '7315',
       otpExpiresAt: minsFromNow(8),
       otpAttempts: 0,
@@ -409,6 +453,8 @@ export function createSeedData() {
       status: 'Available',
       lockedRequestId: null,
       lockedBuyerId: null,
+      lockedAt: null,
+      inspection: emptyInspection(),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -440,6 +486,8 @@ export function createSeedData() {
       status: 'Available',
       lockedRequestId: null,
       lockedBuyerId: null,
+      lockedAt: null,
+      inspection: emptyInspection(),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -471,6 +519,8 @@ export function createSeedData() {
       status: 'Donated',
       lockedRequestId: 'req_f_3',
       lockedBuyerId: 'usr_f_buyer1',
+      lockedAt: hoursAgo(62),
+      inspection: completedInspection(60),
       otpCode: null,
       otpExpiresAt: null,
       otpAttempts: 0,
@@ -624,7 +674,37 @@ export function createSeedData() {
       details:
         'Seller forced me to meet outside the library gate and used threat language when I asked to inspect the books first.',
       urgency: 'High',
+      urgencyReasons: [
+        {
+          code: 'HIGH_SEVERITY_KEYWORD',
+          rule: 'Matched safety keywords: forced, threat',
+          severity: 'High',
+        },
+        {
+          code: 'ANTI_RAGGING_REASON',
+          rule: 'Submitted under Harassment or ragging behaviour category',
+          severity: 'High',
+        },
+      ],
+      evidenceSnapshot: {
+        capturedAt: hoursAgo(4),
+        listingId: 'lst_m_4',
+        listingTitle: 'Engineering Mechanics & Drawing Book Set',
+        mode: 'Sell',
+        price: 300,
+        listingStatus: 'Available',
+        meetUpSpot: 'Canteen',
+        meetUpTime: '04:30 PM - 05:00 PM',
+        sellerRegId: '22NEC0000314',
+        sellerHallTicket: '22711A0314',
+        lockedBuyerRegId: null,
+        otpPending: false,
+        otpAttempts: 0,
+        inspection: emptyInspection(),
+        queueSnapshot: [],
+      },
       status: 'Open',
+      resolutionNote: null,
       resolvedAt: null,
       resolvedBy: null,
       createdAt: hoursAgo(4),
@@ -641,7 +721,39 @@ export function createSeedData() {
       reason: 'No-show without notice',
       details: 'Buyer did not arrive at A-Block during the agreed afternoon break slot.',
       urgency: 'Medium',
+      urgencyReasons: [
+        {
+          code: 'STANDARD_CONDUCT',
+          rule: 'No coercion, threat, or ragging keywords matched; routed for conduct review',
+          severity: 'Medium',
+        },
+      ],
+      evidenceSnapshot: {
+        capturedAt: hoursAgo(3),
+        listingId: 'lst_m_2',
+        listingTitle: 'Casio fx-991EX ClassWiz Scientific Calculator',
+        mode: 'Sell',
+        price: 550,
+        listingStatus: 'Available',
+        meetUpSpot: 'A-Block',
+        meetUpTime: '03:15 PM - 03:30 PM',
+        sellerRegId: '23NEC0000412',
+        sellerHallTicket: '23711A0412',
+        lockedBuyerRegId: null,
+        otpPending: false,
+        otpAttempts: 0,
+        inspection: emptyInspection(),
+        queueSnapshot: [
+          {
+            position: 1,
+            buyerRegId: '24NEC0000518',
+            buyerName: 'Praveen Kumar',
+            status: 'pending',
+          },
+        ],
+      },
       status: 'Open',
+      resolutionNote: null,
       resolvedAt: null,
       resolvedBy: null,
       createdAt: hoursAgo(3),
@@ -700,12 +812,77 @@ export function createSeedData() {
     },
   ];
 
+  const auditEvents = [
+    {
+      id: 'aud_seed_1',
+      eventType: 'LOCK_ACQUIRED',
+      listingId: 'lst_m_1',
+      listingTitle: 'Omega Mini Drafter with Carrying Case',
+      actorRegId: '22NEC0000501',
+      targetRegId: '24NEC0004201',
+      note: 'Seller locked item to queue rank #1 (Sai Charan) for Library handover.',
+      createdAt: hoursAgo(15),
+    },
+    {
+      id: 'aud_seed_2',
+      eventType: 'OTP_SENT',
+      listingId: 'lst_m_1',
+      listingTitle: 'Omega Mini Drafter with Carrying Case',
+      actorRegId: '22NEC0000501',
+      targetRegId: '24NEC0004201',
+      note: '4-digit handover OTP generated (10-minute expiry).',
+      createdAt: hoursAgo(1),
+    },
+    {
+      id: 'aud_seed_3',
+      eventType: 'OTP_3_STRIKE_BLOCK',
+      listingId: 'lst_m_2',
+      listingTitle: 'Casio fx-991EX ClassWiz Scientific Calculator',
+      actorRegId: '23NEC0000412',
+      targetRegId: '24NEC0000518',
+      note: '3 incorrect OTP attempts recorded; 7-day request block and flag applied.',
+      createdAt: hoursAgo(26),
+    },
+    {
+      id: 'aud_seed_4',
+      eventType: 'QUEUE_JOINED',
+      listingId: 'lst_m_2',
+      listingTitle: 'Casio fx-991EX ClassWiz Scientific Calculator',
+      actorRegId: '24NEC0000518',
+      targetRegId: '23NEC0000412',
+      note: 'Praveen Kumar joined queue rank #1.',
+      createdAt: hoursAgo(5),
+    },
+    {
+      id: 'aud_seed_5',
+      eventType: 'REPORT_FILED',
+      listingId: 'lst_m_4',
+      listingTitle: 'Engineering Mechanics & Drawing Book Set',
+      actorRegId: '24NEC0000518',
+      targetRegId: '22NEC0000314',
+      note: 'High-urgency report submitted for Harassment or ragging behaviour.',
+      createdAt: hoursAgo(4),
+    },
+    {
+      id: 'aud_seed_6',
+      eventType: 'REPORT_FILED',
+      listingId: 'lst_m_2',
+      listingTitle: 'Casio fx-991EX ClassWiz Scientific Calculator',
+      actorRegId: '23NEC0000412',
+      targetRegId: '24NEC0000518',
+      note: 'Medium-urgency conduct report submitted for No-show without notice.',
+      createdAt: hoursAgo(3),
+    },
+  ];
+
   return {
     users,
+    roster,
     listings,
     requests,
     reports,
     wrongOtpFlags,
     notifications,
+    auditEvents,
   };
 }

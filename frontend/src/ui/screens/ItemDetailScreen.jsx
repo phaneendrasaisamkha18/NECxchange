@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   Lock,
@@ -12,6 +12,7 @@ import {
   UserX,
   CheckCircle2,
   AlertTriangle,
+  LifeBuoy,
 } from 'lucide-react';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
@@ -27,12 +28,27 @@ import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { ErrorState, LoadingState } from '../components/EmptyState';
 import { TextInput } from '../components/FormField';
+import { InspectionChecklistBox } from '../components/InspectionChecklistBox';
 import { OtpBanner } from '../components/OtpBanner';
 import { ReportModal } from '../components/ReportModal';
 import { ToastBanner } from '../components/ToastBanner';
 
+function isBothConfirmed(inspection) {
+  return Boolean(
+    inspection?.seller?.matchesPhoto &&
+    inspection?.seller?.working &&
+    inspection?.seller?.noDamage &&
+    inspection?.seller?.confirmedAt &&
+    inspection?.buyer?.matchesPhoto &&
+    inspection?.buyer?.working &&
+    inspection?.buyer?.noDamage &&
+    inspection?.buyer?.confirmedAt
+  );
+}
+
 export function ItemDetailScreen() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { user, refreshNotifications, refreshSession } = useApp();
 
   const [loading, setLoading] = useState(true);
@@ -48,7 +64,7 @@ export function ItemDetailScreen() {
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
 
-  const loadItem = async () => {
+  const loadItem = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError('');
@@ -59,11 +75,25 @@ export function ItemDetailScreen() {
       return;
     }
     setData(res.data);
-  };
+  }, [user, id]);
 
   useEffect(() => {
-    loadItem();
-  }, [user?.id, id]);
+    if (!user) return undefined;
+    let active = true;
+    services.getListingById(user.id, id).then((res) => {
+      if (!active) return;
+      setLoading(false);
+      if (!res.ok) {
+        setError(res.error);
+        return;
+      }
+      setError('');
+      setData(res.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, id]);
 
   const runAction = async (fn, successMessage) => {
     setActionBusy(true);
@@ -114,6 +144,20 @@ export function ItemDetailScreen() {
     setOtpInput('');
   };
 
+  const handleSubmitInspection = async (checks) => {
+    const res = await runAction(() =>
+      services.submitInspection(user.id, { listingId: id, checks })
+    );
+    if (res.ok) {
+      setFeedback({
+        type: 'success',
+        message: res.data.bothConfirmed
+          ? 'Both Seller and Buyer inspections confirmed! 4-digit OTP entry is now unlocked.'
+          : 'Your inspection checklist was saved. Waiting for counterparty confirmation.',
+      });
+    }
+  };
+
   const handleSendOtp = async () => {
     await runAction(
       () => services.sendOtp(user.id, { listingId: id }),
@@ -138,10 +182,22 @@ export function ItemDetailScreen() {
           message:
             '3 wrong OTP attempts recorded. Buyer received a 7-day request block + Admin flag, and the item moved to the next queue buyer.',
         });
-        await refreshSession();
+        await refreshSession({ silent: true });
       }
       setOtpInput('');
     }
+  };
+
+  const handleNeedHelp = async () => {
+    setActionBusy(true);
+    setFeedback({ type: '', message: '' });
+    const res = await services.requestHelpOnLockedMeetup(user.id, { listingId: id });
+    setActionBusy(false);
+    if (!res.ok) {
+      setFeedback({ type: 'error', message: res.error });
+      return;
+    }
+    navigate(`/admin/cases/${res.data.report.id}`);
   };
 
   const handleSubmitReport = async (payload) => {
@@ -166,6 +222,9 @@ export function ItemDetailScreen() {
   const myActiveRequest = data?.myActiveRequest;
   const isSeller = listing?.sellerId === user?.id;
   const isLockedBuyer = listing?.lockedBuyerId === user?.id;
+  const isLockedMeetupParticipant =
+    listing?.status === 'Fixed/Locked' && (isSeller || isLockedBuyer);
+  const bothInspected = isBothConfirmed(listing?.inspection);
   const hasPrivateAccess = Boolean(listing?.meetUpSpot);
   const firstPending = queue.find((q) => q.status === 'pending');
   const lockedEntry = queue.find((q) => q.status === 'locked');
@@ -173,7 +232,7 @@ export function ItemDetailScreen() {
 
   return (
     <AppShell>
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           to="/browse"
           className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#163052] hover:underline"
@@ -182,15 +241,23 @@ export function ItemDetailScreen() {
           Back to Marketplace
         </Link>
 
-        {data?.reportableTarget && !data?.alreadyReported && (
-          <Button variant="danger-outline" size="sm" onClick={() => setReportOpen(true)}>
-            <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            Report Issue
-          </Button>
-        )}
-        {data?.alreadyReported && (
-          <span className="font-mono text-[11px] font-medium text-[#475569]">REPORT LOGGED</span>
-        )}
+        <div className="flex items-center gap-2">
+          {isLockedMeetupParticipant && (
+            <Button variant="danger" size="sm" loading={actionBusy} onClick={handleNeedHelp}>
+              <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              Need help
+            </Button>
+          )}
+          {data?.reportableTarget && !data?.alreadyReported && (
+            <Button variant="danger-outline" size="sm" onClick={() => setReportOpen(true)}>
+              <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              Report Issue
+            </Button>
+          )}
+          {data?.alreadyReported && (
+            <span className="font-mono text-[11px] font-medium text-[#475569]">REPORT LOGGED</span>
+          )}
+        </div>
       </div>
 
       {loading ? (
@@ -262,14 +329,14 @@ export function ItemDetailScreen() {
                     <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#475569]">
                       Seller &amp; Meet-up Privacy
                     </h2>
-                    <span className="rounded border border-[#C7D3E3] bg-[#EDF2F7] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#163052]">
+                    <span className="rounded border border-[#CBD5E1] bg-[#EFF3F8] px-2 py-0.5 font-mono text-[11px] font-semibold text-[#163052]">
                       {listing.sellerBranch} · {listing.sellerYear} YR
                     </span>
                   </div>
                   <div className="text-sm font-semibold text-[#18181B]">{listing.sellerName}</div>
 
                   {hasPrivateAccess ? (
-                    <div className="space-y-2 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-4 text-xs text-[#15803D]">
+                    <div className="space-y-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-4 text-xs text-[#15803D]">
                       <div className="flex items-center gap-2">
                         <MapPin
                           className="h-4 w-4 shrink-0"
@@ -287,6 +354,12 @@ export function ItemDetailScreen() {
                           {listing.sellerBlock} {listing.sellerClassNo}-{listing.sellerSection}
                         </span>
                       </div>
+                      {listing.status === 'Fixed/Locked' && listing.lockedAt && (
+                        <div className="pt-1 font-mono text-[11px] tabular-nums text-[#475569]">
+                          Locked {formatDateTime(listing.lockedAt)} · Auto-releases after 48h if
+                          incomplete (no penalty).
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <div className="card-stone flex items-start gap-2.5 p-3.5 text-xs text-[#475569]">
@@ -323,10 +396,21 @@ export function ItemDetailScreen() {
                         </div>
                         <p className="text-xs leading-relaxed text-[#475569]">
                           {myActiveRequest.status === 'locked'
-                            ? 'Item has Seller Lock to you. Meet the seller in person and share your 4-digit OTP after inspection.'
-                            : 'Waiting in strict FIFO order. You will advance automatically if #1 is rejected or misses handover.'}
+                            ? 'Item has Seller Lock to you. Complete the inspection checklist on campus and share your 4-digit OTP after verification.'
+                            : 'Waiting in strict FIFO order. You will advance automatically if #1 is rejected, misses handover, or exceeds the 48-hour lock timeout.'}
                         </p>
                       </div>
+
+                      {isLockedBuyer && listing.status === 'Fixed/Locked' && (
+                        <InspectionChecklistBox
+                          inspection={listing.inspection}
+                          partyRole="buyer"
+                          mode="interactive"
+                          busy={actionBusy}
+                          onSubmit={handleSubmitInspection}
+                        />
+                      )}
+
                       <Button
                         variant="secondary"
                         size="sm"
@@ -372,6 +456,22 @@ export function ItemDetailScreen() {
                         Request Item (Join FIFO Queue)
                       </Button>
                     </form>
+                  ) : (listing.status === 'Sold' || listing.status === 'Donated') &&
+                    hasPrivateAccess ? (
+                    <div className="space-y-3">
+                      <div className="space-y-1.5 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
+                            Handover Summary · Verified OTP
+                          </span>
+                          <Badge status={listing.status} />
+                        </div>
+                        <div className="font-mono text-xs tabular-nums text-[#18181B]">
+                          Completed {formatDateTime(listing.completedAt)}
+                        </div>
+                      </div>
+                      <InspectionChecklistBox inspection={listing.inspection} mode="summary" />
+                    </div>
                   ) : (
                     <p className="text-xs text-[#475569]">
                       This listing is currently <strong>{listing.status}</strong> and is not
@@ -393,7 +493,7 @@ export function ItemDetailScreen() {
                   {listing.status === 'Available' && (
                     <div className="space-y-3">
                       {firstPending ? (
-                        <div className="space-y-3 rounded-lg border border-[#C7D3E3] bg-[#EDF2F7] p-4">
+                        <div className="space-y-3 rounded-lg border border-[#CBD5E1] bg-[#EFF3F8] p-4">
                           <div className="space-y-0.5">
                             <div className="text-xs font-bold text-[#18181B]">
                               Next in Queue (#1): {firstPending.buyerName}
@@ -446,6 +546,14 @@ export function ItemDetailScreen() {
                         </div>
                       </div>
 
+                      <InspectionChecklistBox
+                        inspection={listing.inspection}
+                        partyRole="seller"
+                        mode="interactive"
+                        busy={actionBusy}
+                        onSubmit={handleSubmitInspection}
+                      />
+
                       <div className="space-y-3">
                         <Button
                           variant={listing.otpPending ? 'secondary' : 'primary'}
@@ -464,11 +572,18 @@ export function ItemDetailScreen() {
                             onSubmit={handleVerifyOtp}
                             className="space-y-3 border-t border-[#DCD9D0] pt-3"
                           >
+                            {!bothInspected && (
+                              <div className="rounded-lg border border-[#FDE68A] bg-[#FEFCE8] p-2.5 text-[11px] font-medium text-[#92400E]">
+                                Both Seller and Buyer must confirm the 3-point inspection checklist
+                                above before OTP verification is enabled.
+                              </div>
+                            )}
                             <TextInput
                               id="seller-otp-input"
                               label="Enter Buyer's 4-Digit OTP"
                               inputMode="numeric"
                               maxLength={4}
+                              disabled={!bothInspected}
                               placeholder="----"
                               className="text-center font-mono text-lg font-bold tabular-nums tracking-[0.35em]"
                               value={otpInput}
@@ -487,7 +602,13 @@ export function ItemDetailScreen() {
                                 trigger a 7-day request block + Admin flag and auto-fallback to #2.
                               </span>
                             </div>
-                            <Button type="submit" variant="primary" fullWidth loading={actionBusy}>
+                            <Button
+                              type="submit"
+                              variant="primary"
+                              fullWidth
+                              disabled={!bothInspected}
+                              loading={actionBusy}
+                            >
                               <CheckCircle2
                                 className="h-4 w-4"
                                 strokeWidth={1.75}
@@ -517,16 +638,19 @@ export function ItemDetailScreen() {
                   )}
 
                   {(listing.status === 'Sold' || listing.status === 'Donated') && (
-                    <div className="space-y-1.5 rounded-lg border border-[#BBF7D0] bg-[#ECFDF5] p-4">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
-                          Handover Summary · Verified OTP
-                        </span>
-                        <Badge status={listing.status} />
+                    <div className="space-y-3">
+                      <div className="space-y-1.5 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] p-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
+                            Handover Summary · Verified OTP
+                          </span>
+                          <Badge status={listing.status} />
+                        </div>
+                        <div className="font-mono text-xs tabular-nums text-[#18181B]">
+                          Completed {formatDateTime(listing.completedAt)}
+                        </div>
                       </div>
-                      <div className="font-mono text-xs tabular-nums text-[#18181B]">
-                        Completed {formatDateTime(listing.completedAt)}
-                      </div>
+                      <InspectionChecklistBox inspection={listing.inspection} mode="summary" />
                     </div>
                   )}
                 </div>
@@ -550,7 +674,7 @@ export function ItemDetailScreen() {
                 </div>
 
                 <div className="card-stone px-3 py-2 font-mono text-[11px] text-[#475569]">
-                  No-show fallback: if #1 cancels or misses meetup, #2 promotes automatically.
+                  No-show fallback &amp; 48h timeout: #2 promotes automatically without penalty.
                 </div>
 
                 {queue.length === 0 ? (

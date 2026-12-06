@@ -88,7 +88,7 @@ export default function App() {
             path="/browse"
             element={
               <RequireStudent>
-                <BrowseScreen defaultMode="all" />
+                <BrowseScreen key="all" defaultMode="all" />
               </RequireStudent>
             }
           />
@@ -96,7 +96,7 @@ export default function App() {
             path="/donation-box"
             element={
               <RequireStudent>
-                <BrowseScreen defaultMode="Donate" />
+                <BrowseScreen key="Donate" defaultMode="Donate" />
               </RequireStudent>
             }
           />
@@ -134,6 +134,7 @@ export default function App() {
           />
 
           <Route path="/admin" element={<AdminPortalScreen />} />
+          <Route path="/admin/cases/:reportId" element={<AdminPortalScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>

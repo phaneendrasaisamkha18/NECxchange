@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ArrowLeft, ShieldCheck, UserPlus } from 'lucide-react';
+import { ArrowLeft, BadgeCheck, Lock, ShieldCheck, UserPlus } from 'lucide-react';
 import { ACADEMIC_YEARS, BLOCKS, BRANCHES, GENDERS } from '../../lib/constants';
 import { normalizeHallTicket, normalizePhone, normalizeRegId } from '../../lib/format';
 import { validateSignUpForm } from '../../lib/validation';
+import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
 import { BrandLogo } from '../components/BrandLogo';
 import { PortalTrustStrip } from '../components/PortalTrustStrip';
@@ -20,17 +21,58 @@ export function SignUpScreen() {
     phone: '',
     passkey: '',
     fullName: '',
-    gender: 'Male',
-    year: '1st',
-    branch: 'CSE',
+    gender: '',
+    year: '',
+    branch: '',
     block: 'A-Block',
     classNo: '',
     section: '',
     hallTicketNo: '',
   });
+  const [rosterEntry, setRosterEntry] = useState(null);
+  const [rosterChecked, setRosterChecked] = useState(false);
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const handleRegIdChange = async (rawValue) => {
+    const clean = normalizeRegId(rawValue);
+    setForm((prev) => ({
+      ...prev,
+      regId: clean,
+      ...(clean.length !== 12 ? { gender: '', year: '', branch: '' } : {}),
+    }));
+    if (errors.regId) {
+      setErrors((prev) => ({ ...prev, regId: '' }));
+    }
+
+    if (clean.length !== 12) {
+      setRosterEntry(null);
+      setRosterChecked(false);
+      return;
+    }
+
+    const res = await services.lookupRosterByRegId(clean);
+    const entry = res.ok ? res.data.entry : null;
+    setRosterChecked(true);
+    setRosterEntry(entry);
+    if (entry) {
+      setForm((prev) =>
+        prev.regId === clean
+          ? { ...prev, gender: entry.gender, year: entry.year, branch: entry.branch }
+          : prev
+      );
+      setErrors((prev) => ({ ...prev, regId: '', gender: '', year: '', branch: '' }));
+    } else {
+      setForm((prev) =>
+        prev.regId === clean ? { ...prev, gender: '', year: '', branch: '' } : prev
+      );
+      setErrors((prev) => ({
+        ...prev,
+        regId: 'Registration ID is not on the NEC Student Roster. Contact Faculty Admin.',
+      }));
+    }
+  };
 
   const updateField = (key, value) => {
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -41,6 +83,17 @@ export function SignUpScreen() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!rosterEntry) {
+      setErrors((prev) => ({
+        ...prev,
+        regId:
+          form.regId.length === 12
+            ? 'Registration ID is not on the NEC Student Roster. Contact Faculty Admin.'
+            : 'Enter a valid 12-character Registration ID listed on the NEC Roster.',
+      }));
+      return;
+    }
+
     const validationErrors = validateSignUpForm(form);
     if (Object.keys(validationErrors).length > 0) {
       setErrors(validationErrors);
@@ -97,7 +150,7 @@ export function SignUpScreen() {
 
         <div className="card-surface mx-auto max-w-2xl space-y-5 border-t-[3px] border-t-[#163052] p-6 sm:p-7">
           <div className="flex items-center gap-3 border-b border-[#DCD9D0] pb-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#C7D3E3] bg-[#EDF2F7] text-[#163052]">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-[#CBD5E1] bg-[#EFF3F8] text-[#163052]">
               <UserPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
             </div>
             <div>
@@ -105,7 +158,8 @@ export function SignUpScreen() {
                 Create Student Account
               </h1>
               <p className="mt-0.5 text-xs text-[#475569]">
-                One account per student. 12-char Registration ID and 10-digit phone must be unique.
+                Roster-verified registration. Enter your 12-char Reg&apos;d ID to auto-fill and lock
+                portal, year, and branch.
               </p>
             </div>
           </div>
@@ -121,11 +175,11 @@ export function SignUpScreen() {
                 label="Registration ID (12 characters)"
                 required
                 maxLength={12}
-                placeholder="e.g. 24NEC0000512"
+                placeholder="e.g. 24NEC0000591"
                 className="font-mono tracking-wide"
                 value={form.regId}
-                onChange={(e) => updateField('regId', normalizeRegId(e.target.value))}
-                helper={`12 characters only (${form.regId.length}/12)`}
+                onChange={(e) => handleRegIdChange(e.target.value)}
+                helper={`Must match NEC Roster (${form.regId.length}/12)`}
                 error={errors.regId}
               />
               <TextInput
@@ -142,6 +196,18 @@ export function SignUpScreen() {
                 error={errors.phone}
               />
             </div>
+
+            {rosterChecked && rosterEntry && (
+              <div className="flex items-center justify-between gap-2 rounded-lg border border-[#BBF7D0] bg-[#F0FDF4] px-3.5 py-2.5 text-xs text-[#15803D]">
+                <span className="inline-flex items-center gap-1.5 font-semibold">
+                  <BadgeCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Roster Verified: {rosterEntry.regId}</span>
+                </span>
+                <span className="font-mono text-[11px] font-semibold">
+                  {rosterEntry.gender} · {rosterEntry.year} Yr · {rosterEntry.branch} (Locked)
+                </span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <TextInput
@@ -165,34 +231,46 @@ export function SignUpScreen() {
               />
             </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <SelectInput
-                id="signup-gender"
-                label="Gender Portal"
-                required
-                value={form.gender}
-                onChange={(e) => updateField('gender', e.target.value)}
-                options={GENDERS}
-                error={errors.gender}
-              />
-              <SelectInput
-                id="signup-year"
-                label="Academic Year"
-                required
-                value={form.year}
-                onChange={(e) => updateField('year', e.target.value)}
-                options={ACADEMIC_YEARS.map((y) => ({ value: y, label: `${y} Year` }))}
-                error={errors.year}
-              />
-              <SelectInput
-                id="signup-branch"
-                label="Branch"
-                required
-                value={form.branch}
-                onChange={(e) => updateField('branch', e.target.value)}
-                options={BRANCHES}
-                error={errors.branch}
-              />
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 font-mono text-[10px] font-semibold uppercase tracking-wider text-[#475569]">
+                <Lock className="h-3 w-3 text-[#163052]" strokeWidth={1.75} aria-hidden="true" />
+                <span>Roster-Locked Fields (Auto-Filled from Reg&apos;d ID)</span>
+              </div>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                <SelectInput
+                  id="signup-gender"
+                  label="Gender Portal"
+                  required
+                  disabled
+                  placeholder="Locked until Reg'd ID"
+                  value={form.gender}
+                  onChange={(e) => updateField('gender', e.target.value)}
+                  options={GENDERS}
+                  error={errors.gender}
+                />
+                <SelectInput
+                  id="signup-year"
+                  label="Academic Year"
+                  required
+                  disabled
+                  placeholder="Locked until Reg'd ID"
+                  value={form.year}
+                  onChange={(e) => updateField('year', e.target.value)}
+                  options={ACADEMIC_YEARS.map((y) => ({ value: y, label: `${y} Year` }))}
+                  error={errors.year}
+                />
+                <SelectInput
+                  id="signup-branch"
+                  label="Branch"
+                  required
+                  disabled
+                  placeholder="Locked until Reg'd ID"
+                  value={form.branch}
+                  onChange={(e) => updateField('branch', e.target.value)}
+                  options={BRANCHES}
+                  error={errors.branch}
+                />
+              </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

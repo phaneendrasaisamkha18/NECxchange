@@ -232,7 +232,7 @@ export function SellScreen() {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
               <div className="space-y-1.5">
-                <label className="block text-[13px] font-semibold text-[#18181B]">Branch</label>
+                <span className="block text-[13px] font-semibold text-[#18181B]">Branch</span>
                 <div className="rounded-lg border border-[#E4E1D8] bg-[#F2F0EA] px-3.5 py-2 font-mono text-sm font-semibold text-[#163052]">
                   {user?.branch}
                 </div>

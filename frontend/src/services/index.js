@@ -11,6 +11,9 @@ export {
   verifyAdminPin,
   getAdminSession,
   lockAdminSession,
+  lookupRosterByRegId,
+  getRoster,
+  uploadRosterCsv,
 } from './authService';
 
 export {
@@ -27,16 +30,21 @@ export {
   cancelRequest,
   acceptRequest,
   rejectNoShow,
+  submitInspection,
   sendOtp,
   verifyOtp,
+  runLockTimeoutSweep,
 } from './queueService';
 
 export {
   submitReport,
+  requestHelpOnLockedMeetup,
   suspendUser,
   resolveReport,
   getReports,
+  getReportCaseFile,
   getWrongOtpFlags,
+  getAuditEvents,
   getStats,
 } from './reportService';
 

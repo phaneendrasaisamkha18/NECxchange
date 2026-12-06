@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Search,
@@ -30,11 +30,7 @@ export function BrowseScreen({ defaultMode = 'all' }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    setMode(defaultMode);
-  }, [defaultMode]);
-
-  const fetchListings = async () => {
+  const fetchListings = useCallback(async () => {
     if (!user) return;
     setLoading(true);
     setError('');
@@ -51,11 +47,33 @@ export function BrowseScreen({ defaultMode = 'all' }) {
       return;
     }
     setListings(res.data.listings);
-  };
+  }, [user, mode, branch, category, search]);
 
   useEffect(() => {
-    fetchListings();
-  }, [user?.id, mode, branch, category, search]);
+    if (!user) return undefined;
+    let active = true;
+    services
+      .getListings(user.id, {
+        mode,
+        branch,
+        category,
+        status: 'active',
+        search,
+      })
+      .then((res) => {
+        if (!active) return;
+        setLoading(false);
+        if (!res.ok) {
+          setError(res.error);
+          return;
+        }
+        setError('');
+        setListings(res.data.listings);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user, mode, branch, category, search]);
 
   const isDonationView = mode === 'Donate';
 

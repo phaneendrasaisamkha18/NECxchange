@@ -26,6 +26,9 @@ const HIGH_URGENCY_KEYWORDS = [
   'violence',
   'intimidation',
   'intimidate',
+  'emergency',
+  'unsafe',
+  'need help',
 ];
 
 const FIRST_YEAR_ESSENTIALS = [
@@ -51,16 +54,51 @@ const FIRST_YEAR_ESSENTIALS = [
   },
 ];
 
-export async function classifyReportUrgency({ reason = '', details = '' }) {
+export async function classifyReportUrgency({ reason = '', details = '', isNeedHelp = false }) {
   const combined = `${reason} ${details}`.toLowerCase();
   const matchedKeywords = HIGH_URGENCY_KEYWORDS.filter((kw) => combined.includes(kw));
-  const urgency = matchedKeywords.length > 0 ? 'High' : 'Medium';
+  const urgencyReasons = [];
+
+  if (isNeedHelp) {
+    urgencyReasons.push({
+      code: 'NEED_HELP_ESCALATION',
+      rule: 'Escalated immediately via locked meet-up "Need help" trigger',
+      severity: 'High',
+    });
+  }
+
+  if (matchedKeywords.length > 0) {
+    urgencyReasons.push({
+      code: 'HIGH_SEVERITY_KEYWORD',
+      rule: `Matched safety keywords: ${matchedKeywords.join(', ')}`,
+      severity: 'High',
+    });
+  }
+
+  if (reason.toLowerCase().includes('ragging') || reason.toLowerCase().includes('harassment')) {
+    urgencyReasons.push({
+      code: 'ANTI_RAGGING_REASON',
+      rule: `Submitted under "${reason}" priority category`,
+      severity: 'High',
+    });
+  }
+
+  const urgency = urgencyReasons.length > 0 ? 'High' : 'Medium';
+
+  if (urgency === 'Medium') {
+    urgencyReasons.push({
+      code: 'STANDARD_CONDUCT',
+      rule: 'No coercion, threat, or ragging keywords matched; routed for conduct review',
+      severity: 'Medium',
+    });
+  }
 
   return {
     ok: true,
     data: {
       urgency,
       matchedKeywords,
+      urgencyReasons,
     },
     error: null,
   };
@@ -70,7 +108,7 @@ export async function askAssistant(actorId, { query = '' } = {}) {
   const db = readDb();
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
-    return { ok: false, data: null, error: 'Please sign in to use the AI Campus Assistant.' };
+    return { ok: false, data: null, error: 'Please sign in to use the Campus Gear Advisor.' };
   }
 
   const cleanQuery = String(query || '').trim();
@@ -130,7 +168,7 @@ export async function askAssistant(actorId, { query = '' } = {}) {
       ok: true,
       data: {
         reply:
-          'Queue & OTP Handover rules: Request an item (max 2 active requests at once) to join the FIFO queue. When the senior accepts #1, the item locks ("Fixed") and reveals the campus meet-up spot (A-Block, B-Block, Canteen, or Library). Meet in person, inspect the gear, and share the 4-digit OTP shown on your banner only when completing payment or free pickup.',
+          'Queue & OTP Handover rules: Request an item (max 2 active requests at once) to join the FIFO queue. When the senior accepts #1, the item locks ("Fixed") and reveals the campus meet-up spot (A-Block, B-Block, Canteen, or Library). Meet in person, complete the 3-point inspection checklist on both sides, and share the 4-digit OTP only at final handover.',
         matchedListings: [],
         suggestedChips,
       },
@@ -168,13 +206,13 @@ export async function askAssistant(actorId, { query = '' } = {}) {
       const freeCount = availableListings.filter(
         (l) => l.category === item.category && l.mode === 'Donate'
       ).length;
-      return `- ${item.title}: ${count} available (${freeCount} free). ${item.note}`;
+      return `- ${item.title}: ${count} available${freeCount > 0 ? ` (${freeCount} free)` : ''} - ${item.note}`;
     });
 
     return {
       ok: true,
       data: {
-        reply: `1st-Year Gear Check (${actor.gender} Portal, all 7 branches):\n${summaryLines.join('\n')}`,
+        reply: `1st-Year Essentials Checklist (${actor.gender} Portal):\n${summaryLines.join('\n')}`,
         matchedListings: availableListings.slice(0, 4).map(sanitizeForAssistant),
         suggestedChips,
       },
@@ -182,55 +220,49 @@ export async function askAssistant(actorId, { query = '' } = {}) {
     };
   }
 
-  // Price cap detection e.g. "under 200" or "below 300"
-  const priceMatch = lower.match(/(?:under|below|less than|<=?)\s*(?:rs\.?|inr)?\s*(\d+)/);
+  // Category & budget extraction
+  const priceMatch = lower.match(/(?:under|below|less than|<|<=)\s*(?:rs\.?|inr|₹)?\s*(\d+)/);
   const maxPrice = priceMatch ? Number(priceMatch[1]) : null;
 
-  // Category detection
-  let targetCategory = null;
-  if (lower.includes('drafter')) targetCategory = 'drafter';
-  else if (lower.includes('apron') || lower.includes('coat')) targetCategory = 'lab apron';
-  else if (lower.includes('calc')) targetCategory = 'scientific calculator';
-  else if (lower.includes('book') || lower.includes('textbook')) targetCategory = 'books';
+  const categoryKeywords = [
+    { category: 'drafter', words: ['drafter', 'drawing', 'scale'] },
+    { category: 'lab apron', words: ['apron', 'coat', 'lab', 'goggles'] },
+    { category: 'scientific calculator', words: ['calculator', 'casio', 'fx-991', 'fx991'] },
+    { category: 'books', words: ['book', 'textbook', 'notes', 'manual', 'mechanics'] },
+    { category: 'other', words: ['tube', 'container', 'other', 'kit'] },
+  ];
 
-  let matches = availableListings.filter((l) => {
-    const catOk = targetCategory ? l.category === targetCategory : true;
-    const priceOk = maxPrice !== null ? l.price <= maxPrice : true;
-    if (targetCategory || maxPrice !== null) {
-      return catOk && priceOk;
+  const matchedCategories = categoryKeywords
+    .filter((entry) => entry.words.some((w) => lower.includes(w)))
+    .map((entry) => entry.category);
+
+  let results = availableListings.filter((l) => {
+    if (matchedCategories.length > 0 && !matchedCategories.includes(l.category)) {
+      return false;
     }
-    const text = `${l.itemName} ${l.description} ${l.category} ${l.sellerBranch}`.toLowerCase();
-    return lower
-      .split(/\s+/)
-      .filter((w) => w.length > 2)
-      .some((word) => text.includes(word));
+    if (maxPrice !== null) {
+      const effectivePrice = l.mode === 'Donate' ? 0 : Number(l.price);
+      if (effectivePrice > maxPrice) return false;
+    }
+    if (matchedCategories.length === 0 && maxPrice === null) {
+      const hay = `${l.itemName} ${l.description} ${l.category} ${l.sellerBranch}`.toLowerCase();
+      return lower.split(/\s+/).some((tok) => tok.length > 2 && hay.includes(tok));
+    }
+    return true;
   });
 
-  if (matches.length === 0 && targetCategory) {
-    const lockedCount = genderListings.filter(
-      (l) => l.category === targetCategory && l.status === 'Fixed/Locked'
-    ).length;
-    const label = getCategoryLabel(targetCategory);
+  if (results.length > 0) {
+    const labelSummary =
+      matchedCategories.length > 0
+        ? matchedCategories.map(getCategoryLabel).join(', ')
+        : 'matching gear';
     return {
       ok: true,
       data: {
-        reply:
-          lockedCount > 0
-            ? `No ${label.toLowerCase()} listings are currently open in the ${actor.gender} portal (${lockedCount} currently Fixed/Locked in handover). Check back shortly or browse other categories.`
-            : `No available ${label.toLowerCase()} listings match your criteria right now in the ${actor.gender} portal.`,
-        matchedListings: [],
-        suggestedChips,
-      },
-      error: null,
-    };
-  }
-
-  if (matches.length === 0) {
-    return {
-      ok: true,
-      data: {
-        reply: `I could not find an exact match for "${cleanQuery}" in the ${actor.gender} portal. Here are the currently available items across branches:`,
-        matchedListings: availableListings.slice(0, 3).map(sanitizeForAssistant),
+        reply: `Found ${results.length} live listing(s) for ${labelSummary}${
+          maxPrice !== null ? ` under Rs. ${maxPrice}` : ''
+        } in the ${actor.gender} portal:`,
+        matchedListings: results.map(sanitizeForAssistant),
         suggestedChips,
       },
       error: null,
@@ -240,8 +272,8 @@ export async function askAssistant(actorId, { query = '' } = {}) {
   return {
     ok: true,
     data: {
-      reply: `Found ${matches.length} available listing(s) in the ${actor.gender} portal matching your request:`,
-      matchedListings: matches.map(sanitizeForAssistant),
+      reply: `No open ${actor.gender} portal listings matched "${cleanQuery}" right now. Try browsing all 7 branches on the Marketplace or checking the Donation Box.`,
+      matchedListings: [],
       suggestedChips,
     },
     error: null,

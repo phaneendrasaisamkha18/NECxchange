@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ShoppingBag,
@@ -32,17 +32,9 @@ export function HubScreen() {
   const [lockedBuyerListings, setLockedBuyerListings] = useState([]);
   const [activeQueuesCount, setActiveQueuesCount] = useState(0);
   const [myListingsCount, setMyListingsCount] = useState(0);
+  const [renderNow] = useState(() => Date.now());
 
-  const loadHub = async () => {
-    if (!user) return;
-    setLoading(true);
-    setError('');
-    const [statsRes, historyRes, listingsRes] = await Promise.all([
-      services.getStats(),
-      services.getMyHistory(user.id),
-      services.getListings(user.id, { status: 'active' }),
-    ]);
-
+  const applyHubPayload = useCallback((statsRes, historyRes, listingsRes) => {
     if (!statsRes.ok || !historyRes.ok || !listingsRes.ok) {
       setError(statsRes.error || historyRes.error || listingsRes.error || 'Failed to load hub.');
       setLoading(false);
@@ -63,14 +55,37 @@ export function HubScreen() {
     );
     setMyListingsCount(historyRes.data.myActiveListings.length);
     setLoading(false);
-  };
+  }, []);
+
+  const loadHub = useCallback(async () => {
+    if (!user) return;
+    setLoading(true);
+    setError('');
+    const [statsRes, historyRes, listingsRes] = await Promise.all([
+      services.getStats(),
+      services.getMyHistory(user.id),
+      services.getListings(user.id, { status: 'active' }),
+    ]);
+    applyHubPayload(statsRes, historyRes, listingsRes);
+  }, [user, applyHubPayload]);
 
   useEffect(() => {
-    loadHub();
-  }, [user?.id]);
+    if (!user) return undefined;
+    let active = true;
+    Promise.all([
+      services.getStats(),
+      services.getMyHistory(user.id),
+      services.getListings(user.id, { status: 'active' }),
+    ]).then(([statsRes, historyRes, listingsRes]) => {
+      if (active) applyHubPayload(statsRes, historyRes, listingsRes);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user, applyHubPayload]);
 
   const requestBlocked =
-    user?.requestBlockedUntil && new Date(user.requestBlockedUntil).getTime() > Date.now();
+    user?.requestBlockedUntil && new Date(user.requestBlockedUntil).getTime() > renderNow;
 
   const actionCards = [
     {

@@ -16,6 +16,7 @@ const BADGE_STYLES = {
   completed: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
   cancelled: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
   rejected: 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]',
+  expired: 'bg-[#F2F0EA] text-[#475569] border-[#DCD9D0]',
   Sell: 'bg-[#EFF3F8] text-[#163052] border-[#CBD5E1]',
   Donate: 'bg-[#F0FDF4] text-[#15803D] border-[#BBF7D0]',
 };
@@ -45,6 +46,7 @@ const LABELS = {
   completed: 'DONE',
   cancelled: 'CANCELLED',
   rejected: 'PASSED',
+  expired: 'TIMED OUT',
   Sell: 'PAID',
   Donate: '₹0 FREE',
 };

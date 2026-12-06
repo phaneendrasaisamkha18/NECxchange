@@ -3,63 +3,31 @@ import { getSampleGearPhoto } from '../lib/image';
 import { validateListingForm } from '../lib/validation';
 import { reconcileSuspension, sanitizeUser } from './authService';
 import { generateId } from './cryptoService';
+import {
+  emptyInspection,
+  reconcileExpiredLocks,
+  recordAuditEvent,
+  sanitizeListingForViewer,
+} from './queueHelpers';
 import { readDb, writeDb } from './storage';
 
-export function sanitizeListingForViewer(listing, viewerId) {
-  const isSeller = listing.sellerId === viewerId;
-  const isLockedBuyer =
-    listing.lockedBuyerId === viewerId &&
-    ['Fixed/Locked', 'Sold', 'Donated'].includes(listing.status);
-
-  const canSeePrivateContact = isSeller || isLockedBuyer;
-
-  return {
-    id: listing.id,
-    sellerId: listing.sellerId,
-    sellerRegId: isSeller ? listing.sellerRegId : undefined,
-    sellerName: listing.sellerName,
-    sellerGender: listing.sellerGender,
-    sellerYear: listing.sellerYear,
-    sellerBranch: listing.sellerBranch,
-    sellerBlock: canSeePrivateContact ? listing.sellerBlock : null,
-    sellerClassNo: canSeePrivateContact ? listing.sellerClassNo : null,
-    sellerSection: canSeePrivateContact ? listing.sellerSection : null,
-    sellerPhone: canSeePrivateContact ? listing.sellerPhone : null,
-    itemName: listing.itemName,
-    category: listing.category,
-    description: listing.description,
-    originalPrice: listing.originalPrice,
-    price: listing.price,
-    mode: listing.mode,
-    usage: listing.usage,
-    photoDataUrl: listing.photoDataUrl,
-    meetUpSpot: canSeePrivateContact ? listing.meetUpSpot : null,
-    meetUpTime: canSeePrivateContact ? listing.meetUpTime : null,
-    status: listing.status,
-    lockedRequestId: listing.lockedRequestId,
-    lockedBuyerId: listing.lockedBuyerId,
-    otpCode:
-      viewerId === listing.lockedBuyerId && listing.status === 'Fixed/Locked'
-        ? listing.otpCode
-        : null,
-    otpPending: Boolean(listing.otpCode) && listing.status === 'Fixed/Locked',
-    otpExpiresAt: canSeePrivateContact ? listing.otpExpiresAt : null,
-    otpAttempts: isSeller ? listing.otpAttempts : undefined,
-    completedAt: listing.completedAt,
-    createdAt: listing.createdAt,
-  };
-}
+export { sanitizeListingForViewer };
 
 export async function createListing(actorId, payload) {
   const db = readDb();
+  const locksChanged = reconcileExpiredLocks(db);
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'You must be signed in to post a listing.' };
   }
   if (reconcileSuspension(db, actor)) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: null, error: 'Suspended accounts cannot post listings.' };
   }
   if (actor.year === '1st') {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: null,
@@ -96,10 +64,12 @@ export async function createListing(actorId, payload) {
 
   const errors = validateListingForm(normalizedPayload);
   if (Object.keys(errors).length > 0) {
+    if (locksChanged) writeDb(db);
     return { ok: false, data: { errors }, error: Object.values(errors)[0] };
   }
 
   if (normalizedPayload.sellerRegId !== actor.regId) {
+    if (locksChanged) writeDb(db);
     return {
       ok: false,
       data: {
@@ -111,12 +81,12 @@ export async function createListing(actorId, payload) {
     };
   }
 
-  // Save and lock Hall Ticket on first listing if it was previously blank
   if (!actor.hallTicketLocked) {
     actor.hallTicketNo = effectiveHallTicket;
     actor.hallTicketLocked = true;
   }
 
+  const nowIso = new Date().toISOString();
   const newListing = {
     id: generateId('lst'),
     sellerId: actor.id,
@@ -142,14 +112,26 @@ export async function createListing(actorId, payload) {
     status: 'Available',
     lockedRequestId: null,
     lockedBuyerId: null,
+    lockedAt: null,
+    inspection: emptyInspection(),
     otpCode: null,
     otpExpiresAt: null,
     otpAttempts: 0,
     completedAt: null,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso,
   };
 
   db.listings.unshift(newListing);
+  recordAuditEvent(db, {
+    eventType: 'LISTING_CREATED',
+    listingId: newListing.id,
+    listingTitle: newListing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: newListing.mode,
+    note: `${actor.fullName} published "${newListing.itemName}" (${newListing.mode === 'Donate' ? 'Rs. 0 Donation Box' : `Rs. ${newListing.price}`}).`,
+    createdAt: nowIso,
+  });
+
   writeDb(db);
 
   return {
@@ -164,6 +146,10 @@ export async function createListing(actorId, payload) {
 
 export async function getListings(actorId, filters = {}) {
   const db = readDb();
+  if (reconcileExpiredLocks(db)) {
+    writeDb(db);
+  }
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
     return { ok: false, data: null, error: 'Sign in required to browse campus listings.' };
@@ -224,6 +210,10 @@ export async function getListings(actorId, filters = {}) {
 
 export async function getListingById(actorId, listingId) {
   const db = readDb();
+  if (reconcileExpiredLocks(db)) {
+    writeDb(db);
+  }
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
     return { ok: false, data: null, error: 'Sign in required to view this item.' };
@@ -271,7 +261,6 @@ export async function getListingById(actorId, listingId) {
     (rep) => rep.listingId === listing.id && rep.reporterId === actor.id
   );
 
-  // Determine who can be reported on this listing by actor
   let reportableTarget = null;
   if (isSeller) {
     const lockedOrCompleted =
@@ -310,6 +299,10 @@ export async function getListingById(actorId, listingId) {
 
 export async function getMyHistory(actorId) {
   const db = readDb();
+  if (reconcileExpiredLocks(db)) {
+    writeDb(db);
+  }
+
   const actor = db.users.find((u) => u.id === actorId);
   if (!actor) {
     return { ok: false, data: null, error: 'Sign in required.' };
