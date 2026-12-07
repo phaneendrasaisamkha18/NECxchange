@@ -1,0 +1,106 @@
+/**
+ * @file Backend unit tests covering env validation, sanitization, image magic bytes, LRU cache, and min-heap.
+ * @description Verifies OWASP input defenses, redaction, O(1) cache eviction, and O(log N) expiry scheduling.
+ * @module @necxchange/backend/tests/unit/securityAndCache
+ */
+
+import { LOCK_TIMEOUT_MS, sanitizeCsvCell } from '@necxchange/shared';
+import { describe, expect, it } from 'vitest';
+import { createLruTtlCache } from '../../src/cache/lruTtlCache.js';
+import { loadEnv } from '../../src/config/env.js';
+import { createMinHeap } from '../../src/scheduler/minHeap.js';
+import { createClock } from '../../src/utils/clock.js';
+import { validateImageDataUrl } from '../../src/utils/imageSignature.js';
+import { redactLogFields } from '../../src/utils/logger.js';
+import { sanitizePlainText } from '../../src/utils/sanitize.js';
+import { safeCompareSecrets } from '../../src/utils/timingSafe.js';
+
+describe('Backend security & efficiency primitives', () => {
+  it('fails fast on insecure production env defaults', () => {
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'replace-with-32-plus-char-random-hex-secret',
+        CORS_ORIGIN: 'https://necxchange.vercel.app',
+        ADMIN_PIN: '9481',
+      })
+    ).toThrow(/JWT_SECRET/);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        CORS_ORIGIN: '*',
+        ADMIN_PIN: '9481',
+      })
+    ).toThrow(/CORS_ORIGIN/);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        CORS_ORIGIN: 'https://necxchange.vercel.app',
+        ADMIN_PIN: '2026',
+      })
+    ).toThrow(/ADMIN_PIN/);
+  });
+
+  it('strips HTML tags, XSS payloads, and neutralizes CSV formula prefixes', () => {
+    expect(sanitizePlainText('<script>alert(1)</script>Casio <b>fx-991</b>')).toBe('Casio fx-991');
+    expect(sanitizeCsvCell('=CMD("calc")')).toBe('\'=CMD("calc")');
+    expect(sanitizeCsvCell('+SUM(A1:A2)')).toBe('\'+SUM(A1:A2)');
+    expect(sanitizeCsvCell('23NEC0000412')).toBe('23NEC0000412');
+  });
+
+  it('validates real PNG magic bytes and blocks SVG or script polyglots', () => {
+    const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+    const validUrl = `data:image/png;base64,${validPng.toString('base64')}`;
+    expect(validateImageDataUrl(validUrl)).toBe(validUrl);
+
+    const svgData = 'data:image/svg+xml;base64,PHN2Zy8+';
+    expect(() => validateImageDataUrl(svgData)).toThrow(/JPEG, PNG, or WebP/);
+
+    const polyglotPng = Buffer.concat([validPng, Buffer.from('<script>alert(1)</script>')]);
+    const polyglotUrl = `data:image/png;base64,${polyglotPng.toString('base64')}`;
+    expect(() => validateImageDataUrl(polyglotUrl)).toThrow(/signature verification/);
+  });
+
+  it('redacts sensitive secrets in logs and compares secrets in constant time', () => {
+    const masked = redactLogFields({
+      requestId: 'r1',
+      passkey: 'nec123',
+      nested: { otpCode: '4829', token: 'jwt-val', safe: 'ok' },
+    });
+    expect(masked.passkey).toBe('[REDACTED]');
+    expect(masked.nested.otpCode).toBe('[REDACTED]');
+    expect(masked.nested.token).toBe('[REDACTED]');
+    expect(masked.nested.safe).toBe('ok');
+
+    expect(safeCompareSecrets('2026', '2026')).toBe(true);
+    expect(safeCompareSecrets('2026', '2025')).toBe(false);
+    expect(safeCompareSecrets('2026', '20260')).toBe(false);
+  });
+
+  it('enforces bounded LRU eviction, TTL expiry, tag invalidation, and min-heap order', () => {
+    const clock = createClock(1000000);
+    const cache = createLruTtlCache({ maxEntries: 2, defaultTtlMs: 5000, clock });
+    cache.set('k1', 'v1', { tags: ['listings'] });
+    cache.set('k2', 'v2', { tags: ['listings'] });
+    expect(cache.get('k1')).toBe('v1');
+    cache.set('k3', 'v3', { tags: ['stats'] });
+    expect(cache.get('k2')).toBeNull();
+    expect(cache.get('k1')).toBe('v1');
+
+    clock.advanceMs(6000);
+    expect(cache.get('k1')).toBeNull();
+    expect(cache.invalidateTag('stats')).toBe(1);
+
+    const heap = createMinHeap();
+    heap.push({ id: 'b', kind: 'lock', expiresAtMs: 500 + LOCK_TIMEOUT_MS });
+    heap.push({ id: 'a', kind: 'lock', expiresAtMs: 100 + LOCK_TIMEOUT_MS });
+    heap.push({ id: 'c', kind: 'lock', expiresAtMs: 300 + LOCK_TIMEOUT_MS });
+    expect(heap.pop().id).toBe('a');
+    expect(heap.pop().id).toBe('c');
+    expect(heap.pop().id).toBe('b');
+  });
+});

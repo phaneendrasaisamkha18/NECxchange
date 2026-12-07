@@ -1,0 +1,87 @@
+/**
+ * @file HTTP controllers for listings, history, notifications, FIFO queue actions, and OTP handover.
+ * @description Validates path + body composites cleanly and formats standard JSON envelopes.
+ * @module @necxchange/backend/controllers/listingController
+ */
+
+import { inspectionSchema, requestItemSchema, verifyOtpSchema } from '@necxchange/shared';
+import { HTTP_BAD_REQUEST, HTTP_CREATED, HTTP_OK } from '../config/constants.js';
+
+function okJson(res, data, status = HTTP_OK) {
+  res.status(status).json({ ok: true, data, error: null });
+}
+
+function badRequest(res, error) {
+  res.status(HTTP_BAD_REQUEST).json({ ok: false, data: null, error });
+}
+
+function wrapAsync(fn) {
+  return function asyncController(req, res, next) {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+}
+
+function buildCatalogHandlers(listingService, adminGuard) {
+  return {
+    list: (req, res) => okJson(res, listingService.getListings({ actor: req.user, filters: req.validatedQuery, adminVerified: adminGuard.isAdminRequest(req) })),
+    create: wrapAsync(async (req, res) => okJson(res, await listingService.createListing(req.user, req.validatedBody), HTTP_CREATED)),
+    getById: (req, res) => okJson(res, listingService.getListingById({ listingId: req.params.id, actor: req.user, adminVerified: adminGuard.isAdminRequest(req) })),
+    history: (req, res) => okJson(res, listingService.getMyHistory(req.user)),
+    notifications: (req, res) => okJson(res, listingService.getNotifications(req.user)),
+    markRead: wrapAsync(async (req, res) => okJson(res, await listingService.markNotificationRead(req.user, req.params.id))),
+  };
+}
+
+function handlePostInspection(queueService) {
+  return wrapAsync(async (req, res) => {
+    const parsed = inspectionSchema.safeParse({ listingId: req.params.id, matchesPhoto: req.body?.matchesPhoto, working: req.body?.working, noDamage: req.body?.noDamage });
+    if (!parsed.success) {
+      badRequest(res, 'Confirm all three checks (matches photo, working, and no damage).');
+      return;
+    }
+    okJson(res, await queueService.submitInspection(req.user, parsed.data));
+  });
+}
+
+function handlePostVerifyOtp(queueService) {
+  return wrapAsync(async (req, res) => {
+    const parsed = verifyOtpSchema.safeParse({ listingId: req.params.id, otp: req.body?.otp });
+    if (!parsed.success) {
+      badRequest(res, parsed.error.issues[0]?.message || 'Enter the 4-digit OTP.');
+      return;
+    }
+    okJson(res, await queueService.verifyOtp(req.user, parsed.data));
+  });
+}
+
+function buildQueueHandlers(queueService) {
+  return {
+    requestItem: wrapAsync(async (req, res) => {
+      const parsed = requestItemSchema.safeParse({ listingId: req.params.id, verificationId: req.body?.verificationId });
+      if (!parsed.success) {
+        badRequest(res, parsed.error.issues[0]?.message || 'Invalid verification ID.');
+        return;
+      }
+      okJson(res, await queueService.requestItem(req.user, parsed.data), HTTP_CREATED);
+    }),
+    cancelRequest: wrapAsync(async (req, res) => okJson(res, await queueService.cancelRequest(req.user, { listingId: req.params.id, requestId: req.params.reqId }))),
+    acceptRequest: wrapAsync(async (req, res) => okJson(res, await queueService.acceptRequest(req.user, { listingId: req.params.id, requestId: req.params.reqId }))),
+    rejectNoShow: wrapAsync(async (req, res) => okJson(res, await queueService.rejectNoShow(req.user, { listingId: req.params.id, requestId: req.params.reqId }))),
+    submitInspection: handlePostInspection(queueService),
+    sendOtp: wrapAsync(async (req, res) => okJson(res, await queueService.sendOtp(req.user, { listingId: req.params.id }))),
+    verifyOtp: handlePostVerifyOtp(queueService),
+  };
+}
+
+/**
+ * Create listing and FIFO queue HTTP controller handlers.
+ *
+ * @param {{ listingService: object, queueService: object, adminGuard: object }} deps - Services and admin guard.
+ * @returns {object} Controller handler map.
+ */
+export function createListingController({ listingService, queueService, adminGuard }) {
+  return {
+    ...buildCatalogHandlers(listingService, adminGuard),
+    ...buildQueueHandlers(queueService),
+  };
+}
