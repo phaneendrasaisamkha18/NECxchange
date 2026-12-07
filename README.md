@@ -1,77 +1,138 @@
-# NECxchange
+# NECxchange — Verified Campus Academic Gear Exchange & Safety Portal
 
-**Peer-to-Peer Academic Gear Exchange & Faculty Anti-Ragging Governance Platform**  
-Built for **Narayana Engineering College (NEC), Nellore** | `PromptWars x Narayana! 2026` | `Theme 12: Open Innovation`
+Peer-to-peer academic gear exchange and anti-ragging governance platform eliminating equipment waste and student shortages across **Narayana Engineering College (NEC), Nellore** (`PromptWars x Narayana! 2026` · `Theme 12: Open Innovation`).
 
----
+- **Live Deployment:** https://necxchange.vercel.app
+- **Documentation:** [Architecture](docs/ARCHITECTURE.md) | [API Reference](docs/API.md) | [Security Controls](docs/SECURITY.md) | [Testing & Benchmarks](docs/TESTING.md) | [Audit Remediation](docs/AUDIT.md) | [Decisions Log](docs/DECISIONS.md) | [Requirements Traceability](docs/TRACEABILITY.md)
 
-## 1. Problem Statement & Core Architecture
+## Chosen Vertical
 
-**Problem Statement:** _"Prevent academic gear waste and student shortages across NEC by passing unused equipment between students."_
+Across NEC Nellore's **7 academic departments** (`CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, `Mechanical`), `2nd`–`4th` year students accumulate working lab and drawing gear—mini-drafters, cotton lab aprons, exam-approved scientific calculators, and engineering textbooks—that sit unused after coursework finishes, while incoming `1st`-year and junior students struggle with high semester-start costs and local stock shortages.
 
-NECxchange circulates verified academic equipment (`drafters`, `lab aprons`, `scientific calculators`, engineering textbooks, and general campus gear) safely between senior and junior students across NEC through:
+Generic classifieds and ad-hoc chat groups break down on campus for three structural reasons:
 
-- **Zero-Rupee Donation Box & Fair Campus Resale:** Encourages zero-cost peer donations (`Rs. 0` prioritized first in advisor recommendations) alongside affordable student-to-student handovers inside isolated `Male` and `Female` campus portals.
-- **Unrestricted Senior Publishing (`Sell/Donate`):** `2nd`–`4th` year seniors list any academic item freely without a restrictive category select box; canonical tags (`drafter`, `lab apron`, `scientific calculator`, `books`, `other`) are inferred automatically from item text for Impact Hub metrics and Advisor shortage detection.
-- **Campus Gear Advisor & Impact Hub:** Maps department/semester gear shortages across all `7` NEC branches (`CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, `Mechanical`), surfaces `Rs. 0` donations first, prompts graduating buyers/donors to pass items onward (`pass-it-on`), and tracks **Estimated Money Saved (`Rs.`)** plus **Reused by Category**.
-- **Safety-First Governance:** Enforces roster-verified registration, Hall Ticket locking for sellers, FIFO `#1` buyer locking (capped at `2` active requests per student), `48`-hour lock timeout auto-release, dual `3`-point physical inspection prior to `4`-digit OTP verification, `3`-strike wrong-OTP 7-day blocks, **"Need help"** instant escalation to Faculty Case Files (`/admin/cases/:reportId`), mandatory written faculty notes, and 2-month suspension enforcement.
+- **Zero Institutional Accountability:** Anonymous off-campus listings invite bait-and-switch pricing, no-shows, and unverified student identities.
+- **No Anti-Ragging or Portal Controls:** Off-platform handovers expose juniors to off-campus meet-up pressure without faculty audit trails or gender-isolated portals.
+- **Lost Institutional Reuse Visibility:** Colleges have no measurable tracking of zero-rupee senior donations (`₹0`), branch-level shortages, or total rupee savings retained within campus.
 
----
+## Approach and Logic
 
-## 2. Monorepo Structure
+NECxchange shares one deterministic rule engine (`@necxchange/shared`) across a hardened Express API (`@necxchange/backend`) and a React 18 SPA (`@necxchange/frontend`) with automatic `localStorage` fallback when deployed as a static frontend.
+
+### System Architecture
+
+```mermaid
+flowchart TB
+  UI["React 18 + Vite + Tailwind SPA (360px-1440px, WCAG 2.1 AA)"]
+  Adapter["Dual-Mode Service Facade (frontend/src/services/index.js)"]
+  Fallback["Offline localStorage Engine (frontend/src/services/local/)"]
+  Shared["Shared Pure Domain Engine & Zod Schemas (@necxchange/shared)"]
+  API["Node.js + Express REST API (Helmet, CORS, JWT, Rate Limiters)"]
+  Cache["Bounded LRU + TTL Cache & O(1) Map/Set Indexes"]
+  Sweeper["Binary Min-Heap Expiry Sweeper (48h Lock / 10m OTP)"]
+  Store["Serialized Write Mutex + Atomic JSON Persistence"]
+
+  UI --> Adapter
+  Adapter -- "Probes /api/health (VITE_API_BASE_URL)" --> API
+  Adapter -- "Seamless offline fallback" --> Fallback
+  Fallback --> Shared
+  API --> Shared
+  API --> Cache
+  Cache --> Store
+  API --> Sweeper
+  Sweeper --> Store
+```
+
+### Feature-to-Problem Traceability Matrix
+
+| Feature                                     | Academic Waste / Shortage Problem Solved                                                                                                                                                                                                                                                       | Implementation                                                                                                                                                               |
+| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Unrestricted Free-Text Item Listing**     | Lets `2nd`–`4th` year seniors list any campus equipment without restrictive dropdown friction; `inferCategoryTag` derives `drafter`, `lab apron`, `scientific calculator`, `books`, or `other` automatically from title/description for search & KPIs.                                         | [category.js](shared/src/rules/category.js), [SellScreen.jsx](frontend/src/ui/screens/SellScreen.jsx), [listingService.js](backend/src/services/listingService.js)           |
+| **`₹0` Donation Box vs. Fair Resale**       | Prioritizes zero-cost senior gear transfers (`mode: 'Donate'`, `price: 0`) while capping structured affordable student resale clearly under retail cost.                                                                                                                                       | [advisor.js](shared/src/rules/advisor.js), [BrowseScreen.jsx](frontend/src/ui/screens/BrowseScreen.jsx)                                                                      |
+| **Campus Gear Advisor & Pass-It-On Nudges** | Aggregates live open stock vs. FIFO queue demand per branch/semester, ranks `₹0` donations before lowest resale, and prompts graduating students/past recipients to pass gear onward.                                                                                                          | [advisor.js](shared/src/rules/advisor.js), [advisorService.js](backend/src/services/advisorService.js), [AssistantScreen.jsx](frontend/src/ui/screens/AssistantScreen.jsx)   |
+| **`/hub` Campus Reuse Impact KPIs**         | Quantifies circular reuse via exact formulas: `totalReused = itemsSold + itemsDonated`; `estimatedMoneySaved = sum(max(0, baseRetail - paidPrice))` over completed listings (`baseRetail = originalPrice > 0 ? originalPrice : categoryBaseline`); `reusedByCategory` across all 5 categories. | [impact.js](shared/src/rules/impact.js), [reportQueries.js](backend/src/services/reportQueries.js), [HubScreen.jsx](frontend/src/ui/screens/HubScreen.jsx)                   |
+| **Male / Female Portal Isolation**          | Enforces strict server and client repository segregation (`viewer.gender === listing.sellerGender`) and masks contact/room/OTP fields until lock `#1`.                                                                                                                                         | [constants.js](shared/src/constants.js), [listingProjections.js](backend/src/services/listingProjections.js)                                                                 |
+| **Faculty Anti-Ragging & Safety Portal**    | Captures `High`/`Medium` urgency reason codes, freezes order/queue evidence at report time, requires written faculty resolution/ban notes, and enforces 2-month suspensions on login and active JWTs.                                                                                          | [urgency.js](shared/src/rules/urgency.js), [reportService.js](backend/src/services/reportService.js), [AdminPortalScreen.jsx](frontend/src/ui/screens/AdminPortalScreen.jsx) |
+
+## How the Solution Works
+
+### End-to-End Handover & Safety Workflow
+
+```mermaid
+flowchart TD
+  Start["NEC Roster-Verified Sign-Up (Reg'd ID locks Gender, Year, Branch)"] --> Sell["Senior Lists Gear (2nd-4th Year, Hall Ticket Lock, Free-Text Auto-Tag)"]
+  Sell --> Queue["Student Joins FIFO Queue (Max 2 Active Requests, Gender Isolated)"]
+  Queue --> Lock["Seller Accepts #1 -> Fixed/Locked (Meet-up Spot & Contact Revealed)"]
+  Lock --> Timeout{"No Handover in 48h?"}
+  Timeout -- "Yes (No Buyer Penalty)" --> PromoteTimeout["Auto-Release Lock -> Promote #2 + Audit Log"]
+  Timeout -- "No" --> Inspect["Dual 3-Point Inspection (Matches Photo, Working, No Damage)"]
+  Lock --> Help["Need Help Button"]
+  Help --> CaseFile["Open High-Urgency Faculty Case File (Frozen Evidence Snapshot)"]
+  CaseFile --> FacultyAction["Mandatory Written Note -> Resolve or 2-Month Suspension"]
+  Inspect --> OTP["Seller Sends 4-Digit OTP (10-Min TTL, Visible Only to Buyer #1)"]
+  OTP --> Verify{"Seller Submits OTP"}
+  Verify -- "Match (Timing-Safe)" --> Done["Marked Sold / Donated -> Updates /hub Impact Savings"]
+  Verify -- "3 Wrong Attempts" --> Strike["7-Day Buyer Block + Wrong-OTP Flag -> Promote #2"]
+```
+
+### Monorepo Layout
 
 ```text
 NECxchange/
-├── shared/       # Shared constants, Zod schemas, formatting & pure business rules (@necxchange/shared)
-├── backend/      # Hardened Express REST API, O(1) indexed store, Min-Heap sweeper, LRU+TTL cache (@necxchange/backend)
-├── frontend/     # Code-split React 18 + Vite + Tailwind SPA with automatic offline localStorage fallback
-├── e2e/          # Full-stack Playwright E2E, @axe-core/playwright WCAG 2.1 AA & responsive checks
-├── scripts/      # Automated gates: setup, style/token guard, secret scanner, bundle budget, 10k benchmark, verify
-└── docs/         # ARCHITECTURE.md, API.md, SECURITY.md, TESTING.md, TRACEABILITY.md, AUDIT.md, DECISIONS.md
+├── shared/          # @necxchange/shared: domain constants, Zod schemas, pure rules, shared seed builders
+├── backend/         # @necxchange/backend: Express REST API, O(1) Map indexes, Min-Heap sweeper, LRU+TTL cache
+├── frontend/        # @necxchange/frontend: React 18 + Vite + Tailwind SPA with dual API/localStorage adapter
+├── e2e/             # Full-stack Playwright E2E, @axe-core/playwright WCAG 2.1 AA, responsive 360px/1440px checks
+├── scripts/         # Automated CI/local gates: setup, dev, check-style, check-secrets, check-bundle, bench, verify
+└── docs/            # Engineering reference docs (ARCHITECTURE, API, SECURITY, TESTING, DECISIONS, AUDIT, TRACEABILITY) + screenshots/
 ```
 
----
+### REST API Surface Summary
 
-## 3. Setup, Local Run & Verification Commands
+Every endpoint returns a normalized `{ ok, data, error }` JSON envelope; full request/response contracts live in [docs/API.md](docs/API.md).
 
-### Prerequisites
+| Domain                           | Endpoints                                                                                                                                                                                                                                                                                                                      | Auth & Guardrails                                                                                          |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------- |
+| **Health & Telemetry**           | `GET /api/health`, `GET /api/ready`                                                                                                                                                                                                                                                                                            | Public readiness & LRU cache metrics                                                                       |
+| **Auth, Roster & Reset**         | `POST /api/auth/signup`, `POST /api/auth/login`, `GET /api/auth/me`, `POST /api/auth/logout`, `GET /api/auth/demo-users`, `POST /api/auth/demo-switch`, `GET /api/auth/roster/:regId`, `GET/POST /api/auth/roster`, `POST /api/auth/reset/{request,verify,complete}`, `POST /api/admin/{unlock,lock}`                          | Salted `scrypt`, `timingSafeEqual`, `authLimiter`, `otpLimiter`, `requireAdmin` for CSV upload             |
+| **Listings, Queues & OTP**       | `GET/POST /api/listings`, `GET /api/listings/:id`, `GET /api/history`, `GET /api/notifications`, `POST /api/notifications/:id/read`, `POST /api/listings/:id/request`, `POST /api/listings/:id/requests/:reqId/{cancel,accept,reject-noshow}`, `POST /api/listings/:id/inspection`, `POST /api/listings/:id/otp/{send,verify}` | Gender portal check, permanent seller Hall Ticket lock, `writeLimiter`, `otpLimiter`, dual inspection gate |
+| **Governance, Impact & Advisor** | `POST /api/reports`, `POST /api/reports/need-help`, `GET /api/stats`, `POST /api/advisor/query`, `GET /api/admin/{reports,flags,audit}`, `GET /api/admin/cases/:reportId`, `POST /api/admin/cases/:reportId/resolve`, `POST /api/admin/users/:userId/suspend`, `POST /api/admin/sweep-locks`, `POST /api/demo/reset`           | Evidence snapshotting, mandatory non-empty faculty notes, 2-month account & JWT revocation                 |
 
-- Node.js `>= 20` (`.nvmrc` pinned to `24`) and npm `>= 10`.
+### Security & Performance Engineering
 
-### First-Time Setup & Full-Stack Dev
+- **OWASP Top 10 Hardening ([docs/SECURITY.md](docs/SECURITY.md)):** Salted `scrypt` passkey hashing (`crypto.scryptSync` + `crypto.timingSafeEqual`), distinct HS256 student (`8h`) and faculty (`4h`) JWTs verified by `requireAuth`/`requireAdmin`, fail-fast production secret/PIN/CORS validation in [env.js](backend/src/config/env.js), strict Zod schemas, `sanitize-html` stripping, Helmet headers, strict CORS allowlists, tiered `express-rate-limit` (`HTTP 429` verified), ESLint `security/*` + `no-unsanitized`, zero tracked secrets (`check:secrets`), and `0` High/Critical production vulnerabilities (`npm audit`).
+- **$O(1)$ Indexing, Caching & Bundle Budgets ([docs/TESTING.md](docs/TESTING.md)):** Secondary `Map`/`Set` indexes (`indexes.js`), bounded tag-invalidated LRU+TTL read cache (`lruTtlCache.js`), binary Min-Heap `O(log n)` lock/OTP expiry sweeper (`expirySweeper.js`), and route code-splitting produce a **`138.10 KB` gzip** initial JS entry chunk (`37` chunks total) and **`4.24 ms` p95** browse latency / **`0.25 ms`** sweep latency at `10,000` listings and `5,000` students (`npm run bench`).
+
+### Quickstart, Environment Variables & Verification Gate
+
+- **Prerequisites:** Node.js `>= 20` (`.nvmrc` pinned to `24`) and npm `>= 10`.
 
 ```bash
 npm install
-npm run setup        # Generates safe local .env defaults when absent (never commits secrets)
-npm run dev          # Starts Express API (:4000) + Vite frontend (:5173) concurrently
+npm run setup        # Creates safe default backend/.env and frontend/.env if absent
+npm run dev          # Starts Express API (:4000) + Vite SPA (:5173) concurrently
 ```
 
-### Individual & Full Quality Gate Commands
+| Variable                                           | Workspace  | Purpose & Safe Behavior                                                                                                |
+| -------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `PORT` / `CORS_ORIGIN`                             | `backend`  | API listen port (default `4000`) and allowed frontend origins (`*` blocked in production)                              |
+| `JWT_SECRET` / `ADMIN_PIN`                         | `backend`  | Signing key (`>= 32` chars) & Faculty PIN; production boot fails if default `2026` or placeholder secret is used       |
+| `DATA_DIR` / `LOG_DIR`                             | `backend`  | Atomic JSON state directory (`:memory:` in tests) and structured rotating log folder                                   |
+| `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS` | `backend`  | Express rate-limiter window (`900000` ms) and request ceiling (`300`)                                                  |
+| `VITE_API_BASE_URL`                                | `frontend` | Express API base URL (`http://localhost:4000/api`); leave unset on Vercel for automatic standalone `localStorage` mode |
 
-```bash
-npm run format           # Prettier + Tailwind CSS class sorting across monorepo
-npm run lint             # ESLint across shared, backend, frontend, e2e, and scripts
-npm run check:style      # Blocks emojis, forbidden palettes/gradients, banned AI icons, and banned prose
-npm run check:secrets    # Scans repository files for leaked credentials or tracked .env files
-npm run quality:unused   # Knip dead-file, unused-dependency & unused-export check
-npm run quality:cycles   # Madge circular dependency detector
-npm run build            # Workspace build (shared + Vite production bundle)
-npm run check:bundle     # Enforces entry gzip <= 200 KB and lazy chunk gzip <= 80 KB
-npm run test:coverage    # Vitest unit, security, concurrency & API integration tests (>=80% lines/stmts)
-npm run test:e2e         # Full-stack Playwright E2E + Axe WCAG 2.1 AA + 360px/1440px overflow suite
-npm run bench            # 10,000-listing / 5,000-student browse & Min-Heap sweep benchmark
-npm run audit            # npm audit --omit=dev --audit-level=high
-npm run verify           # Complete sequential release gate across every check above
-```
+- **Verification Commands:** Run `npm run verify` to execute all release gates sequentially (`format:check`, `lint`, `check:style`, `quality:cycles`, `quality:unused`, `check:secrets`, `build`, `check:bundle`, `test:coverage`, `audit`, `test:e2e`), plus `npm run bench` for 10k-scale latency validation (`34/34` Vitest tests, `80.43%` lines / `80.46%` stmts, `5/5` Playwright specs + `0` `@axe-core/playwright` WCAG 2.1 AA violations).
+- **Demo Credentials (Development / Seed Mode):** All 8 pre-verified campus demo accounts share passkey `nec123` (e.g., `22NEC0000501` Karthik Reddy — 3rd Yr CSE Male; `24NEC0004201` Sai Charan — 1st Yr AIML Male; `21NEC0000405` Divya Lakshmi — 4th Yr ECE Female; `24NEC0004302` Ananya Sharma — 1st Yr AI Female). Faculty Admin demo PIN in non-production environments is `2026`.
 
----
+### Deployment Model
 
-## 4. Engineering Documentation Index
+- **Static SPA on Vercel ([vercel.json](vercel.json)):** Deploys `frontend/dist` with catch-all SPA routing (`/(.*) -> /index.html`). Because `VITE_API_BASE_URL` is omitted by default in static frontend builds, the production preview works standalone offline via `localStorage` fallback (`frontend/src/services/local/`).
+- **Full-Stack Production:** Deploy `@necxchange/backend` (`npm run start`) with strong `JWT_SECRET`, non-default `ADMIN_PIN`, and explicit `CORS_ORIGIN`, and set `VITE_API_BASE_URL` in the frontend environment to enable live multi-user persistence.
 
-- [Architecture & Data Flow](docs/ARCHITECTURE.md)
-- [REST API Reference](docs/API.md)
-- [OWASP Security Controls](docs/SECURITY.md)
-- [Testing, Coverage & Benchmark Report](docs/TESTING.md)
-- [Requirements & Scorecard Traceability](docs/TRACEABILITY.md)
-- [Baseline Audit & Remediation Log](docs/AUDIT.md)
-- [Autonomous Technical Decisions](docs/DECISIONS.md)
+## Assumptions Made
+
+- **Institutional Roster Ownership:** Faculty administrators control portal onboarding by maintaining and uploading the official NEC student CSV (`Reg'd ID, Gender, Year, Branch`); students outside the active roster cannot register.
+- **Role & Eligibility Boundaries:** Only `2nd`, `3rd`, and `4th` year students may publish listings (locking one permanent Hall Ticket per seller account), while `1st`–`4th` year verified students may queue up to `2` active requests inside their matching gender portal (`Male` or `Female`).
+- **Campus-Only Daytime Meet-Ups:** Physical gear inspection and 4-digit OTP exchange are restricted to 4 NEC campus zones (`A-Block`, `B-Block`, `Canteen`, `Library`) and daytime class-break slots between `09:30 AM` and `05:00 PM`.
+- **Governance & Timeout Windows:** Locked `#1` buyer reservations expire automatically after `48` hours (`LOCK_TIMEOUT_HOURS`), verification OTPs remain valid for `10` minutes (`OTP_EXPIRY_MS`), `3` wrong OTP entries apply a `7`-day request block (`REQUEST_BLOCK_DAYS`), and confirmed misconduct enforces a `2`-month account suspension (`SUSPENSION_MONTHS`).
+- **Persistence Scope:** The single-node repository serializes mutations via an in-process async write mutex and atomic temp-file renames (`store.js`); horizontal multi-instance scaling assumes swapping `repository.js` onto a shared transactional database such as PostgreSQL.
