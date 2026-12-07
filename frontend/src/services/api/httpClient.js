@@ -9,9 +9,17 @@ import { readAdminToken, readApiToken } from '../storage';
 
 const RETRY_BACKOFF_FACTOR = 2;
 const HTTP_SERVER_ERR_START = 500;
-const RAW_BASE_URL = String(import.meta.env?.VITE_API_BASE_URL || '')
-  .trim()
-  .replace(/\/+$/, '');
+function normalizeApiBaseUrl(rawUrl) {
+  const cleaned = String(rawUrl || '')
+    .trim()
+    .replace(/\/+$/, '');
+  if (!cleaned) {
+    return '';
+  }
+  return cleaned.endsWith('/api') ? cleaned : `${cleaned}/api`;
+}
+
+const RAW_BASE_URL = normalizeApiBaseUrl(import.meta.env?.VITE_API_BASE_URL);
 
 const statusState = {
   hasBackend: Boolean(RAW_BASE_URL),

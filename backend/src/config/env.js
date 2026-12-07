@@ -12,12 +12,15 @@ const MIN_JWT_SECRET_LEN = 32;
 const DEFAULT_RATE_WINDOW_MS = 900000;
 const DEFAULT_RATE_MAX = 300;
 const DEFAULT_SEED_PIN = '2026';
+const DEFAULT_DEV_ORIGIN = 'http://localhost:5173';
+const DEFAULT_PROD_ORIGIN = 'https://necxchange.vercel.app';
 const PLACEHOLDER_SECRET_REGEX = /replace-with|changeme|dev-secret/i;
 
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
-  CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
+  CORS_ORIGIN: z.string().trim().min(1).default(`${DEFAULT_PROD_ORIGIN},${DEFAULT_DEV_ORIGIN}`),
+  ALLOWED_ORIGINS: z.string().trim().optional(),
   ADMIN_PIN: z.string().trim().min(4).default(DEFAULT_SEED_PIN),
   JWT_SECRET: z.string().trim().min(16).default('local-dev-only-jwt-secret-key-min-32-chars!!'),
   DATA_DIR: z.string().trim().min(1).default('./data'),
@@ -27,6 +30,10 @@ const envSchema = z.object({
   RATE_LIMIT_MAX_REQUESTS: z.coerce.number().int().positive().default(DEFAULT_RATE_MAX),
 });
 
+function resolveRawOrigins(cfg) {
+  return String(cfg.ALLOWED_ORIGINS || cfg.CORS_ORIGIN || '').trim();
+}
+
 function assertProductionSafety(cfg) {
   if (cfg.NODE_ENV !== 'production') {
     return;
@@ -34,12 +41,23 @@ function assertProductionSafety(cfg) {
   if (cfg.JWT_SECRET.length < MIN_JWT_SECRET_LEN || PLACEHOLDER_SECRET_REGEX.test(cfg.JWT_SECRET)) {
     throw new Error('FATAl: Production JWT_SECRET must be >= 32 characters and non-placeholder.');
   }
-  if (cfg.CORS_ORIGIN === '*') {
+  if (resolveRawOrigins(cfg) === '*') {
     throw new Error('FATAL: Production CORS_ORIGIN cannot be wildcard (*).');
   }
   if (cfg.ADMIN_PIN === DEFAULT_SEED_PIN) {
     throw new Error('FATAL: Production ADMIN_PIN must override the default demo PIN.');
   }
+}
+
+function buildAllowedOrigins(rawOriginString) {
+  const configured = rawOriginString
+    .split(',')
+    .map((origin) => origin.trim().replace(/\/+$/, ''))
+    .filter(Boolean);
+  if (configured.includes('*')) {
+    return ['*'];
+  }
+  return Array.from(new Set([...configured, DEFAULT_DEV_ORIGIN]));
 }
 
 /**
@@ -65,8 +83,6 @@ export function loadEnv(rawEnv = process.env) {
     IS_MEMORY: isMemoryStore,
     RESOLVED_DATA_DIR: isMemoryStore ? ':memory:' : path.resolve(cfg.DATA_DIR),
     RESOLVED_LOG_DIR: path.resolve(cfg.LOG_DIR),
-    ALLOWED_ORIGINS: cfg.CORS_ORIGIN.split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    ALLOWED_ORIGINS: buildAllowedOrigins(resolveRawOrigins(cfg)),
   };
 }

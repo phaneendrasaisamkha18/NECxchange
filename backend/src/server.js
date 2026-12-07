@@ -7,10 +7,12 @@
 import 'dotenv/config';
 import { createApp } from './app.js';
 
+const BIND_HOST = '0.0.0.0';
+
 async function startServer() {
   const { app, env, logger, close } = await createApp({ startSweeper: true });
-  const server = app.listen(env.PORT, () => {
-    logger.info('backend_listening', { port: env.PORT, nodeEnv: env.NODE_ENV });
+  const server = app.listen(env.PORT, BIND_HOST, () => {
+    logger.info('backend_listening', { host: BIND_HOST, port: env.PORT, nodeEnv: env.NODE_ENV });
   });
 
   function handleSignal(signal) {

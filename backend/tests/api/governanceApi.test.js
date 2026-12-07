@@ -256,4 +256,32 @@ describe('NECxchange REST API security & governance flows', () => {
     }
     expect(hit429).toBe(true);
   });
+
+  it('allows preflight OPTIONS and JSON requests from https://necxchange.vercel.app and localhost dev', async () => {
+    const { app } = await createApp({
+      rawEnv: {
+        NODE_ENV: 'production',
+        DATA_DIR: ':memory:',
+        ADMIN_PIN: '9481',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+      },
+      silentLogger: true,
+      startSweeper: false,
+    });
+    apps.push({ close: () => {} });
+
+    const preflightVercel = await request(app)
+      .options('/api/health')
+      .set('Origin', 'https://necxchange.vercel.app')
+      .set('Access-Control-Request-Method', 'POST');
+    expect(preflightVercel.status).toBe(204);
+    expect(preflightVercel.headers['access-control-allow-origin']).toBe(
+      'https://necxchange.vercel.app'
+    );
+
+    const devHealth = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
+    expect(devHealth.status).toBe(200);
+    expect(devHealth.headers['access-control-allow-origin']).toBe('http://localhost:5173');
+  });
 });

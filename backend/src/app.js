@@ -32,6 +32,7 @@ import { createLogger } from './utils/logger.js';
 
 const JSON_BODY_LIMIT = '700kb';
 const API_VERSION = '2.0.0';
+const OPTIONS_SUCCESS_STATUS = 204;
 
 function createCorsOptions(allowedOrigins) {
   return {
@@ -42,7 +43,8 @@ function createCorsOptions(allowedOrigins) {
       }
       callback(new Error(`Origin ${origin} not allowed by CORS policy.`));
     },
-    methods: ['GET', 'POST', 'OPTIONS'],
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+    optionsSuccessStatus: OPTIONS_SUCCESS_STATUS,
     allowedHeaders: [
       'Content-Type',
       'Authorization',
@@ -132,8 +134,13 @@ export async function createApp({
 } = {}) {
   const runtime = await initRuntimeDeps({ rawEnv, clock, silentLogger, startSweeper });
   const app = express();
-  app.use(helmet({ contentSecurityPolicy: true }));
-  app.use(cors(createCorsOptions(runtime.env.ALLOWED_ORIGINS)));
+  const corsMiddleware = cors(createCorsOptions(runtime.env.ALLOWED_ORIGINS));
+  app.set('trust proxy', 1);
+  app.use(
+    helmet({ contentSecurityPolicy: true, crossOriginResourcePolicy: { policy: 'cross-origin' } })
+  );
+  app.use(corsMiddleware);
+  app.options('*', corsMiddleware);
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(createRequestLoggerMiddleware(runtime.logger));
   mountApiRoutes(app, { ...runtime, clock, forceRateLimits });
