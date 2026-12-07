@@ -1,146 +1,138 @@
-import React from 'react';
+/**
+ * @file Accessible campus gear listing card with category tag, price, and FIFO queue summary.
+ * @description Renders lazy-loaded 320x200 imagery with explicit dimensions to prevent layout shift.
+ * @module @necxchange/frontend/ui/components/ListingCard
+ */
+
 import { Link } from 'react-router-dom';
-import {
-  ArrowRight,
-  Users,
-  Compass,
-  Shirt,
-  Calculator,
-  BookOpen,
-  Package,
-  MapPin,
-  Lock,
-} from 'lucide-react';
-import { Badge } from './Badge';
-import { formatCurrency, getCategoryLabel } from '../../lib/format';
+import { ArrowUpRight, Users } from 'lucide-react';
+import { CARD_IMG_HEIGHT, CARD_IMG_WIDTH } from '../../lib/constants.js';
+import { formatCurrency, getCategoryLabel } from '../../lib/format.js';
+import { Badge } from './Badge.jsx';
 
-const CATEGORY_ICONS = {
-  drafter: Compass,
-  'lab apron': Shirt,
-  'scientific calculator': Calculator,
-  books: BookOpen,
-  other: Package,
-};
+/**
+ * Formats active FIFO queue text cleanly.
+ * @param {number} count - Queue count value.
+ * @returns {string} Queue copy string.
+ */
+function formatQueueText(count) {
+  if (!count) {
+    return 'Queue open (#1 available)';
+  }
+  const noun = count === 1 ? 'student' : 'students';
+  return `${count} ${noun} waiting`;
+}
 
-export function ListingCard({ listing, queueCount = 0 }) {
-  const isDonate = listing.mode === 'Donate';
-  const isLocked = listing.status === 'Fixed/Locked';
-  const CatIcon = CATEGORY_ICONS[listing.category] || Package;
-  const savings =
-    listing.originalPrice > 0 && !isDonate && listing.originalPrice > listing.price
-      ? listing.originalPrice - listing.price
-      : 0;
+/**
+ * Computes listing card price copy and queue summary cleanly.
+ * @param {object} listing - Listing data object.
+ * @param {number} fallbackQueueCount - Explicit fallback queue count prop.
+ * @returns {object} Pre-resolved display attributes for the listing card.
+ */
+function buildCardMeta(listing, fallbackQueueCount) {
+  const count = Number.isFinite(listing.queueCount) ? listing.queueCount : fallbackQueueCount;
+  const isDonation = listing.mode === 'Donate' || Number(listing.price) === 0;
+  return {
+    priceLabel: isDonation ? '₹0 FREE' : formatCurrency(listing.price),
+    priceTone: isDonation ? 'text-emerald' : 'text-ink',
+    showOriginalPrice: !isDonation && listing.originalPrice > 0,
+    queueText: formatQueueText(count),
+    showStatusBadge: listing.status !== 'Available',
+  };
+}
+
+/**
+ * Renders the top media box with overlaid mode/status badges.
+ * @param {object} props - Listing record and badge visibility flag.
+ * @returns {JSX.Element} Media header element.
+ */
+function ListingCardMedia(props) {
+  const { listing, showStatusBadge } = props;
+  return (
+    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-hairline bg-paper">
+      <img
+        src={listing.photoDataUrl}
+        alt={listing.itemName}
+        width={CARD_IMG_WIDTH}
+        height={CARD_IMG_HEIGHT}
+        loading="lazy"
+        className="h-full w-full object-cover"
+      />
+      <div className="absolute left-3 top-3 flex items-center gap-1.5">
+        <Badge status={listing.mode} />
+        {showStatusBadge && <Badge status={listing.status} />}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Renders the card price, queue counter, and view call-to-action footer.
+ * @param {object} props - Listing record and resolved card metadata.
+ * @returns {JSX.Element} Card footer element.
+ */
+function ListingCardFooter(props) {
+  const { listing, meta } = props;
+  return (
+    <div className="space-y-2 border-t border-hairline pt-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className={`font-mono text-lg font-bold tabular-nums ${meta.priceTone}`}>
+          {meta.priceLabel}
+        </span>
+        {meta.showOriginalPrice && (
+          <span className="font-mono text-xs text-slate-muted line-through tabular-nums">
+            {formatCurrency(listing.originalPrice)}
+          </span>
+        )}
+      </div>
+      <div className="flex items-center justify-between gap-2 text-xs text-slate">
+        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+          <Users className="h-3.5 w-3.5 text-navy" strokeWidth={1.75} aria-hidden="true" />
+          <span>{meta.queueText}</span>
+        </span>
+        <span className="inline-flex items-center gap-0.5 font-semibold text-navy group-hover:text-teal">
+          View
+          <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Renders an interactive campus marketplace listing card linking to item details.
+ * @param {object} props - Listing record and optional active queue count.
+ * @returns {JSX.Element} Clickable listing card element.
+ */
+export function ListingCard(props) {
+  const { listing, queueCount = 0 } = props;
+  const meta = buildCardMeta(listing, queueCount);
 
   return (
     <Link
       to={`/item/${listing.id}`}
-      className="card-interactive group flex flex-col overflow-hidden transition-all duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+      data-testid={`listing-card-${listing.id}`}
+      className="group flex flex-col overflow-hidden rounded-xl border border-hairline bg-white shadow-sm transition-colors hover:border-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
     >
-      <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-hairline bg-paper">
-        <img
-          src={listing.photoDataUrl}
-          alt={listing.itemName}
-          className="h-full w-full object-cover"
-          loading="lazy"
-        />
-        <div className="absolute left-2.5 top-2.5">
-          <span className="inline-flex items-center rounded border border-navy bg-white px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wider text-navy">
-            {listing.sellerBranch}
-          </span>
-        </div>
-        <div className="absolute right-2.5 top-2.5">
-          <Badge status={listing.status} />
-        </div>
-      </div>
-
+      <ListingCardMedia listing={listing} showStatusBadge={meta.showStatusBadge} />
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate">
-            <span className="inline-flex items-center gap-1 uppercase tracking-wider text-navy">
-              <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-mono text-xs font-medium uppercase tracking-wider text-teal">
               {getCategoryLabel(listing.category)}
             </span>
-            <span className="font-mono text-xs uppercase text-slate">
-              {listing.sellerYear} YR SENIOR
+            <span className="font-mono text-xs text-slate">
+              {listing.sellerBranch} · {listing.sellerYear} Yr
             </span>
           </div>
           <h3 className="line-clamp-2 font-serif text-lg font-semibold leading-snug text-ink group-hover:text-teal">
             {listing.itemName}
           </h3>
+          {listing.advisorReason && (
+            <p className="line-clamp-1 text-xs font-medium text-navy">{listing.advisorReason}</p>
+          )}
         </div>
-
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 rounded-lg border border-hairline bg-paper p-2.5 text-sm">
-            <div className="min-w-0">
-              <div className="font-mono text-xs uppercase tracking-wider text-slate">
-                Branch &amp; Usage
-              </div>
-              <div className="mt-0.5 truncate font-semibold text-ink">
-                {listing.sellerBranch} · {listing.usage}
-              </div>
-            </div>
-            <div className="min-w-0">
-              <div className="font-mono text-xs uppercase tracking-wider text-slate">
-                Meet-up Spot
-              </div>
-              <div className="mt-0.5 inline-flex max-w-full items-center gap-1 truncate font-medium text-ink">
-                <MapPin
-                  className="h-3.5 w-3.5 shrink-0 text-teal"
-                  strokeWidth={1.75}
-                  aria-hidden="true"
-                />
-                <span className="truncate">{listing.meetUpSpot || 'Campus Spot (On Lock)'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-baseline gap-2 tabular-nums">
-              {isDonate ? (
-                <span className="inline-flex items-center rounded border border-emerald bg-emerald-tint px-2 py-0.5 font-mono text-xs font-medium text-emerald">
-                  ₹0 FREE
-                </span>
-              ) : (
-                <>
-                  <span className="font-mono text-lg font-medium text-ink">
-                    {formatCurrency(listing.price)}
-                  </span>
-                  {listing.originalPrice > 0 && (
-                    <span className="font-mono text-sm text-slate-muted line-through">
-                      {formatCurrency(listing.originalPrice)}
-                    </span>
-                  )}
-                </>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              {!isDonate && savings > 0 && (
-                <span className="rounded border border-emerald bg-emerald-tint px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums text-emerald">
-                  SAVE {formatCurrency(savings)}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1 rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-slate">
-                <Users className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                {queueCount} IN QUEUE
-              </span>
-            </div>
-          </div>
-
-          <div className="pt-1">
-            {isLocked ? (
-              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rule-strong bg-paper px-3 py-2 text-sm font-semibold text-slate">
-                <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>Locked — View Queue Status</span>
-              </span>
-            ) : (
-              <span className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-navy bg-navy px-3 py-2 text-sm font-semibold text-white group-hover:bg-navy-hover">
-                <span>Request Item</span>
-                <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </span>
-            )}
-          </div>
-        </div>
+        <ListingCardFooter listing={listing} meta={meta} />
       </div>
     </Link>
   );

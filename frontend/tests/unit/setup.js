@@ -8,11 +8,11 @@ function createStorageMock() {
       store = new Map();
     },
     getItem(key) {
-      const k = String(key);
-      return store.has(k) ? store.get(k) : null;
+      const safeKey = String(key);
+      return store.has(safeKey) ? store.get(safeKey) : null;
     },
     key(index) {
-      return Array.from(store.keys())[index] ?? null;
+      return Array.from(store.keys()).at(index) ?? null;
     },
     removeItem(key) {
       store.delete(String(key));

@@ -1,80 +1,72 @@
-export function normalizeRegId(value) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, '')
-    .slice(0, 12);
-}
+/**
+ * @file Browser display formatters bridging `@necxchange/shared` with `en-IN` locale dates.
+ * @description Formats Registration IDs, dates, currencies, countdowns, and category labels.
+ * @module @necxchange/frontend/lib/format
+ */
 
-export function normalizeHallTicket(value) {
-  return String(value || '')
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9-]/g, '');
-}
+import {
+  addDaysIso,
+  addMonthsIso,
+  formatCountdown,
+  formatCurrency,
+  getCategoryLabel,
+  inferCategoryTag,
+  normalizeHallTicket,
+  normalizePhone,
+  normalizeRegId,
+} from '@necxchange/shared';
 
-export function normalizePhone(value) {
-  return String(value || '')
-    .replace(/\D/g, '')
-    .slice(0, 10);
-}
+export {
+  addDaysIso,
+  addMonthsIso,
+  formatCountdown,
+  formatCurrency,
+  getCategoryLabel,
+  inferCategoryTag,
+  normalizeHallTicket,
+  normalizePhone,
+  normalizeRegId,
+};
 
-export function formatCurrency(amount) {
-  const num = Number(amount || 0);
-  if (num <= 0) return 'Free';
-  return `Rs. ${num.toLocaleString('en-IN')}`;
-}
-
+/**
+ * Format an ISO-8601 timestamp into short Indian English calendar date (`07 Dec 2026`).
+ *
+ * @param {string|null|undefined} isoString - ISO-8601 date string.
+ * @returns {string} Formatted date string or dash fallback.
+ */
 export function formatDate(isoString) {
-  if (!isoString) return '-';
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleDateString('en-IN', {
+  if (!isoString) {
+    return '-';
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return '-';
+  }
+  return date.toLocaleDateString('en-IN', {
     day: '2-digit',
     month: 'short',
     year: 'numeric',
   });
 }
 
+/**
+ * Format an ISO-8601 timestamp into short date plus 12-hour clock (`07 Dec, 06:15 pm`).
+ *
+ * @param {string|null|undefined} isoString - ISO-8601 date string.
+ * @returns {string} Formatted date-time string or dash fallback.
+ */
 export function formatDateTime(isoString) {
-  if (!isoString) return '-';
-  const d = new Date(isoString);
-  if (Number.isNaN(d.getTime())) return '-';
-  return d.toLocaleString('en-IN', {
+  if (!isoString) {
+    return '-';
+  }
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) {
+    return '-';
+  }
+  return date.toLocaleString('en-IN', {
     day: '2-digit',
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
   });
-}
-
-export function formatCountdown(isoString) {
-  if (!isoString) return '00:00';
-  const diff = Math.max(0, new Date(isoString).getTime() - Date.now());
-  const mins = Math.floor(diff / 60000);
-  const secs = Math.floor((diff % 60000) / 1000);
-  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-}
-
-export function addMonthsIso(date, months) {
-  const d = new Date(date);
-  d.setMonth(d.getMonth() + months);
-  return d.toISOString();
-}
-
-export function addDaysIso(date, days) {
-  const d = new Date(date);
-  d.setDate(d.getDate() + days);
-  return d.toISOString();
-}
-
-export function getCategoryLabel(categoryId) {
-  const map = {
-    drafter: 'Drafter',
-    'lab apron': 'Lab Apron',
-    'scientific calculator': 'Scientific Calculator',
-    books: 'Books',
-    other: 'Other',
-  };
-  return map[categoryId] || 'Other';
 }

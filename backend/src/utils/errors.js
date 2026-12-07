@@ -10,7 +10,6 @@ import {
   HTTP_FORBIDDEN,
   HTTP_INTERNAL,
   HTTP_NOT_FOUND,
-  HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
 } from '../config/constants.js';
 
@@ -92,17 +91,5 @@ export class ConflictError extends AppError {
    */
   constructor(message) {
     super(message, HTTP_CONFLICT, 'ERR_CONFLICT');
-  }
-}
-
-/** Rate limit exceeded error (429). */
-export class RateLimitError extends AppError {
-  /**
-   * Construct rate-limit error.
-   *
-   * @param {string} message - Rate limit error message.
-   */
-  constructor(message) {
-    super(message, HTTP_TOO_MANY_REQUESTS, 'ERR_RATE_LIMIT');
   }
 }

@@ -1,211 +1,218 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import {
-  Search,
-  SlidersHorizontal,
-  ShoppingBag,
-  Compass,
-  Shirt,
-  Calculator,
-  BookOpen,
-  Package,
-  LayoutGrid,
-} from 'lucide-react';
-import { BRANCHES, CATEGORIES } from '../../lib/constants';
+/**
+ * @file Authenticated campus marketplace browse grid with debounced search and AbortController fetch safety.
+ * @description Strictly isolates listings by authenticated student gender portal and renders live queue counts.
+ * @module @necxchange/frontend/ui/screens/BrowseScreen
+ */
+
+import { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import { PlusCircle, ShoppingBag } from 'lucide-react';
+import { SEARCH_DEBOUNCE_MS } from '../../lib/constants.js';
 import * as services from '../../services';
-import { useApp } from '../../state/AppContext';
-import { AppShell } from '../components/AppShell';
-import { EmptyState, ErrorState, LoadingState } from '../components/EmptyState';
-import { ListingCard } from '../components/ListingCard';
+import { useApp } from '../../state/AppContext.jsx';
+import { AppShell } from '../components/AppShell.jsx';
+import { EmptyState, ErrorState, LoadingState } from '../components/EmptyState.jsx';
+import { ListingCard } from '../components/ListingCard.jsx';
+import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
+import { BrowseFilterBar } from './browse/BrowseFilterBar.jsx';
 
-export function BrowseScreen({ defaultMode = 'all' }) {
-  const { user } = useApp();
-  const navigate = useNavigate();
+/**
+ * Renders the empty, loading, error, or populated browse grid area cleanly.
+ * @param {object} props - Async status, listing results, retry and filter reset callbacks.
+ * @returns {JSX.Element} Browse grid view body.
+ */
+function BrowseResultsGrid(props) {
+  const { loading, error, listings, onRetry, onReset } = props;
 
-  const [mode, setMode] = useState(defaultMode);
-  const [branch, setBranch] = useState('all');
-  const [category, setCategory] = useState('all');
-  const [search, setSearch] = useState('');
+  if (loading) {
+    return <LoadingState message="Loading campus listings..." />;
+  }
+  if (error) {
+    return <ErrorState message={error} onRetry={onRetry} />;
+  }
+  if (listings.length === 0) {
+    return (
+      <EmptyState
+        icon={ShoppingBag}
+        title="No matching listings found"
+        description="Try clearing the branch, category, or search filters, or open the Campus Gear Advisor."
+        actionLabel="Reset Filters"
+        onAction={onReset}
+      />
+    );
+  }
+  return (
+    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {listings.map((item) => (
+        <ListingCard key={item.id} listing={item} queueCount={item.queueCount} />
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Custom hook managing debounced search and AbortController requests cleanly.
+ * @param {string | undefined} userId - Authenticated student id.
+ * @param {object} filters - Mode, branch, category, and debounced search filters.
+ * @returns {object} Async listings response state and manual reload trigger.
+ */
+function useBrowseFetch(userId, filters) {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const fetchListings = useCallback(async () => {
-    if (!user) return;
-    setLoading(true);
-    setError('');
-    const res = await services.getListings(user.id, {
-      mode,
-      branch,
-      category,
-      status: 'active',
-      search,
-    });
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error);
-      return;
+  const reloadNow = useCallback(() => {
+    if (!userId) {
+      return undefined;
     }
-    setListings(res.data.listings);
-  }, [user, mode, branch, category, search]);
+    const controller = new AbortController();
+    services.getListings(userId, filters, { signal: controller.signal }).then((res) => {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setLoading(false);
+      if (!res.ok) {
+        return setError(res.error);
+      }
+      setError('');
+      return setListings(res.data.listings);
+    });
+    return () => controller.abort();
+  }, [userId, filters]);
+
+  useEffect(() => reloadNow(), [reloadNow]);
+  return { listings, loading, setLoading, error, reloadNow };
+}
+
+/**
+ * Custom hook managing filter state changes synced cleanly with route mode.
+ * @param {string | undefined} userId - Authenticated student id.
+ * @param {string} defaultMode - Initial route mode filter ('all' or 'Donate').
+ * @returns {object} Filter values, async listing state, and handlers.
+ */
+function useBrowseController(userId, defaultMode) {
+  const navigate = useNavigate();
+  const [prevDefault, setPrevDefault] = useState(defaultMode);
+  const [mode, setMode] = useState(defaultMode);
+  const [branch, setBranch] = useState('all');
+  const [category, setCategory] = useState('all');
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+
+  if (defaultMode !== prevDefault) {
+    setPrevDefault(defaultMode);
+    setMode(defaultMode);
+  }
 
   useEffect(() => {
-    if (!user) return undefined;
-    let active = true;
-    services
-      .getListings(user.id, {
-        mode,
-        branch,
-        category,
-        status: 'active',
-        search,
-      })
-      .then((res) => {
-        if (!active) return;
-        setLoading(false);
-        if (!res.ok) {
-          setError(res.error);
-          return;
-        }
-        setError('');
-        setListings(res.data.listings);
-      });
-    return () => {
-      active = false;
-    };
-  }, [user, mode, branch, category, search]);
+    const timer = window.setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [search]);
 
-  const isDonationView = mode === 'Donate';
+  const filters = { mode, branch, category, search: debouncedSearch };
+  const asyncState = useBrowseFetch(userId, filters);
+
+  const handleModeChange = (nextMode) => {
+    asyncState.setLoading(true);
+    setMode(nextMode);
+    if (defaultMode === 'Donate' && nextMode !== 'Donate') {
+      navigate('/browse');
+    }
+  };
+
+  const handleResetFilters = () => {
+    asyncState.setLoading(true);
+    setBranch('all');
+    setCategory('all');
+    setSearch('');
+    setDebouncedSearch('');
+    if (defaultMode === 'all') {
+      setMode('all');
+    } else {
+      navigate('/browse');
+    }
+  };
+
+  return {
+    mode, branch, setBranch, category, setCategory, search, setSearch,
+    listings: asyncState.listings, loading: asyncState.loading, error: asyncState.error,
+    reloadNow: asyncState.reloadNow, handleModeChange, handleResetFilters,
+  };
+}
+
+/**
+ * Renders senior gear posting button when signed-in student is 2nd–4th year.
+ * @param {object | null} user - Signed-in student record.
+ * @returns {JSX.Element | null} Action link element or null for 1st-year buyers.
+ */
+function renderPostAction(user) {
+  if (!user || user.year === '1st') {
+    return null;
+  }
+  return (
+    <Link
+      to="/sell"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-navy bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+    >
+      <PlusCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+      Sell / Donate Gear
+    </Link>
+  );
+}
+
+/**
+ * Resolves Browse header title, subtitle, and senior post button cleanly.
+ * @param {object | null} user - Authenticated student object.
+ * @param {string} defaultMode - Current route mode ('all' or 'Donate').
+ * @returns {object} Header configuration props for AppShell.
+ */
+function buildBrowseShellMeta(user, defaultMode) {
+  const safeUser = user || {};
+  const gender = safeUser.gender || '';
+  const year = safeUser.year || '';
+  const branch = safeUser.branch || '';
+  const isDonationView = defaultMode === 'Donate';
+  return {
+    title: isDonationView ? '₹0 Free Donation Box' : 'Campus Marketplace',
+    subtitle: isDonationView
+      ? `Free gear generously donated inside the ${gender} Portal.`
+      : `Strictly isolated to ${gender} Portal · ${year} Year (${branch})`,
+    actions: renderPostAction(user),
+  };
+}
+
+/**
+ * Campus Marketplace Browse Screen with 300ms debounced search and AbortController cleanup.
+ * @param {object} props - Optional default mode ('all' or 'Donate' for /donations route).
+ * @returns {JSX.Element} Rendered browse workspace inside AppShell.
+ */
+export function BrowseScreen(props) {
+  const defaultMode = props.defaultMode || 'all';
+  const { user } = useApp();
+  const ctrl = useBrowseController(user?.id, defaultMode);
+  const shellMeta = buildBrowseShellMeta(user, defaultMode);
 
   return (
-    <AppShell
-      title={isDonationView ? 'Donation Box' : 'Browse Campus Gear'}
-      subtitle={
-        isDonationView
-          ? `Free ₹0 gear donated by ${user?.gender} seniors across all 7 NEC branches.`
-          : `Showing ${user?.gender} portal listings across all 7 NEC branches.`
-      }
-    >
-      <div className="card-surface space-y-3.5 border-t-[3px] border-t-navy p-4 sm:p-5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="inline-flex rounded-lg border border-hairline bg-paper p-0.5">
-            {[
-              { id: 'all', label: 'All Gear', active: 'bg-navy text-white' },
-              { id: 'Sell', label: 'Buy (Paid)', active: 'bg-navy text-white' },
-              { id: 'Donate', label: 'Donation Box', active: 'bg-emerald text-white' },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setMode(tab.id)}
-                className={`rounded-md px-3.5 py-1.5 text-xs font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
-                  mode === tab.id ? tab.active : 'text-slate hover:text-ink'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="inline-flex items-center gap-1.5 rounded border border-hairline bg-paper px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate">
-            <SlidersHorizontal
-              className="h-3.5 w-3.5 text-teal"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <span>{listings.length} ACTIVE LISTINGS</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-          <div className="relative sm:col-span-7">
-            <Search
-              className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-muted"
-              strokeWidth={1.75}
-              aria-hidden="true"
-            />
-            <input
-              type="search"
-              aria-label="Search gear"
-              placeholder="Search drafter, Casio fx-991, lab apron, books..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="w-full rounded-lg border border-slate-muted bg-white py-2 pl-10 pr-3.5 text-sm text-ink placeholder:text-slate-muted hover:border-navy focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-            />
-          </div>
-
-          <div className="sm:col-span-5">
-            <select
-              aria-label="Filter by branch"
-              value={branch}
-              onChange={(e) => setBranch(e.target.value)}
-              className="w-full rounded-lg border border-slate-muted bg-white px-3.5 py-2 text-sm text-ink hover:border-navy focus:border-teal focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-            >
-              <option value="all">All 7 Branches (CSE–Mech)</option>
-              {BRANCHES.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {[{ id: 'all', label: 'All Categories' }, ...CATEGORIES].map((cat) => {
-            const iconMap = {
-              all: LayoutGrid,
-              drafter: Compass,
-              'lab apron': Shirt,
-              'scientific calculator': Calculator,
-              books: BookOpen,
-              other: Package,
-            };
-            const CatIcon = iconMap[cat.id] || Package;
-            return (
-              <button
-                key={cat.id}
-                type="button"
-                onClick={() => setCategory(cat.id)}
-                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors duration-150 focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
-                  category === cat.id
-                    ? 'border-navy bg-navy text-white'
-                    : 'border-hairline bg-paper text-slate hover:border-teal hover:text-teal'
-                }`}
-              >
-                <CatIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                <span>{cat.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {loading ? (
-        <LoadingState message="Loading campus listings..." />
-      ) : error ? (
-        <ErrorState message={error} onRetry={fetchListings} />
-      ) : listings.length === 0 ? (
-        <EmptyState
-          icon={ShoppingBag}
-          title="No matching listings found"
-          description="Try clearing the branch, category, or search filters, or open the Campus Gear Advisor."
-          actionLabel="Reset Filters"
-          onAction={() => {
-            setBranch('all');
-            setCategory('all');
-            setSearch('');
-            if (defaultMode === 'all') setMode('all');
-            else navigate('/browse');
-          }}
-        />
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {listings.map((item) => (
-            <ListingCard key={item.id} listing={item} queueCount={item.queueCount} />
-          ))}
-        </div>
-      )}
+    <AppShell title={shellMeta.title} subtitle={shellMeta.subtitle} actions={shellMeta.actions}>
+      <PortalTrustStrip user={user} />
+      <BrowseFilterBar
+        mode={ctrl.mode}
+        branch={ctrl.branch}
+        category={ctrl.category}
+        search={ctrl.search}
+        count={ctrl.listings.length}
+        onModeChange={ctrl.handleModeChange}
+        onBranchChange={ctrl.setBranch}
+        onCategoryChange={ctrl.setCategory}
+        onSearchChange={ctrl.setSearch}
+      />
+      <BrowseResultsGrid
+        loading={ctrl.loading}
+        error={ctrl.error}
+        listings={ctrl.listings}
+        onRetry={ctrl.reloadNow}
+        onReset={ctrl.handleResetFilters}
+      />
     </AppShell>
   );
 }

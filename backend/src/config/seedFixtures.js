@@ -13,7 +13,7 @@ function completedAt(iso) {
   };
 }
 
-export const SEED_ROSTER = Object.freeze([
+const SEED_ROSTER = Object.freeze([
   { regId: '22NEC0000501', gender: 'Male', year: '3rd', branch: 'CSE' },
   { regId: '24NEC0004201', gender: 'Male', year: '1st', branch: 'AIML' },
   { regId: '23NEC0000412', gender: 'Male', year: '2nd', branch: 'ECE' },

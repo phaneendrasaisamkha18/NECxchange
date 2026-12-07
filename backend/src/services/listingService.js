@@ -10,7 +10,8 @@ import { ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { validateImageDataUrl } from '../utils/imageSignature.js';
 import { sanitizeListingTextFields } from '../utils/sanitize.js';
 import { generateEntityId } from '../utils/timingSafe.js';
-import { sanitizeListingForViewer } from './serializers.js';
+import { buildListingDetailProjection, buildStudentHistoryProjection } from './listingProjections.js';
+import { sanitizeListingForViewer, sanitizeUser } from './serializers.js';
 
 function matchesPriceAndSearch(item, maxPrice, searchTerm) {
   if (Number(maxPrice) > 0 && item.mode === 'Sell' && item.price > Number(maxPrice)) {
@@ -23,14 +24,18 @@ function matchesPriceAndSearch(item, maxPrice, searchTerm) {
   return hay.includes(searchTerm);
 }
 
+function matchesOption(actualValue, requestedValue) {
+  if (!requestedValue || requestedValue === 'ALL' || requestedValue === 'all') {
+    return true;
+  }
+  return actualValue === requestedValue;
+}
+
 function matchesListingFilters(item, filters) {
   if (item.status === 'Removed') {
     return false;
   }
-  if (filters.category && filters.category !== 'ALL' && item.category !== filters.category) {
-    return false;
-  }
-  if (filters.mode && filters.mode !== 'ALL' && item.mode !== filters.mode) {
+  if (!matchesOption(item.category, filters.category) || !matchesOption(item.mode, filters.mode)) {
     return false;
   }
   return matchesPriceAndSearch(item, filters.maxPrice, filters.searchTerm);
@@ -79,9 +84,23 @@ function buildNewListingRecord(actor, payload, clock) {
   };
 }
 
+function applyFirstListingHallTicketLock(stateUser, payload) {
+  if (!stateUser || stateUser.year === '1st') {
+    return null;
+  }
+  if (!stateUser.hallTicketLocked && payload.hallTicketNo) {
+    Object.assign(stateUser, { hallTicketNo: payload.hallTicketNo, hallTicketLocked: true });
+    return sanitizeUser(stateUser);
+  }
+  return null;
+}
+
 async function createListingEntry(deps, actor, payload) {
   const created = buildNewListingRecord(actor, payload, deps.clock);
-  await deps.repo.mutate(({ state }) => {
+  let updatedUser = null;
+  await deps.repo.mutate(({ state, indexes }) => {
+    const stateUser = indexes.usersById.get(actor.id);
+    updatedUser = applyFirstListingHallTicketLock(stateUser, payload);
     state.listings.unshift(created);
     state.auditEvents.unshift({
       id: generateEntityId('aud'),
@@ -94,7 +113,7 @@ async function createListingEntry(deps, actor, payload) {
       createdAt: created.createdAt,
     });
   }, ['listings', 'stats']);
-  return { listing: sanitizeListingForViewer(created, actor.id) };
+  return { listing: sanitizeListingForViewer(created, actor.id), user: updatedUser };
 }
 
 function pickFilterVal(val, fallback) {
@@ -103,7 +122,8 @@ function pickFilterVal(val, fallback) {
 
 function resolvePortalScope({ actor, filters, adminVerified }) {
   const includeAll = Boolean(filters.includeAllGenders && adminVerified);
-  const branch = filters.branch && filters.branch !== 'ALL' ? filters.branch : 'ALL';
+  const hasSpecificBranch = filters.branch && filters.branch !== 'ALL' && filters.branch !== 'all';
+  const branch = hasSpecificBranch ? filters.branch : 'ALL';
   const gender = actor ? actor.gender : 'Male';
   const portalKey = includeAll ? 'ADMIN_ALL' : `${gender}:${branch}`;
   const searchTerm = String(filters.search || '').trim().toLowerCase();
@@ -111,6 +131,7 @@ function resolvePortalScope({ actor, filters, adminVerified }) {
     portalKey,
     pickFilterVal(filters.category, 'ALL'),
     pickFilterVal(filters.mode, 'ALL'),
+    pickFilterVal(filters.status, 'all'),
     pickFilterVal(filters.maxPrice, MAX_PRICE),
     searchTerm,
   ];
@@ -131,28 +152,8 @@ function queryCachedListings(deps, opts) {
       deps.cache.set(scope.cacheKey, rawList, { ttlMs: CACHE_LISTINGS_TTL_MS, tags: ['listings'] });
     }
   }
-  const viewerId = opts.actor?.id || null;
+  const viewerId = opts.actor ? opts.actor.id : null;
   return { listings: rawList.map((item) => sanitizeListingForViewer(item, viewerId, opts.adminVerified)) };
-}
-
-function projectQueueEntries(rawQueue, listing, viewerId, adminVerified) {
-  return [...rawQueue]
-    .filter((req) => req.status === 'pending' || req.status === 'locked')
-    .sort((first, second) => first.position - second.position)
-    .map((req) => ({
-      id: req.id,
-      position: req.position,
-      status: req.status,
-      buyerId: req.buyerId,
-      buyerName: req.buyerName,
-      buyerYear: req.buyerYear,
-      buyerBranch: req.buyerBranch,
-      verificationIdUsed:
-        listing.sellerId === viewerId || req.buyerId === viewerId || adminVerified
-          ? req.verificationIdUsed
-          : 'Verified',
-      createdAt: req.createdAt,
-    }));
 }
 
 function canOpenPortalListing(listing, actor, adminVerified) {
@@ -160,7 +161,7 @@ function canOpenPortalListing(listing, actor, adminVerified) {
 }
 
 function fetchListingDetails(deps, { listingId, actor, adminVerified }) {
-  const { indexes } = deps.repo.snapshot();
+  const { state, indexes } = deps.repo.snapshot();
   const listing = indexes.listingsById.get(listingId);
   if (!listing || listing.status === 'Removed') {
     throw new NotFoundError('Listing not found.');
@@ -169,24 +170,7 @@ function fetchListingDetails(deps, { listingId, actor, adminVerified }) {
     throw new ForbiddenError(`Gender portal restriction: you can only open ${actor.gender} portal listings.`);
   }
   const viewerId = actor ? actor.id : null;
-  return {
-    listing: sanitizeListingForViewer(listing, viewerId, adminVerified),
-    queue: projectQueueEntries(indexes.requestsByListing.get(listingId) || [], listing, viewerId, adminVerified),
-  };
-}
-
-function fetchHistory(repo, actor) {
-  const { indexes } = repo.snapshot();
-  const myListings = [...(indexes.listingsBySeller.get(actor.id) || [])]
-    .sort((first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime())
-    .map((item) => sanitizeListingForViewer(item, actor.id));
-  const myRequests = [...(indexes.requestsByBuyer.get(actor.id) || [])]
-    .sort((first, second) => new Date(second.updatedAt).getTime() - new Date(first.updatedAt).getTime())
-    .map((req) => {
-      const parent = indexes.listingsById.get(req.listingId);
-      return { ...req, listing: parent ? sanitizeListingForViewer(parent, actor.id) : null };
-    });
-  return { myListings, myRequests };
+  return buildListingDetailProjection({ state, indexes, listing, viewerId, adminVerified });
 }
 
 /**
@@ -200,7 +184,7 @@ export function createListingService(deps) {
     createListing: (actor, payload) => createListingEntry(deps, actor, payload),
     getListings: (opts) => queryCachedListings(deps, opts),
     getListingById: (opts) => fetchListingDetails(deps, opts),
-    getMyHistory: (actor) => fetchHistory(deps.repo, actor),
+    getMyHistory: (actor) => buildStudentHistoryProjection({ ...deps.repo.snapshot(), actor }),
     getNotifications: (actor) => ({
       notifications: [...(deps.repo.snapshot().indexes.notificationsByUser.get(actor.id) || [])].sort(
         (first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()

@@ -79,7 +79,7 @@ describe('Concurrency serialization & O(1) index scale guarantees', () => {
         .send({}),
     ]);
 
-    const statuses = acceptRace.map((res) => res.status).sort((a, b) => a - b);
+    const statuses = acceptRace.map((res) => res.status).sort((first, second) => first - second);
     expect(statuses).toEqual([200, 409]);
   });
 

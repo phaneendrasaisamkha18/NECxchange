@@ -1,102 +1,103 @@
-// Pure-JS SHA-256 fallback ensures deterministic hashing in any browser environment,
-// while Web Crypto API is used when available.
+/**
+ * @file SHA-256 passkey hashing, CSPRNG IDs, and 4-digit OTP generators for local offline mode.
+ * @description Uses Web Crypto API when present with deterministic pure-JS SHA-256 fallback.
+ * @module @necxchange/frontend/services/cryptoService
+ */
 
-const K = new Uint32Array([
-  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-]);
+import { formatOtpFromInt, OTP_MODULO, SHA256_INIT, SHA256_K, SHA256_SHIFTS } from './cryptoDeps';
 
-function rotr(x, n) {
-  return (x >>> n) | (x << (32 - n));
+const BITS_PER_BYTE = 8;
+const PADDING_TAIL_BYTES = 9;
+const BLOCK_BYTES = 64;
+const BLOCK_WORDS = 16;
+const SCHEDULE_WORDS = 64;
+const WORD_BITS = 32;
+const HEX_PAD_WORD = 8;
+const HEX_RADIX = 16;
+const BYTE_HIGH_BIT = 0x80;
+const UINT32_MOD = 0x100000000;
+const WORD_BYTES = 4;
+const MASK_256 = 256;
+const ID_RAND_MOD = 100000;
+
+function rotr(value, shift) {
+  return (value >>> shift) | (value << (WORD_BITS - shift));
 }
 
+function expandMessageSchedule(view, offset, words) {
+  for (let i = 0; i < BLOCK_WORDS; i += 1) {
+    words.set([view.getUint32(offset + i * WORD_BYTES, false)], i);
+  }
+  for (let i = BLOCK_WORDS; i < SCHEDULE_WORDS; i += 1) {
+    const w15 = words.at(i - SHA256_SHIFTS.LOOKBACK_15);
+    const w2 = words.at(i - SHA256_SHIFTS.LOOKBACK_2);
+    const s0 = rotr(w15, SHA256_SHIFTS.LOWER0_A) ^ rotr(w15, SHA256_SHIFTS.LOWER0_B) ^ (w15 >>> SHA256_SHIFTS.LOWER0_C);
+    const s1 = rotr(w2, SHA256_SHIFTS.LOWER1_A) ^ rotr(w2, SHA256_SHIFTS.LOWER1_B) ^ (w2 >>> SHA256_SHIFTS.LOWER1_C);
+    words.set([(words.at(i - BLOCK_WORDS) + s0 + words.at(i - SHA256_SHIFTS.LOOKBACK_7) + s1) >>> 0], i);
+  }
+}
+
+function compressBlock(hash, words) {
+  const vars = Array.from(hash);
+  for (let i = 0; i < SCHEDULE_WORDS; i += 1) {
+    const va = vars.at(0);
+    const vb = vars.at(1);
+    const vc = vars.at(2);
+    const vd = vars.at(SHA256_SHIFTS.IDX_D);
+    const ve = vars.at(SHA256_SHIFTS.IDX_E);
+    const vf = vars.at(SHA256_SHIFTS.IDX_F);
+    const vg = vars.at(SHA256_SHIFTS.IDX_G);
+    const vh = vars.at(SHA256_SHIFTS.IDX_H);
+    const s1 = rotr(ve, SHA256_SHIFTS.SIGMA1_A) ^ rotr(ve, SHA256_SHIFTS.SIGMA1_B) ^ rotr(ve, SHA256_SHIFTS.SIGMA1_C);
+    const temp1 = (vh + s1 + ((ve & vf) ^ (~ve & vg)) + SHA256_K.at(i) + words.at(i)) >>> 0;
+    const s0 = rotr(va, SHA256_SHIFTS.SIGMA0_A) ^ rotr(va, SHA256_SHIFTS.SIGMA0_B) ^ rotr(va, SHA256_SHIFTS.SIGMA0_C);
+    const temp2 = (s0 + ((va & vb) ^ (va & vc) ^ (vb & vc))) >>> 0;
+    vars.splice(0, vars.length, (temp1 + temp2) >>> 0, va, vb, vc, (vd + temp1) >>> 0, ve, vf, vg);
+  }
+  for (let i = 0; i < vars.length; i += 1) {
+    hash.set([(hash.at(i) + vars.at(i)) >>> 0], i);
+  }
+}
+
+/**
+ * Compute synchronous SHA-256 hex digest using pure JavaScript word operations.
+ *
+ * @param {string} message - Plain input string.
+ * @returns {string} 64-character lowercase hex digest.
+ */
 export function sha256Sync(message) {
   const bytes = new TextEncoder().encode(String(message));
-  const bitLen = bytes.length * 8;
-  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const paddedLen = Math.ceil((bytes.length + PADDING_TAIL_BYTES) / BLOCK_BYTES) * BLOCK_BYTES;
   const padded = new Uint8Array(paddedLen);
   padded.set(bytes);
-  padded[bytes.length] = 0x80;
+  padded.set([BYTE_HIGH_BIT], bytes.length);
 
   const view = new DataView(padded.buffer);
-  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
-  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+  const bitLen = bytes.length * BITS_PER_BYTE;
+  view.setUint32(paddedLen - WORD_BYTES * 2, Math.floor(bitLen / UINT32_MOD), false);
+  view.setUint32(paddedLen - WORD_BYTES, bitLen >>> 0, false);
 
-  let h0 = 0x6a09e667;
-  let h1 = 0xbb67ae85;
-  let h2 = 0x3c6ef372;
-  let h3 = 0xa54ff53a;
-  let h4 = 0x510e527f;
-  let h5 = 0x9b05688c;
-  let h6 = 0x1f83d9ab;
-  let h7 = 0x5be0cd19;
-
-  const w = new Uint32Array(64);
-
-  for (let offset = 0; offset < paddedLen; offset += 64) {
-    for (let i = 0; i < 16; i += 1) {
-      w[i] = view.getUint32(offset + i * 4, false);
-    }
-    for (let i = 16; i < 64; i += 1) {
-      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
-      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
-      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
-    }
-
-    let a = h0;
-    let b = h1;
-    let c = h2;
-    let d = h3;
-    let e = h4;
-    let f = h5;
-    let g = h6;
-    let h = h7;
-
-    for (let i = 0; i < 64; i += 1) {
-      const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
-      const ch = (e & f) ^ (~e & g);
-      const temp1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
-      const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
-      const maj = (a & b) ^ (a & c) ^ (b & c);
-      const temp2 = (S0 + maj) >>> 0;
-
-      h = g;
-      g = f;
-      f = e;
-      e = (d + temp1) >>> 0;
-      d = c;
-      c = b;
-      b = a;
-      a = (temp1 + temp2) >>> 0;
-    }
-
-    h0 = (h0 + a) >>> 0;
-    h1 = (h1 + b) >>> 0;
-    h2 = (h2 + c) >>> 0;
-    h3 = (h3 + d) >>> 0;
-    h4 = (h4 + e) >>> 0;
-    h5 = (h5 + f) >>> 0;
-    h6 = (h6 + g) >>> 0;
-    h7 = (h7 + h) >>> 0;
+  const hash = new Uint32Array(SHA256_INIT);
+  const words = new Uint32Array(SCHEDULE_WORDS);
+  for (let offset = 0; offset < paddedLen; offset += BLOCK_BYTES) {
+    expandMessageSchedule(view, offset, words);
+    compressBlock(hash, words);
   }
-
-  return [h0, h1, h2, h3, h4, h5, h6, h7].map((val) => val.toString(16).padStart(8, '0')).join('');
+  return Array.from(hash, (val) => val.toString(HEX_RADIX).padStart(HEX_PAD_WORD, '0')).join('');
 }
 
+/**
+ * Compute async SHA-256 hex digest via `crypto.subtle` with deterministic JS fallback.
+ *
+ * @param {string} message - Plain input string.
+ * @returns {Promise<string>} 64-character lowercase hex digest.
+ */
 export async function sha256(message) {
   if (typeof window !== 'undefined' && window.crypto?.subtle) {
     try {
       const data = new TextEncoder().encode(String(message));
-      const hashBuffer = await window.crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(hashBuffer))
-        .map((b) => b.toString(16).padStart(2, '0'))
-        .join('');
+      const buf = await window.crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(buf), (byteVal) => byteVal.toString(HEX_RADIX).padStart(2, '0')).join('');
     } catch {
       return sha256Sync(message);
     }
@@ -104,10 +105,31 @@ export async function sha256(message) {
   return sha256Sync(message);
 }
 
-export function generateFourDigitOtp() {
-  return String(Math.floor(1000 + Math.random() * 9000));
+function getUnbiasedRandomInt(upperBound) {
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    const arr = new Uint32Array(1);
+    window.crypto.getRandomValues(arr);
+    return arr[0] % upperBound;
+  }
+  return Math.floor((Date.now() * MASK_256) % upperBound);
 }
 
+/**
+ * Generate a 4-digit handover OTP formatted with leading zeroes inside `[1000, 9999]`.
+ *
+ * @returns {string} 4-digit numeric string.
+ */
+export function generateFourDigitOtp() {
+  return formatOtpFromInt(() => getUnbiasedRandomInt(OTP_MODULO));
+}
+
+/**
+ * Generate a collision-resistant local identifier with explicit entity prefix.
+ *
+ * @param {string} [prefix='id'] - Entity collection tag.
+ * @returns {string} Prefixed identifier.
+ */
 export function generateId(prefix = 'id') {
-  return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const rand = getUnbiasedRandomInt(ID_RAND_MOD).toString(HEX_RADIX);
+  return `${prefix}_${Date.now().toString(HEX_RADIX)}_${rand}`;
 }

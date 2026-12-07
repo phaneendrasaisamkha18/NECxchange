@@ -5,7 +5,6 @@
  */
 
 import sanitizeHtml from 'sanitize-html';
-import { sanitizeCsvCell } from '@necxchange/shared';
 
 const ASCII_SPACE_CODE = 32;
 const ASCII_DEL_CODE = 127;
@@ -47,5 +46,3 @@ export function sanitizeListingTextFields(payload) {
     description: sanitizePlainText(payload.description || ''),
   };
 }
-
-export { sanitizeCsvCell };

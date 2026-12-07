@@ -84,7 +84,7 @@ function notifySellerAndAuditTimeout({ state, listing, expiredBuyerRegId, promot
  * @param {string} nowIso - Current timestamp ISO string.
  * @returns {object|null} Next promoted request if any.
  */
-export function expireSingleListingLock(state, indexes, listing, nowIso) {
+function expireSingleListingLock(state, indexes, listing, nowIso) {
   const lockedReq = indexes.requestsById.get(listing.lockedRequestId);
   const expiredBuyerRegId = lockedReq?.buyerRegId || '';
   if (lockedReq) {

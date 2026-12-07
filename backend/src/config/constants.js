@@ -11,7 +11,6 @@ export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_FORBIDDEN = 403;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
-export const HTTP_TOO_MANY_REQUESTS = 429;
 export const HTTP_INTERNAL = 500;
 
 export const REQUEST_ID_MAX_LEN = 64;
@@ -34,8 +33,6 @@ export const SWEEP_INTERVAL_MS = 15000;
 export const PROD_BCRYPT_ROUNDS = 10;
 export const TEST_BCRYPT_ROUNDS = 4;
 export const OTP_STRIKE_COUNT = 3;
-export const LISTING_PRICE_DEFAULT = 0;
-export const ZERO_OFFSET = 0;
 
 export const RENAME_MAX_RETRIES = 3;
 export const RENAME_RETRY_DELAY_MS = 15;

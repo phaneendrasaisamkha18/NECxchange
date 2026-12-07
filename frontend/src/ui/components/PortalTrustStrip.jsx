@@ -1,41 +1,45 @@
-import React from 'react';
-import { Lock, KeyRound, Leaf } from 'lucide-react';
+/**
+ * @file Verified portal identity and campus-rule trust banner.
+ * @description Displays isolated portal verification details for both public auth views and signed-in views.
+ * @module @necxchange/frontend/ui/components/PortalTrustStrip
+ */
 
-const TRUST_ITEMS = [
-  {
-    title: 'Gender-Scoped Portals',
-    subtitle: 'Private seller contact until locked',
-    icon: Lock,
-  },
-  {
-    title: 'FIFO Queue & 4-Digit OTP',
-    subtitle: 'Verified in-person campus handover',
-    icon: KeyRound,
-  },
-  {
-    title: 'Zero-Rupee Donation Box',
-    subtitle: 'Campus reuse & anti-ragging monitored',
-    icon: Leaf,
-  },
-];
+import { ShieldCheck } from 'lucide-react';
 
-export function PortalTrustStrip() {
+/**
+ * Renders the campus governance trust strip for authenticated or public portal views.
+ * @param {object} props - Optional signed-in user record.
+ * @returns {JSX.Element} Accessible trust strip banner.
+ */
+export function PortalTrustStrip(props) {
+  const user = props?.user || null;
+
+  if (!user) {
+    return (
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-paper px-4 py-2 text-xs text-slate">
+        <span className="inline-flex items-center gap-2 font-medium text-ink-2">
+          <ShieldCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
+          <span>
+            <strong className="font-semibold text-navy">NEC Campus Welfare</strong> — Separate Male
+            &amp; Female Portals · Roster Verified · 4-Digit OTP Handover
+          </span>
+        </span>
+        <span className="font-mono text-ink-2">Narayana Engineering College, Nellore</span>
+      </div>
+    );
+  }
+
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-      {TRUST_ITEMS.map((item) => {
-        const Icon = item.icon;
-        return (
-          <div key={item.title} className="card-surface flex items-center gap-3 px-4 py-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-navy">
-              <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div className="min-w-0">
-              <div className="truncate text-sm font-semibold text-ink">{item.title}</div>
-              <div className="truncate text-sm text-slate-muted">{item.subtitle}</div>
-            </div>
-          </div>
-        );
-      })}
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-paper px-4 py-2 text-xs text-slate">
+      <div className="flex items-center gap-2 font-medium text-ink-2">
+        <ShieldCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
+        <span>
+          <strong className="font-semibold text-navy">{user.gender} Portal</strong> — Peer items are
+          isolated to verified NEC {user.gender.toLowerCase()} students ({user.branch}, {user.year}{' '}
+          Year)
+        </span>
+      </div>
+      <span className="font-mono text-ink-2">Reg ID: {user.regId}</span>
     </div>
   );
 }

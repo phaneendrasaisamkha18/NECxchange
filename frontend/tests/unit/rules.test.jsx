@@ -126,7 +126,7 @@ describe('NECxchange Governance & Workflow Rules', () => {
 
   it('Rule 7: 48-hour lock timeout auto-releases locked listing to #2 with no penalty and logs audit event', async () => {
     const db = readDb();
-    const lockedListing = db.listings.find((l) => l.id === 'lst_m_1');
+    const lockedListing = db.listings.find((row) => row.id === 'lst_m_1');
     lockedListing.lockedAt = new Date(Date.now() - LOCK_TIMEOUT_MS - 60 * 1000).toISOString();
     writeDb(db);
 
@@ -135,10 +135,10 @@ describe('NECxchange Governance & Workflow Rules', () => {
     expect(sweep.data.released).toBe(true);
 
     const after = readDb();
-    const updatedListing = after.listings.find((l) => l.id === 'lst_m_1');
-    const firstBuyer = after.users.find((u) => u.id === 'usr_m_buyer1');
-    const oldReq = after.requests.find((r) => r.id === 'req_m_1');
-    const secondReq = after.requests.find((r) => r.id === 'req_m_2');
+    const updatedListing = after.listings.find((row) => row.id === 'lst_m_1');
+    const firstBuyer = after.users.find((usr) => usr.id === 'usr_m_buyer1');
+    const oldReq = after.requests.find((req) => req.id === 'req_m_1');
+    const secondReq = after.requests.find((req) => req.id === 'req_m_2');
 
     expect(oldReq.status).toBe('expired');
     expect(firstBuyer.requestBlockedUntil).toBeNull();

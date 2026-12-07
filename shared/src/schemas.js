@@ -138,6 +138,15 @@ export const createListingSchema = z
     meetUpSpot: z.enum(MEETUP_SPOTS),
     meetUpTime: z.enum(MEETUP_TIMES),
     photoDataUrl: z.string().trim().max(MAX_IMAGE_DATA_URL_LEN).optional().default(''),
+    hallTicketNo: z
+      .string()
+      .optional()
+      .default('')
+      .transform(normalizeHallTicket)
+      .refine(
+        (val) => !val || (val.length >= HALL_TICKET_MIN_LEN && val.length <= HALL_TICKET_MAX_LEN && HALL_TICKET_PATTERN.test(val)),
+        { message: 'Invalid Hall Ticket format.' }
+      ),
   })
   .superRefine((val, ctx) => {
     if (val.mode === 'Sell' && (!Number.isFinite(val.price) || val.price <= 0)) {
@@ -150,9 +159,10 @@ export const createListingSchema = z
   });
 
 export const listingQuerySchema = z.strictObject({
-  branch: z.enum(['ALL', ...BRANCHES]).optional(),
+  branch: z.enum(['all', 'ALL', ...BRANCHES]).optional(),
   category: z.string().trim().max(MAX_NAME_LEN).optional(),
-  mode: z.enum(['ALL', ...LISTING_MODES]).optional(),
+  mode: z.enum(['all', 'ALL', ...LISTING_MODES]).optional(),
+  status: z.string().trim().max(MAX_NAME_LEN).optional(),
   search: z.string().trim().max(MAX_QUERY_LEN).optional(),
   maxPrice: z.coerce.number().min(0).max(MAX_PRICE).optional(),
   includeAllGenders: z.coerce.boolean().optional(),
