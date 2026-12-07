@@ -77,13 +77,13 @@ function createRouteControllers(deps) {
 }
 
 function mountApiRoutes(app, deps) {
-  const { env, cache, logger, forceRateLimits } = deps;
+  const { env, cache, repo, logger, forceRateLimits } = deps;
   const limiters = createRateLimiters({ env, forceEnable: forceRateLimits });
   const ctrls = createRouteControllers(deps);
   app.get('/api/health', (_req, res) => {
     res.json({
       ok: true,
-      data: { status: 'ok', version: API_VERSION, uptime: process.uptime() },
+      data: { status: 'ok', version: API_VERSION, storage: repo.mode, uptime: process.uptime() },
       error: null,
     });
   });
@@ -108,6 +108,8 @@ async function initRuntimeDeps(options) {
   const cache = createLruTtlCache({ clock: options.clock });
   const repo = await createRepository({
     dataDir: env.RESOLVED_DATA_DIR,
+    mongoUri: env.MONGODB_URI,
+    mongoDbName: env.MONGODB_DB_NAME,
     clock: options.clock,
     isTest: env.NODE_ENV === 'test',
     cache,
@@ -144,5 +146,13 @@ export async function createApp({
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
   app.use(createRequestLoggerMiddleware(runtime.logger));
   mountApiRoutes(app, { ...runtime, clock, forceRateLimits });
-  return { app, ...runtime, clock, close: () => runtime.sweeper.stop() };
+  return {
+    app,
+    ...runtime,
+    clock,
+    close: () => {
+      runtime.sweeper.stop();
+      return runtime.repo.close();
+    },
+  };
 }

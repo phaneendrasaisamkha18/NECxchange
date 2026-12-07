@@ -115,7 +115,8 @@ npm run dev          # Starts Express API (:4000) + Vite SPA (:5173) concurrentl
 
 | Variable                                           | Workspace  | Purpose & Safe Behavior                                                                                                |
 | -------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `PORT` / `CORS_ORIGIN`                             | `backend`  | API listen port (default `4000`) and allowed frontend origins (`*` blocked in production)                              |
+| `PORT` / `ALLOWED_ORIGINS` / `CORS_ORIGIN`         | `backend`  | API listen port (default `4000`, bound to `0.0.0.0`) and allowed frontend origins (`*` blocked in production)          |
+| `MONGODB_URI` / `MONGODB_DB_NAME`                  | `backend`  | Optional MongoDB Atlas / local URI (defaults DB name to URI path or `necxchange`); omit to use atomic JSON fallback    |
 | `JWT_SECRET` / `ADMIN_PIN`                         | `backend`  | Signing key (`>= 32` chars) & Faculty PIN; production boot fails if default `2026` or placeholder secret is used       |
 | `DATA_DIR` / `LOG_DIR`                             | `backend`  | Atomic JSON state directory (`:memory:` in tests) and structured rotating log folder                                   |
 | `RATE_LIMIT_WINDOW_MS` / `RATE_LIMIT_MAX_REQUESTS` | `backend`  | Express rate-limiter window (`900000` ms) and request ceiling (`300`)                                                  |
@@ -124,10 +125,21 @@ npm run dev          # Starts Express API (:4000) + Vite SPA (:5173) concurrentl
 - **Verification Commands:** Run `npm run verify` to execute all release gates sequentially (`format:check`, `lint`, `check:style`, `quality:cycles`, `quality:unused`, `check:secrets`, `build`, `check:bundle`, `test:coverage`, `audit`, `test:e2e`), plus `npm run bench` for 10k-scale latency validation (`34/34` Vitest tests, `80.43%` lines / `80.46%` stmts, `5/5` Playwright specs + `0` `@axe-core/playwright` WCAG 2.1 AA violations).
 - **Demo Credentials (Development / Seed Mode):** All 8 pre-verified campus demo accounts share passkey `nec123` (e.g., `22NEC0000501` Karthik Reddy — 3rd Yr CSE Male; `24NEC0004201` Sai Charan — 1st Yr AIML Male; `21NEC0000405` Divya Lakshmi — 4th Yr ECE Female; `24NEC0004302` Ananya Sharma — 1st Yr AI Female). Faculty Admin demo PIN in non-production environments is `2026`.
 
-### Deployment Model
+### Deployment Model & Zero-Guesswork Live Setup
 
-- **Static SPA on Vercel ([vercel.json](vercel.json)):** Deploys `frontend/dist` with catch-all SPA routing (`/(.*) -> /index.html`). Because `VITE_API_BASE_URL` is omitted by default in static frontend builds, the production preview works standalone offline via `localStorage` fallback (`frontend/src/services/local/`).
-- **Full-Stack Production:** Deploy `@necxchange/backend` (`npm run start`) with strong `JWT_SECRET`, non-default `ADMIN_PIN`, and explicit `CORS_ORIGIN`, and set `VITE_API_BASE_URL` in the frontend environment to enable live multi-user persistence.
+- **Standalone Static Mode on Vercel ([vercel.json](vercel.json)):** Deploys `frontend/dist` with catch-all SPA routing (`/(.*) -> /index.html`). When `VITE_API_BASE_URL` is omitted, requests automatically use the browser-local `localStorage` fallback engine (`frontend/src/services/local/`).
+- **1. MongoDB Atlas Setup (Permanent Multi-User Storage):**
+  1. Create a free **M0** cluster in MongoDB Atlas and add a database user (save the username and password).
+  2. Under **Security -> Network Access**, allow `0.0.0.0/0` so Render backend instances can connect.
+  3. Copy the Node.js SRV driver string and append `/necxchange` before the query parameters: `mongodb+srv://<user>:<password>@<cluster>.mongodb.net/necxchange?retryWrites=true&w=majority`.
+- **2. Render Blueprint Deployment ([render.yaml](render.yaml)):**
+  1. On Render, click **New -> Blueprint** and select `phaneendrasaisamkha18/NECxchange`. Render auto-detects `necxchange-api` (`rootDir: backend`, `buildCommand: npm install`, `startCommand: npm start`, `healthCheckPath: /api/health`) and generates `JWT_SECRET` and `ADMIN_PIN` automatically.
+  2. When prompted for `MONGODB_URI` (`sync: false`), paste your Atlas connection string and deploy (leave it blank only if testing temporary container-local JSON fallback).
+  3. Open `https://<your-render-service>.onrender.com/api/health` and confirm `"status":"ok"` with `"storage":"mongodb"`.
+- **3. Connect `VITE_API_BASE_URL` on Vercel:**
+  1. Open Vercel Project Settings -> **Environment Variables** for `necxchange`.
+  2. Add `VITE_API_BASE_URL` set to your Render URL (`https://<your-render-service>.onrender.com`; `/api` is appended automatically if omitted) across Production and Preview environments.
+  3. Trigger a Vercel **Redeploy** so `https://necxchange.vercel.app` routes live requests to MongoDB via Render.
 
 ## Assumptions Made
 

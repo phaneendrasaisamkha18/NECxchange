@@ -15,9 +15,9 @@ async function startServer() {
     logger.info('backend_listening', { host: BIND_HOST, port: env.PORT, nodeEnv: env.NODE_ENV });
   });
 
-  function handleSignal(signal) {
+  async function handleSignal(signal) {
     logger.info('shutdown_signal', { signal });
-    close();
+    await close();
     server.close(() => {
       process.exit(0);
     });

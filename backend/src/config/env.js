@@ -21,6 +21,8 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
   CORS_ORIGIN: z.string().trim().min(1).default(`${DEFAULT_PROD_ORIGIN},${DEFAULT_DEV_ORIGIN}`),
   ALLOWED_ORIGINS: z.string().trim().optional(),
+  MONGODB_URI: z.string().trim().optional(),
+  MONGODB_DB_NAME: z.string().trim().optional(),
   ADMIN_PIN: z.string().trim().min(4).default(DEFAULT_SEED_PIN),
   JWT_SECRET: z.string().trim().min(16).default('local-dev-only-jwt-secret-key-min-32-chars!!'),
   DATA_DIR: z.string().trim().min(1).default('./data'),
@@ -32,6 +34,17 @@ const envSchema = z.object({
 
 function resolveRawOrigins(cfg) {
   return String(cfg.ALLOWED_ORIGINS || cfg.CORS_ORIGIN || '').trim();
+}
+
+function validateMongoUri(rawUri) {
+  const clean = String(rawUri || '').trim();
+  if (!clean) {
+    return '';
+  }
+  if (!/^mongodb(?:\+srv)?:\/\//i.test(clean)) {
+    throw new Error('FATAL: MONGODB_URI must begin with mongodb:// or mongodb+srv://.');
+  }
+  return clean;
 }
 
 function assertProductionSafety(cfg) {
@@ -80,6 +93,8 @@ export function loadEnv(rawEnv = process.env) {
   const isMemoryStore = cfg.DATA_DIR === ':memory:';
   return {
     ...cfg,
+    MONGODB_URI: validateMongoUri(cfg.MONGODB_URI),
+    MONGODB_DB_NAME: cfg.MONGODB_DB_NAME ? cfg.MONGODB_DB_NAME.trim() : undefined,
     IS_MEMORY: isMemoryStore,
     RESOLVED_DATA_DIR: isMemoryStore ? ':memory:' : path.resolve(cfg.DATA_DIR),
     RESOLVED_LOG_DIR: path.resolve(cfg.LOG_DIR),
