@@ -1,0 +1,39 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignore": [
+    "docs/**",
+    "playwright-report/**",
+    "test-results/**",
+    "coverage/**",
+    "scripts/**",
+    "e2e/**"
+  ],
+  "workspaces": {
+    "shared": {
+      "entry": ["src/index.js", "tests/**/*.js"],
+      "project": ["src/**/*.js", "tests/**/*.js"]
+    },
+    "frontend": {
+      "entry": ["src/main.jsx", "tailwind.config.js", "vite.config.js", "tests/**/*.{js,jsx}"],
+      "project": ["src/**/*.{js,jsx}", "tests/**/*.{js,jsx}"]
+    },
+    "backend": {
+      "entry": ["src/server.js", "src/app.js", "tests/**/*.js"],
+      "project": ["src/**/*.js", "tests/**/*.js"]
+    }
+  },
+  "ignoreDependencies": [
+    "prettier-plugin-tailwindcss",
+    "@vitest/coverage-v8",
+    "@testing-library/jest-dom",
+    "@testing-library/user-event",
+    "autoprefixer",
+    "postcss",
+    "eslint-plugin-*",
+    "@eslint/js",
+    "@playwright/test",
+    "@axe-core/playwright",
+    "globals",
+    "jsdom"
+  ]
+}
