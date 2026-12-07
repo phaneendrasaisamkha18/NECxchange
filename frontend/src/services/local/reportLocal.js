@@ -1,35 +1,41 @@
 /**
- * @file Local offline-mode moderation mutations, Need help escalation, resolve, and 2-month suspension.
- * @description Delegates urgency classification and case-file reads cleanly while preserving written-note rules.
+ * @file Local offline-mode moderation report submission & Need help escalation mutations.
+ * @description Delegates admin resolve/suspend actions cleanly to `reportAdminLocal.js`.
  * @module @necxchange/frontend/services/local/reportLocal
  */
 
 import {
   buildEvidenceSnapshot,
   classifyReportUrgency as sharedClassifyUrgency,
-  SUSPENSION_MONTHS,
 } from '@necxchange/shared';
-import { addMonthsIso, formatDate } from '../../lib/format';
 import { generateId } from '../cryptoService';
-import { readAdminUnlocked, readDb, writeDb } from '../storage';
-import { sanitizeUser } from './authLocal';
-import { advanceQueueOrReopen, reconcileExpiredLocks, recordAuditEvent } from './queueHelpers';
-import { getAuditEvents, getReportCaseFile, getReports, getStats, getWrongOtpFlags } from './reportQueriesLocal';
+import { readDb, writeDb } from '../storage';
+import { reconcileExpiredLocks, recordAuditEvent } from './queueHelpers';
+import { resolveReport, suspendUser } from './reportAdminLocal';
+import {
+  getAuditEvents,
+  getReportCaseFile,
+  getReports,
+  getStats,
+  getWrongOtpFlags,
+} from './reportQueriesLocal';
 
 const MIN_DETAILS_LENGTH = 10;
 
 function verifyParticipants(db, listing, actorId, reportedId) {
-  const actorIsSeller = listing.sellerId === actorId;
-  const targetIsSeller = listing.sellerId === reportedId;
-  const actorHasReq = db.requests.some((req) => req.listingId === listing.id && req.buyerId === actorId);
-  const targetHasReq = db.requests.some((req) => req.listingId === listing.id && req.buyerId === reportedId);
-  return (actorIsSeller && targetHasReq) || (actorHasReq && targetIsSeller);
+  const actorHasReq = db.requests.some(
+    (req) => req.listingId === listing.id && req.buyerId === actorId
+  );
+  const targetHasReq = db.requests.some(
+    (req) => req.listingId === listing.id && req.buyerId === reportedId
+  );
+  return (
+    (listing.sellerId === actorId && targetHasReq) ||
+    (actorHasReq && listing.sellerId === reportedId)
+  );
 }
 
-function createReportEntity(db, fields) {
-  const { listing, actor, reportedUser, reason, details, urgencyData, nowIso } = fields;
-  const sellerUser = db.users.find((usr) => usr.id === listing.sellerId) || null;
-  const lockedBuyerUser = listing.lockedBuyerId ? db.users.find((usr) => usr.id === listing.lockedBuyerId) || null : null;
+function buildReportIdentityFields({ listing, actor, reportedUser, reason, details, urgencyData }) {
   return {
     id: generateId('rep'),
     listingId: listing.id,
@@ -43,7 +49,27 @@ function createReportEntity(db, fields) {
     details,
     urgency: urgencyData.urgency,
     urgencyReasons: urgencyData.urgencyReasons,
-    evidenceSnapshot: buildEvidenceSnapshot({ listing, requests: db.requests, sellerUser, lockedBuyerUser, capturedAt: nowIso }),
+  };
+}
+
+function createReportEntity(
+  db,
+  { listing, actor, reportedUser, reason, details, urgencyData, nowIso }
+) {
+  const sellerUser = db.users.find((usr) => usr.id === listing.sellerId) || null;
+  const lockedBuyerUser = listing.lockedBuyerId
+    ? db.users.find((usr) => usr.id === listing.lockedBuyerId) || null
+    : null;
+  const evidenceSnapshot = buildEvidenceSnapshot({
+    listing,
+    requests: db.requests,
+    sellerUser,
+    lockedBuyerUser,
+    capturedAt: nowIso,
+  });
+  return {
+    ...buildReportIdentityFields({ listing, actor, reportedUser, reason, details, urgencyData }),
+    evidenceSnapshot,
     status: 'Open',
     resolutionNote: null,
     resolvedAt: null,
@@ -52,32 +78,63 @@ function createReportEntity(db, fields) {
   };
 }
 
-function checkReportTargetEntities(db, actorId, params) {
+function hasExistingReport(db, actorId, targetId, listingId) {
+  return db.reports.some(
+    (rep) =>
+      rep.reporterId === actorId && rep.reportedUserId === targetId && rep.listingId === listingId
+  );
+}
+
+function resolveReportTargets(db, actorId, params) {
   const actor = db.users.find((usr) => usr.id === actorId);
   const listing = db.listings.find((item) => item.id === params.listingId);
   const reportedUser = db.users.find((usr) => usr.id === params.reportedUserId);
-  if (!actor || !listing || !reportedUser || reportedUser.id === actor.id) {
-    return { error: 'Invalid transaction parties for report.' };
-  }
-  if (!verifyParticipants(db, listing, actor.id, reportedUser.id)) {
-    return { error: 'Reports are allowed only against a student in your own order or queue.' };
-  }
-  return { error: null, actor, listing, reportedUser };
+  const validParties = actor && listing && reportedUser && reportedUser.id !== actor.id;
+  return validParties ? { actor, listing, reportedUser } : null;
 }
 
 function validateReportRequest(db, actorId, params) {
-  const entityCheck = checkReportTargetEntities(db, actorId, params);
-  if (entityCheck.error) {
-    return entityCheck;
+  const parties = resolveReportTargets(db, actorId, params);
+  if (!parties) {
+    return { error: 'Invalid transaction parties for report.' };
   }
-  const { actor, listing, reportedUser } = entityCheck;
-  if (db.reports.some((rep) => rep.reporterId === actor.id && rep.reportedUserId === reportedUser.id && rep.listingId === listing.id)) {
+  if (!verifyParticipants(db, parties.listing, parties.actor.id, parties.reportedUser.id)) {
+    return { error: 'Reports are allowed only against a student in your own order or queue.' };
+  }
+  if (hasExistingReport(db, parties.actor.id, parties.reportedUser.id, parties.listing.id)) {
     return { error: 'You have already submitted a report for this transaction.' };
   }
-  if (!String(params.reason || '').trim() || String(params.details || '').trim().length < MIN_DETAILS_LENGTH) {
-    return { error: 'Select a reason and enter at least 10 characters of details.' };
-  }
-  return { error: null, actor, listing, reportedUser };
+  const hasDetails = String(params.details || '').trim().length >= MIN_DETAILS_LENGTH;
+  return String(params.reason || '').trim() && hasDetails
+    ? { error: null, ...parties }
+    : { error: 'Select a reason and enter at least 10 characters of details.' };
+}
+
+function commitNewReport(
+  db,
+  { listing, actor, reportedUser, reason, cleanDetails, urgencyData, nowIso }
+) {
+  const newRep = createReportEntity(db, {
+    listing,
+    actor,
+    reportedUser,
+    reason: reason.trim(),
+    details: cleanDetails,
+    urgencyData,
+    nowIso,
+  });
+  db.reports.unshift(newRep);
+  recordAuditEvent(db, {
+    eventType: 'REPORT_FILED',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: reportedUser.regId,
+    note: `${urgencyData.urgency}-urgency report submitted for ${newRep.reason}.`,
+    createdAt: nowIso,
+  });
+  writeDb(db);
+  return newRep;
 }
 
 /**
@@ -98,20 +155,15 @@ export async function submitReport(actorId, params) {
     return { ok: false, data: null, error: check.error };
   }
   const cleanDetails = String(params.details || '').trim();
-  const urgencyData = sharedClassifyUrgency({ reason: params.reason, details: cleanDetails });
-  const nowIso = new Date().toISOString();
-  const newRep = createReportEntity(db, {
+  const newRep = commitNewReport(db, {
     listing: check.listing,
     actor: check.actor,
     reportedUser: check.reportedUser,
-    reason: params.reason.trim(),
-    details: cleanDetails,
-    urgencyData,
-    nowIso,
+    reason: params.reason,
+    cleanDetails,
+    urgencyData: sharedClassifyUrgency({ reason: params.reason, details: cleanDetails }),
+    nowIso: new Date().toISOString(),
   });
-  db.reports.unshift(newRep);
-  recordAuditEvent(db, { eventType: 'REPORT_FILED', listingId: check.listing.id, listingTitle: check.listing.itemName, actorRegId: check.actor.regId, targetRegId: check.reportedUser.regId, note: `${urgencyData.urgency}-urgency report submitted for ${newRep.reason}.`, createdAt: nowIso });
-  writeDb(db);
   return { ok: true, data: { report: newRep }, error: null };
 }
 
@@ -128,6 +180,42 @@ function validateLockedHelpContext(db, actorId, listingId) {
   return { error: null, actor, listing, isSeller };
 }
 
+function buildNeedHelpCase(db, { actor, listing, reportedUser, cleanDetails, nowIso }) {
+  const reason = 'Safety or privacy concern';
+  return createReportEntity(db, {
+    listing,
+    actor,
+    reportedUser,
+    reason,
+    details: cleanDetails,
+    urgencyData: sharedClassifyUrgency({ reason, details: cleanDetails, isNeedHelp: true }),
+    nowIso,
+  });
+}
+
+function recordHelpEscalation(db, { actor, listing, isSeller, details }) {
+  const reportedUser = db.users.find(
+    (usr) => usr.id === (isSeller ? listing.lockedBuyerId : listing.sellerId)
+  );
+  const cleanDetails =
+    String(details || '').trim() ||
+    'Immediate help requested via Need help button during active campus meet-up.';
+  const nowIso = new Date().toISOString();
+  const created = buildNeedHelpCase(db, { actor, listing, reportedUser, cleanDetails, nowIso });
+  db.reports.unshift(created);
+  recordAuditEvent(db, {
+    eventType: 'NEED_HELP_ESCALATED',
+    listingId: listing.id,
+    listingTitle: listing.itemName,
+    actorRegId: actor.regId,
+    targetRegId: reportedUser ? reportedUser.regId : '',
+    note: `Need help button triggered; High-urgency case ${created.id} opened.`,
+    createdAt: nowIso,
+  });
+  writeDb(db);
+  return created;
+}
+
 /**
  * Trigger high-urgency Need help escalation on an active locked meet-up and open the faculty case file.
  *
@@ -141,115 +229,25 @@ export async function requestHelpOnLockedMeetup(actorId, params = {}) {
   if (check.error) {
     return { ok: false, data: null, error: check.error };
   }
-  const { actor, listing, isSeller } = check;
-  const existing = db.reports.find((rep) => rep.listingId === listing.id && rep.reporterId === actor.id && rep.status === 'Open');
+  const existing = db.reports.find(
+    (rep) =>
+      rep.listingId === check.listing.id &&
+      rep.reporterId === check.actor.id &&
+      rep.status === 'Open'
+  );
   if (existing) {
     return { ok: true, data: { report: existing, existing: true }, error: null };
   }
-  const targetUser = db.users.find((usr) => usr.id === (isSeller ? listing.lockedBuyerId : listing.sellerId));
-  const cleanDetails = String(params.details || '').trim() || 'Immediate help requested via Need help button during active campus meet-up.';
-  const urgencyData = sharedClassifyUrgency({ reason: 'Safety or privacy concern', details: cleanDetails, isNeedHelp: true });
-  const nowIso = new Date().toISOString();
-  const created = createReportEntity(db, { listing, actor, reportedUser: targetUser, reason: 'Safety or privacy concern', details: cleanDetails, urgencyData, nowIso });
-  db.reports.unshift(created);
-  recordAuditEvent(db, { eventType: 'NEED_HELP_ESCALATED', listingId: listing.id, listingTitle: listing.itemName, actorRegId: actor.regId, targetRegId: targetUser ? targetUser.regId : '', note: `Need help button triggered; High-urgency case ${created.id} opened.`, createdAt: nowIso });
-  writeDb(db);
+  const created = recordHelpEscalation(db, { ...check, details: params.details });
   return { ok: true, data: { report: created, existing: false }, error: null };
 }
 
-function releaseSuspendedBuyerQueue(db, req, nowIso) {
-  Object.assign(req, { status: 'cancelled', updatedAt: nowIso });
-  const parent = db.listings.find((item) => item.id === req.listingId);
-  if (parent && parent.lockedRequestId === req.id) {
-    advanceQueueOrReopen(db, parent);
-  }
-}
-
-function isItemActiveForSeller(item, userId) {
-  return item.sellerId === userId && (item.status === 'Available' || item.status === 'Fixed/Locked');
-}
-
-function isRequestActiveForBuyer(req, userId) {
-  return req.buyerId === userId && (req.status === 'pending' || req.status === 'locked');
-}
-
-function clearSuspendedUserItems(db, user, nowIso) {
-  for (const item of db.listings) {
-    if (isItemActiveForSeller(item, user.id)) {
-      Object.assign(item, { status: 'Removed' });
-    }
-  }
-  for (const req of db.requests) {
-    if (isRequestActiveForBuyer(req, user.id)) {
-      releaseSuspendedBuyerQueue(db, req, nowIso);
-    }
-  }
-}
-
-function validateSuspensionParams(params) {
-  if (!params.adminVerified && !readAdminUnlocked()) {
-    return 'Admin authorization required.';
-  }
-  if (!String(params.note || '').trim()) {
-    return 'A written faculty note is required before submitting.';
-  }
-  return null;
-}
-
-/**
- * Suspend a student account for 2 months (mandatory written faculty note required).
- *
- * @param {object} [params={}] - Action payload (`adminVerified`, `userId`, `reportId`, `note`).
- * @returns {Promise<{ ok: boolean, data: object|null, error: string|null }>} Suspension confirmation.
- */
-export async function suspendUser(params = {}) {
-  const errMsg = validateSuspensionParams(params);
-  if (errMsg) {
-    return { ok: false, data: null, error: errMsg };
-  }
-  const cleanNote = String(params.note).trim();
-  const db = readDb();
-  const user = db.users.find((usr) => usr.id === params.userId);
-  if (!user) {
-    return { ok: false, data: null, error: 'Student account not found.' };
-  }
-  const nowIso = new Date().toISOString();
-  const suspendedUntil = addMonthsIso(nowIso, SUSPENSION_MONTHS);
-  Object.assign(user, { suspendedUntil });
-  clearSuspendedUserItems(db, user, nowIso);
-  const linkedRep = params.reportId ? db.reports.find((rep) => rep.id === params.reportId) : null;
-  if (linkedRep) {
-    Object.assign(linkedRep, { status: 'Resolved', resolutionNote: `2-Month Suspension Applied (${formatDate(suspendedUntil)}). Note: ${cleanNote}`, resolvedAt: nowIso, resolvedBy: 'Faculty Governance Admin' });
-  }
-  recordAuditEvent(db, { eventType: 'USER_SUSPENDED_2M', listingId: linkedRep ? linkedRep.listingId : null, listingTitle: linkedRep ? linkedRep.listingTitle : 'Conduct Governance', actorRegId: 'FACULTY_ADMIN', targetRegId: user.regId, note: `2-month suspension until ${formatDate(suspendedUntil)}. Faculty note: ${cleanNote}`, createdAt: nowIso });
-  writeDb(db);
-  return { ok: true, data: { user: sanitizeUser(user), suspendedUntil }, error: null };
-}
-
-/**
- * Resolve an open report with a mandatory written faculty note.
- *
- * @param {object} [params={}] - Resolve inputs (`adminVerified`, `reportId`, `note`).
- * @returns {Promise<{ ok: boolean, data: object|null, error: string|null }>} Resolved report.
- */
-export async function resolveReport(params = {}) {
-  if (!params.adminVerified && !readAdminUnlocked()) {
-    return { ok: false, data: null, error: 'Admin authorization required.' };
-  }
-  const cleanNote = String(params.note || '').trim();
-  if (!cleanNote) {
-    return { ok: false, data: null, error: 'A written faculty note is required before submitting.' };
-  }
-  const db = readDb();
-  const rep = db.reports.find((item) => item.id === params.reportId);
-  if (!rep) {
-    return { ok: false, data: null, error: 'Report not found.' };
-  }
-  const nowIso = new Date().toISOString();
-  Object.assign(rep, { status: 'Resolved', resolutionNote: cleanNote, resolvedAt: nowIso, resolvedBy: 'Faculty Governance Admin' });
-  recordAuditEvent(db, { eventType: 'REPORT_RESOLVED', listingId: rep.listingId, listingTitle: rep.listingTitle, actorRegId: 'FACULTY_ADMIN', targetRegId: rep.reportedRegId, note: `Report resolved. Faculty note: ${cleanNote}`, createdAt: nowIso });
-  writeDb(db);
-  return { ok: true, data: { report: rep }, error: null };
-}
-
-export { getAuditEvents, getReportCaseFile, getReports, getStats, getWrongOtpFlags };
+export {
+  getAuditEvents,
+  getReportCaseFile,
+  getReports,
+  getStats,
+  getWrongOtpFlags,
+  resolveReport,
+  suspendUser,
+};

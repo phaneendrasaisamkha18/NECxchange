@@ -29,11 +29,15 @@ import { FifoTracker } from './HistoryRequestsTab.jsx';
  */
 function SellerListingCardHeader(props) {
   const { listing } = props;
-  const priceText = listing.mode === 'Donate' ? '₹0 FREE (DONATION)' : formatCurrency(listing.price);
+  const priceText =
+    listing.mode === 'Donate' ? '₹0 FREE (DONATION)' : formatCurrency(listing.price);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1">
-        <Link to={`/item/${listing.id}`} className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline">
+        <Link
+          to={`/item/${listing.id}`}
+          className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
+        >
           {listing.itemName}
         </Link>
         <div className="font-mono text-xs tabular-nums text-slate">
@@ -63,7 +67,8 @@ function SellerLockedNoticeBox(props) {
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
       <div className="space-y-0.5">
         <div className="font-bold text-amber">
-          Seller Lock on #1: {listing.lockedBuyer.name} ({listing.lockedBuyer.year} Yr {listing.lockedBuyer.branch})
+          Seller Lock on #1: {listing.lockedBuyer.name} ({listing.lockedBuyer.year} Yr{' '}
+          {listing.lockedBuyer.branch})
         </div>
         <div className="font-mono text-xs tabular-nums text-amber">{otpInfo}</div>
       </div>
@@ -84,19 +89,31 @@ function SellerListingFooterRow(props) {
   const { listing, isLocked, targetBuyer, reported, busyListingId, onNeedHelp, onReport } = props;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
-      <Link to={`/item/${listing.id}`} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline">
+      <Link
+        to={`/item/${listing.id}`}
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+      >
         <span>{isLocked ? 'Complete Inspection & Verify OTP' : 'Manage Queue & Details'}</span>
         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
       </Link>
       <div className="flex items-center gap-2">
         {isLocked && (
-          <Button variant="danger" size="sm" loading={busyListingId === listing.id} onClick={() => onNeedHelp(listing.id)}>
+          <Button
+            variant="danger"
+            size="sm"
+            loading={busyListingId === listing.id}
+            onClick={() => onNeedHelp(listing.id)}
+          >
             <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Need help
           </Button>
         )}
         {targetBuyer && !reported && (
-          <Button variant="danger-plain" size="sm" onClick={() => onReport({ user: targetBuyer, listing })}>
+          <Button
+            variant="danger-plain"
+            size="sm"
+            onClick={() => onReport({ user: targetBuyer, listing })}
+          >
             <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Report Issue
           </Button>
@@ -120,7 +137,9 @@ function SellerCompletedBox(props) {
           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
           HANDOVER SUMMARY ({listing.status.toUpperCase()})
         </span>
-        <span className="font-mono text-xs tabular-nums text-slate">{formatDateTime(listing.completedAt)}</span>
+        <span className="font-mono text-xs tabular-nums text-slate">
+          {formatDateTime(listing.completedAt)}
+        </span>
       </div>
       <InspectionChecklistBox inspection={listing.inspection} mode="summary" />
     </div>

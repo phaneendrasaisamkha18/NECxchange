@@ -21,7 +21,9 @@ function compareReportsByPriority(first, second) {
 
 function projectAdminReport(rep, users) {
   const target = users.find((usr) => usr.id === rep.reportedUserId);
-  const suspended = Boolean(target && target.suspendedUntil) && new Date(target.suspendedUntil).getTime() > Date.now();
+  const suspended =
+    Boolean(target && target.suspendedUntil) &&
+    new Date(target.suspendedUntil).getTime() > Date.now();
   return {
     ...rep,
     reportedUserName: target ? target.fullName : 'Unknown Student',
@@ -45,7 +47,11 @@ export async function getReports(opts = {}) {
   }
   return {
     ok: true,
-    data: { reports: db.reports.map((rep) => projectAdminReport(rep, db.users)).sort(compareReportsByPriority) },
+    data: {
+      reports: db.reports
+        .map((rep) => projectAdminReport(rep, db.users))
+        .sort(compareReportsByPriority),
+    },
     error: null,
   };
 }
@@ -55,6 +61,25 @@ function lookupCaseParties(db, rep) {
   const reporterUser = db.users.find((usr) => usr.id === rep.reporterId) || null;
   const listing = db.listings.find((item) => item.id === rep.listingId) || null;
   return { reportedUser, reporterUser, listing };
+}
+
+function projectCaseData(db, rep) {
+  const { reportedUser, reporterUser, listing } = lookupCaseParties(db, rep);
+  const byAsc = (first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt);
+  const byDesc = (first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt);
+  return {
+    report: projectAdminReport(rep, db.users),
+    reportedUser: sanitizeUser(reportedUser),
+    reporterUser: sanitizeUser(reporterUser),
+    listing,
+    timeline: (db.auditEvents || []).filter((ev) => ev.listingId === rep.listingId).sort(byAsc),
+    priorReports: db.reports
+      .filter((item) => item.reportedUserId === rep.reportedUserId && item.id !== rep.id)
+      .sort(byDesc),
+    priorFlags: db.wrongOtpFlags
+      .filter((flag) => flag.buyerId === rep.reportedUserId)
+      .sort((first, second) => Date.parse(second.flaggedAt) - Date.parse(first.flaggedAt)),
+  };
 }
 
 /**
@@ -69,28 +94,9 @@ export async function getReportCaseFile(opts = {}) {
   }
   const db = readDb();
   const rep = db.reports.find((item) => item.id === opts.reportId);
-  if (!rep) {
-    return { ok: false, data: null, error: 'Case file not found.' };
-  }
-  const { reportedUser, reporterUser, listing } = lookupCaseParties(db, rep);
-  const byAsc = (first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime();
-  const byDesc = (first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
-
-  return {
-    ok: true,
-    data: {
-      report: projectAdminReport(rep, db.users),
-      reportedUser: sanitizeUser(reportedUser),
-      reporterUser: sanitizeUser(reporterUser),
-      listing,
-      timeline: (db.auditEvents || []).filter((ev) => ev.listingId === rep.listingId).sort(byAsc),
-      priorReports: db.reports.filter((item) => item.reportedUserId === rep.reportedUserId && item.id !== rep.id).sort(byDesc),
-      priorFlags: db.wrongOtpFlags.filter((flag) => flag.buyerId === rep.reportedUserId).sort(
-        (first, second) => new Date(second.flaggedAt).getTime() - new Date(first.flaggedAt).getTime()
-      ),
-    },
-    error: null,
-  };
+  return rep
+    ? { ok: true, data: projectCaseData(db, rep), error: null }
+    : { ok: false, data: null, error: 'Case file not found.' };
 }
 
 /**

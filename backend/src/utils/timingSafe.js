@@ -17,8 +17,14 @@ const ID_RANDOM_BYTES = 6;
  * @returns {boolean} True when inputs match byte-for-byte.
  */
 export function safeCompareSecrets(left, right) {
-  const hashLeft = crypto.createHash('sha256').update(String(left ?? '')).digest();
-  const hashRight = crypto.createHash('sha256').update(String(right ?? '')).digest();
+  const hashLeft = crypto
+    .createHash('sha256')
+    .update(String(left ?? ''))
+    .digest();
+  const hashRight = crypto
+    .createHash('sha256')
+    .update(String(right ?? ''))
+    .digest();
   return crypto.timingSafeEqual(hashLeft, hashRight);
 }
 

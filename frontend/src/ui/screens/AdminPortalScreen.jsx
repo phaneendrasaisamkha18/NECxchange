@@ -12,10 +12,12 @@ import { ErrorState, LoadingState } from '../components/EmptyState.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import { AdminPinGate, FacultyActionModal } from './admin/AdminAuthAndModal.jsx';
 import { CaseFilePanel } from './admin/AdminCaseFilePanel.jsx';
-import { AdminFlagsTab, AdminOverviewTab } from './admin/AdminOverviewAndFlagsTabs.jsx';
-import { AdminReportsTab } from './admin/AdminReportsTab.jsx';
-import { AdminRosterTab } from './admin/AdminRosterTab.jsx';
-import { useAdminActions, useAdminDataState, useAdminHandlers } from './admin/useAdminController.js';
+import { AdminDashboardTabs } from './admin/AdminDashboardTabs.jsx';
+import {
+  useAdminActions,
+  useAdminDataState,
+  useAdminHandlers,
+} from './admin/useAdminController.js';
 
 const TAB_TITLE_MAP = new Map([
   ['overview', 'Governance Overview & Audit Log'],
@@ -85,72 +87,6 @@ function AdminPreTabGuard(props) {
 }
 
 /**
- * Renders one of the 4 dashboard tabs (overview, reports, flags, roster).
- * @param {object} props - Dashboard data, filters, roster props, and action callbacks.
- * @returns {JSX.Element | null} Active admin dashboard tab component.
- */
-function AdminDashboardTabs(props) {
-  const { effectiveTab, data, actions, reportFilter, setReportFilter, rosterCsv, setRosterCsv, rosterSearch, setRosterSearch, navigate } =
-    props;
-  if (effectiveTab === 'reports') {
-    return (
-      <AdminReportsTab
-        reports={data.reports}
-        reportFilter={reportFilter}
-        onFilterChange={setReportFilter}
-        actionBusy={actions.actionBusy}
-        onOpenCase={(repId) => navigate(`/admin/cases/${repId}`)}
-        onOpenResolve={(repId) => {
-          actions.setModalNote('');
-          actions.setModalNoteError('');
-          actions.setActionDialog({ type: 'resolve', reportId: repId });
-        }}
-        onOpenSuspend={(target) => {
-          actions.setModalNote('');
-          actions.setModalNoteError('');
-          actions.setActionDialog({ type: 'suspend', ...target });
-        }}
-      />
-    );
-  }
-  if (effectiveTab === 'flags') {
-    return <AdminFlagsTab flags={data.flags} />;
-  }
-  if (effectiveTab === 'roster') {
-    return (
-      <AdminRosterTab
-        roster={data.roster}
-        rosterCsv={rosterCsv}
-        rosterSearch={rosterSearch}
-        actionBusy={actions.actionBusy}
-        onCsvChange={setRosterCsv}
-        onSearchChange={setRosterSearch}
-        onFileUpload={props.onUploadFile}
-        onSubmitCsv={props.onSubmitRosterCsv}
-      />
-    );
-  }
-  if (!data.stats) {
-    return null;
-  }
-  const openReports = data.reports.filter((rep) => rep.status === 'Open');
-  const activeSuspensions = new Set(
-    data.reports.filter((rep) => Boolean(rep.reportedUserSuspendedUntil)).map((rep) => rep.reportedUserId)
-  ).size;
-  return (
-    <AdminOverviewTab
-      stats={data.stats}
-      reportsTotal={data.reports.length}
-      openReports={openReports}
-      activeSuspensionsCount={activeSuspensions}
-      auditEvents={data.auditEvents}
-      onViewAllReports={() => props.onSelectTab('reports')}
-      onOpenCase={(repId) => navigate(`/admin/cases/${repId}`)}
-    />
-  );
-}
-
-/**
  * Renders the modal confirmation dialog connected to Admin actions.
  * @param {object} props - Actions controller and confirm handler.
  * @returns {JSX.Element | null} Action modal element or null.
@@ -186,7 +122,12 @@ function UnlockedAdminWorkspace(props) {
   const { reportId, data, actions, handlers, effectiveTab, handleSelectTab, navigate } = props;
   const openCount = data.reports.filter((rep) => rep.status === 'Open').length;
   const guardNode = AdminPreTabGuard({
-    reportId, data, actions, onResolve: handlers.onCaseResolve, onSuspend: handlers.onCaseSuspend, navigate,
+    reportId,
+    data,
+    actions,
+    onResolve: handlers.onCaseResolve,
+    onSuspend: handlers.onCaseSuspend,
+    navigate,
   });
 
   return (
@@ -207,7 +148,11 @@ function UnlockedAdminWorkspace(props) {
       }}
     >
       <AdminHeaderBanner reportId={reportId} effectiveTab={effectiveTab} />
-      <ToastBanner type={actions.feedback.type} message={actions.feedback.message} onDismiss={() => actions.setFeedback({ type: '', message: '' })} />
+      <ToastBanner
+        type={actions.feedback.type}
+        message={actions.feedback.message}
+        onDismiss={() => actions.setFeedback({ type: '', message: '' })}
+      />
       {guardNode || (
         <AdminDashboardTabs
           effectiveTab={effectiveTab}
@@ -235,6 +180,29 @@ function UnlockedAdminWorkspace(props) {
   );
 }
 
+function useAdminScreenUiState(searchParams) {
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview');
+  const [reportFilter, setReportFilter] = useState('all');
+  const [rosterCsv, setRosterCsv] = useState('');
+  const [rosterSearch, setRosterSearch] = useState('');
+  return {
+    pinInput,
+    setPinInput,
+    pinError,
+    setPinError,
+    activeTab,
+    setActiveTab,
+    reportFilter,
+    setReportFilter,
+    rosterCsv,
+    setRosterCsv,
+    rosterSearch,
+    setRosterSearch,
+  };
+}
+
 /**
  * Faculty / Anti-Ragging Administration Console Screen.
  * @returns {JSX.Element} Pin-gated or unlocked Governance Dashboard wrapped in AdminShell.
@@ -245,14 +213,16 @@ export function AdminPortalScreen() {
   const [searchParams] = useSearchParams();
   const data = useAdminDataState(reportId);
   const actions = useAdminActions(data, reportId);
-  const [pinInput, setPinInput] = useState('');
-  const [pinError, setPinError] = useState('');
-  const [activeTab, setActiveTab] = useState(() => searchParams.get('tab') || 'overview');
-  const [reportFilter, setReportFilter] = useState('all');
-  const [rosterCsv, setRosterCsv] = useState('');
-  const [rosterSearch, setRosterSearch] = useState('');
-
-  const handlers = useAdminHandlers({ data, actions, reportId, pinInput, setPinError, setPinInput, rosterCsv });
+  const ui = useAdminScreenUiState(searchParams);
+  const handlers = useAdminHandlers({
+    data,
+    actions,
+    reportId,
+    pinInput: ui.pinInput,
+    setPinError: ui.setPinError,
+    setPinInput: ui.setPinInput,
+    rosterCsv: ui.rosterCsv,
+  });
   if (data.checkingAuth) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
@@ -261,17 +231,22 @@ export function AdminPortalScreen() {
     );
   }
   if (!data.unlocked) {
-    return <AdminPinGate pinInput={pinInput} pinError={pinError} onPinChange={setPinInput} onUnlock={handlers.onUnlock} />;
+    return (
+      <AdminPinGate
+        pinInput={ui.pinInput}
+        pinError={ui.pinError}
+        onPinChange={ui.setPinInput}
+        onUnlock={handlers.onUnlock}
+      />
+    );
   }
-
-  const effectiveTab = reportId ? 'reports' : searchParams.get('tab') || activeTab;
+  const effectiveTab = reportId ? 'reports' : searchParams.get('tab') || ui.activeTab;
   const handleSelectTab = (tabId) => {
-    setActiveTab(tabId);
+    ui.setActiveTab(tabId);
     if (reportId || searchParams.get('tab')) {
       navigate(`/admin?tab=${tabId}`);
     }
   };
-
   return (
     <UnlockedAdminWorkspace
       reportId={reportId}
@@ -280,13 +255,8 @@ export function AdminPortalScreen() {
       handlers={handlers}
       effectiveTab={effectiveTab}
       handleSelectTab={handleSelectTab}
-      reportFilter={reportFilter}
-      setReportFilter={setReportFilter}
-      rosterCsv={rosterCsv}
-      setRosterCsv={setRosterCsv}
-      rosterSearch={rosterSearch}
-      setRosterSearch={setRosterSearch}
       navigate={navigate}
+      {...ui}
     />
   );
 }

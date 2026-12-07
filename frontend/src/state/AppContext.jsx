@@ -29,8 +29,17 @@ function useSessionLoaders() {
   }, []);
 
   return {
-    user, setUser, authLoading, setAuthLoading, demoUsers, notifications,
-    setNotifications, serviceStatus, setServiceStatus, refreshDemoUsers, refreshNotifications,
+    user,
+    setUser,
+    authLoading,
+    setAuthLoading,
+    demoUsers,
+    notifications,
+    setNotifications,
+    serviceStatus,
+    setServiceStatus,
+    refreshDemoUsers,
+    refreshNotifications,
   };
 }
 
@@ -41,7 +50,10 @@ async function runSessionRefresh(state, silent) {
   const res = await services.getSessionUser();
   const current = res.ok ? res.data.user : null;
   state.setUser(current);
-  await Promise.all([state.refreshDemoUsers(), state.refreshNotifications(current ? current.id : null)]);
+  await Promise.all([
+    state.refreshDemoUsers(),
+    state.refreshNotifications(current ? current.id : null),
+  ]);
   if (!silent) {
     state.setAuthLoading(false);
   }
@@ -50,29 +62,34 @@ async function runSessionRefresh(state, silent) {
 
 function useAuthMutations(state) {
   const { setUser, setNotifications, refreshDemoUsers, refreshNotifications } = state;
-  const syncUserAndFeed = useCallback(async (res) => {
-    if (res.ok) {
-      setUser(res.data.user);
-      await Promise.all([refreshDemoUsers(), refreshNotifications(res.data.user.id)]);
-    }
-    return res;
-  }, [setUser, refreshDemoUsers, refreshNotifications]);
-
-  return {
-    refreshSession: useCallback(({ silent = false } = {}) => runSessionRefresh(state, silent), [state]),
-    login: useCallback((creds) => services.login(creds).then(syncUserAndFeed), [syncUserAndFeed]),
-    signUp: useCallback((payload) => services.signUp(payload).then(syncUserAndFeed), [syncUserAndFeed]),
-    logout: useCallback(async () => {
-      await services.logout();
-      setUser(null);
-      setNotifications([]);
-    }, [setUser, setNotifications]),
-    quickSwitchUser: useCallback((id) => services.quickSwitchUser(id).then(syncUserAndFeed), [syncUserAndFeed]),
-  };
+  const sync = useCallback(
+    async (res) => {
+      if (res.ok) {
+        setUser(res.data.user);
+        await Promise.all([refreshDemoUsers(), refreshNotifications(res.data.user.id)]);
+      }
+      return res;
+    },
+    [setUser, refreshDemoUsers, refreshNotifications]
+  );
+  const login = useCallback((creds) => services.login(creds).then(sync), [sync]);
+  const signUp = useCallback((payload) => services.signUp(payload).then(sync), [sync]);
+  const quickSwitchUser = useCallback((id) => services.quickSwitchUser(id).then(sync), [sync]);
+  const refreshSession = useCallback(
+    ({ silent = false } = {}) => runSessionRefresh(state, silent),
+    [state]
+  );
+  const logout = useCallback(async () => {
+    await services.logout();
+    setUser(null);
+    setNotifications([]);
+  }, [setUser, setNotifications]);
+  return { refreshSession, login, signUp, quickSwitchUser, logout };
 }
 
 function useInitialSessionSync(state) {
-  const { setUser, setAuthLoading, setServiceStatus, refreshDemoUsers, refreshNotifications } = state;
+  const { setUser, setAuthLoading, setServiceStatus, refreshDemoUsers, refreshNotifications } =
+    state;
   useEffect(() => services.subscribeServiceStatus(setServiceStatus), [setServiceStatus]);
   useEffect(() => {
     let active = true;
@@ -93,6 +110,30 @@ function useInitialSessionSync(state) {
   }, [setUser, setAuthLoading, refreshDemoUsers, refreshNotifications]);
 }
 
+function useContextHandlers(state, authActions) {
+  const { user, setUser, refreshNotifications } = state;
+  return {
+    updateCurrentUser: useCallback((updated) => updated && setUser(updated), [setUser]),
+    markNotificationRead: useCallback(
+      async (notifId) => {
+        if (user) {
+          await services.markNotificationRead(user.id, notifId);
+          await refreshNotifications(user.id);
+        }
+      },
+      [user, refreshNotifications]
+    ),
+    resetDemoData: useCallback(
+      async (opts = {}) => {
+        const res = await services.resetDemoData(opts);
+        await authActions.refreshSession();
+        return res;
+      },
+      [authActions]
+    ),
+  };
+}
+
 /**
  * Provide student session, notification feed, demo switcher, and connectivity banner state.
  *
@@ -103,29 +144,18 @@ export function AppProvider({ children }) {
   const state = useSessionLoaders();
   const authActions = useAuthMutations(state);
   useInitialSessionSync(state);
-  const { user, setUser, refreshNotifications, refreshDemoUsers } = state;
+  const extraHandlers = useContextHandlers(state, authActions);
 
   const value = {
-    user,
+    user: state.user,
     authLoading: state.authLoading,
     demoUsers: state.demoUsers,
     notifications: state.notifications,
     serviceStatus: state.serviceStatus,
     unreadNotificationsCount: state.notifications.filter((item) => !item.read).length,
-    refreshDemoUsers,
-    refreshNotifications,
-    updateCurrentUser: useCallback((updated) => updated && setUser(updated), [setUser]),
-    markNotificationRead: useCallback(async (notifId) => {
-      if (user) {
-        await services.markNotificationRead(user.id, notifId);
-        await refreshNotifications(user.id);
-      }
-    }, [user, refreshNotifications]),
-    resetDemoData: useCallback(async (opts = {}) => {
-      const res = await services.resetDemoData(opts);
-      await authActions.refreshSession();
-      return res;
-    }, [authActions]),
+    refreshDemoUsers: state.refreshDemoUsers,
+    refreshNotifications: state.refreshNotifications,
+    ...extraHandlers,
     ...authActions,
   };
 

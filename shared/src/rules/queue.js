@@ -38,8 +38,8 @@ export function isInspectionSideComplete(side) {
 export function isBothInspectionsComplete(inspection) {
   return Boolean(
     inspection &&
-      isInspectionSideComplete(inspection.seller) &&
-      isInspectionSideComplete(inspection.buyer)
+    isInspectionSideComplete(inspection.seller) &&
+    isInspectionSideComplete(inspection.buyer)
   );
 }
 
@@ -127,7 +127,8 @@ export function validateRequestEligibility({
   verificationId,
   nowMs = Date.now(),
 }) {
-  const blocker = checkActorAccountFlags(actor, nowMs) || checkListingVisibilityForBuyer(actor, listing);
+  const blocker =
+    checkActorAccountFlags(actor, nowMs) || checkListingVisibilityForBuyer(actor, listing);
   if (blocker) {
     return { ok: false, error: blocker };
   }
@@ -155,7 +156,9 @@ export function validateRequestEligibility({
  */
 export function sortAndRenumberQueue(requests, listingId) {
   const active = requests
-    .filter((req) => req.listingId === listingId && (req.status === 'pending' || req.status === 'locked'))
+    .filter(
+      (req) => req.listingId === listingId && (req.status === 'pending' || req.status === 'locked')
+    )
     .sort((first, second) => {
       if (first.status === 'locked' && second.status !== 'locked') {
         return -1;

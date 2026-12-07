@@ -33,7 +33,7 @@ function SummaryPartyBox(props) {
         {label}: {ok ? 'Confirmed (3/3)' : 'Pending'}
       </div>
       {side?.confirmedAt && (
-        <div className="font-mono text-slate tabular-nums">{formatDateTime(side.confirmedAt)}</div>
+        <div className="font-mono tabular-nums text-slate">{formatDateTime(side.confirmedAt)}</div>
       )}
     </div>
   );
@@ -80,20 +80,23 @@ function ChecklistInputsGroup(props) {
   return (
     <>
       <div className="space-y-2">
-        {INSPECTION_CHECKS.map((item) => (
-          <label
-            key={item.key}
-            className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg border border-hairline bg-white px-3 py-2 text-sm text-ink hover:border-navy"
-          >
-            <input
-              type="checkbox"
-              checked={Boolean(checkMap.get(item.key))}
-              onChange={() => onToggle(item.key)}
-              className="h-4 w-4 rounded border-rule-strong text-navy focus:ring-teal"
-            />
-            <span>{item.label}</span>
-          </label>
-        ))}
+        {INSPECTION_CHECKS.map((item) => {
+          const fieldKey = item.id || item.key;
+          return (
+            <label
+              key={fieldKey}
+              className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-lg border border-hairline bg-white px-3 py-2 text-sm text-ink hover:border-navy"
+            >
+              <input
+                type="checkbox"
+                checked={Boolean(checkMap.get(fieldKey))}
+                onChange={() => onToggle(fieldKey)}
+                className="h-4 w-4 rounded border-rule-strong text-navy focus:ring-teal"
+              />
+              <span>{item.label}</span>
+            </label>
+          );
+        })}
       </div>
       <Button
         variant="primary"

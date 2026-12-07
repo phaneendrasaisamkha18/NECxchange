@@ -30,10 +30,36 @@ function ExchangeXMark(props) {
       aria-hidden="true"
       className={`shrink-0 ${className}`}
     >
-      <path d="M10 10L48 40" className="text-navy" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-      <path d="M40 10L49 10L49 19" className="text-navy" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M49 10L11 40" className="text-teal" stroke="currentColor" strokeWidth="6" strokeLinecap="round" />
-      <path d="M20 40L11 40L11 31" className="text-teal" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="M10 10L48 40"
+        className="text-navy"
+        stroke="currentColor"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M40 10L49 10L49 19"
+        className="text-navy"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M49 10L11 40"
+        className="text-teal"
+        stroke="currentColor"
+        strokeWidth="6"
+        strokeLinecap="round"
+      />
+      <path
+        d="M20 40L11 40L11 31"
+        className="text-teal"
+        stroke="currentColor"
+        strokeWidth="4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
       <circle cx="30" cy="25" r="4" className="text-brass" fill="currentColor" />
     </svg>
   );

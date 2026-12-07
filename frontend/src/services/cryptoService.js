@@ -31,9 +31,18 @@ function expandMessageSchedule(view, offset, words) {
   for (let i = BLOCK_WORDS; i < SCHEDULE_WORDS; i += 1) {
     const w15 = words.at(i - SHA256_SHIFTS.LOOKBACK_15);
     const w2 = words.at(i - SHA256_SHIFTS.LOOKBACK_2);
-    const s0 = rotr(w15, SHA256_SHIFTS.LOWER0_A) ^ rotr(w15, SHA256_SHIFTS.LOWER0_B) ^ (w15 >>> SHA256_SHIFTS.LOWER0_C);
-    const s1 = rotr(w2, SHA256_SHIFTS.LOWER1_A) ^ rotr(w2, SHA256_SHIFTS.LOWER1_B) ^ (w2 >>> SHA256_SHIFTS.LOWER1_C);
-    words.set([(words.at(i - BLOCK_WORDS) + s0 + words.at(i - SHA256_SHIFTS.LOOKBACK_7) + s1) >>> 0], i);
+    const s0 =
+      rotr(w15, SHA256_SHIFTS.LOWER0_A) ^
+      rotr(w15, SHA256_SHIFTS.LOWER0_B) ^
+      (w15 >>> SHA256_SHIFTS.LOWER0_C);
+    const s1 =
+      rotr(w2, SHA256_SHIFTS.LOWER1_A) ^
+      rotr(w2, SHA256_SHIFTS.LOWER1_B) ^
+      (w2 >>> SHA256_SHIFTS.LOWER1_C);
+    words.set(
+      [(words.at(i - BLOCK_WORDS) + s0 + words.at(i - SHA256_SHIFTS.LOOKBACK_7) + s1) >>> 0],
+      i
+    );
   }
 }
 
@@ -48,9 +57,15 @@ function compressBlock(hash, words) {
     const vf = vars.at(SHA256_SHIFTS.IDX_F);
     const vg = vars.at(SHA256_SHIFTS.IDX_G);
     const vh = vars.at(SHA256_SHIFTS.IDX_H);
-    const s1 = rotr(ve, SHA256_SHIFTS.SIGMA1_A) ^ rotr(ve, SHA256_SHIFTS.SIGMA1_B) ^ rotr(ve, SHA256_SHIFTS.SIGMA1_C);
+    const s1 =
+      rotr(ve, SHA256_SHIFTS.SIGMA1_A) ^
+      rotr(ve, SHA256_SHIFTS.SIGMA1_B) ^
+      rotr(ve, SHA256_SHIFTS.SIGMA1_C);
     const temp1 = (vh + s1 + ((ve & vf) ^ (~ve & vg)) + SHA256_K.at(i) + words.at(i)) >>> 0;
-    const s0 = rotr(va, SHA256_SHIFTS.SIGMA0_A) ^ rotr(va, SHA256_SHIFTS.SIGMA0_B) ^ rotr(va, SHA256_SHIFTS.SIGMA0_C);
+    const s0 =
+      rotr(va, SHA256_SHIFTS.SIGMA0_A) ^
+      rotr(va, SHA256_SHIFTS.SIGMA0_B) ^
+      rotr(va, SHA256_SHIFTS.SIGMA0_C);
     const temp2 = (s0 + ((va & vb) ^ (va & vc) ^ (vb & vc))) >>> 0;
     vars.splice(0, vars.length, (temp1 + temp2) >>> 0, va, vb, vc, (vd + temp1) >>> 0, ve, vf, vg);
   }
@@ -97,7 +112,9 @@ export async function sha256(message) {
     try {
       const data = new TextEncoder().encode(String(message));
       const buf = await window.crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(buf), (byteVal) => byteVal.toString(HEX_RADIX).padStart(2, '0')).join('');
+      return Array.from(new Uint8Array(buf), (byteVal) =>
+        byteVal.toString(HEX_RADIX).padStart(2, '0')
+      ).join('');
     } catch {
       return sha256Sync(message);
     }

@@ -16,37 +16,30 @@ import { ToastBanner } from '../components/ToastBanner.jsx';
 import { AlertsHistoryTab, ListingsHistoryTab } from './history/HistoryListingsAndAlerts.jsx';
 import { HistoryRequestsTab } from './history/HistoryRequestsTab.jsx';
 
-/**
- * Fetches student history buckets and auto-switches default tab when buyer queue is empty.
- * @param {object | null} user - Signed-in user object.
- * @returns {object} History data, active tab, loading/error state, and mutation handlers.
- */
-function useHistoryController(user) {
-  const { refreshNotifications } = useApp();
-  const navigate = useNavigate();
+function useHistoryFetchState(user, setActiveTab) {
   const [history, setHistory] = useState(null);
-  const [activeTab, setActiveTab] = useState('requests');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [feedback, setFeedback] = useState({ type: '', message: '' });
-  const [busyListingId, setBusyListingId] = useState('');
 
-  const applyResponse = useCallback((res, pickTab) => {
-    setLoading(false);
-    if (!res.ok) {
-      return setError(res.error);
-    }
-    setError('');
-    setHistory(res.data);
-    const reqTotal =
-      res.data.lockedMeetups.length +
-      res.data.activeQueues.length +
-      res.data.completedPurchases.length;
-    if (pickTab && reqTotal === 0 && res.data.myListings.length > 0) {
-      setActiveTab('listings');
-    }
-    return undefined;
-  }, []);
+  const applyResponse = useCallback(
+    (res, pickTab) => {
+      setLoading(false);
+      if (!res.ok) {
+        return setError(res.error);
+      }
+      setError('');
+      setHistory(res.data);
+      const reqTotal =
+        res.data.lockedMeetups.length +
+        res.data.activeQueues.length +
+        res.data.completedPurchases.length;
+      if (pickTab && reqTotal === 0 && res.data.myListings.length > 0) {
+        setActiveTab('listings');
+      }
+      return undefined;
+    },
+    [setActiveTab]
+  );
 
   const reloadNow = useCallback(
     (pickTab = false) => {
@@ -54,11 +47,7 @@ function useHistoryController(user) {
         return undefined;
       }
       let cancelled = false;
-      services.getMyHistory(user.id).then((res) => {
-        if (!cancelled) {
-          applyResponse(res, pickTab);
-        }
-      });
+      services.getMyHistory(user.id).then((res) => !cancelled && applyResponse(res, pickTab));
       return () => {
         cancelled = true;
       };
@@ -67,6 +56,21 @@ function useHistoryController(user) {
   );
 
   useEffect(() => reloadNow(true), [reloadNow]);
+  return { history, loading, error, reloadNow };
+}
+
+/**
+ * Fetches student history buckets and auto-switches default tab when buyer queue is empty.
+ * @param {object | null} user - Signed-in user object.
+ * @returns {object} History data, active tab, loading/error state, and mutation handlers.
+ */
+function useHistoryController(user) {
+  const { refreshNotifications } = useApp();
+  const navigate = useNavigate();
+  const [activeTab, setActiveTab] = useState('requests');
+  const [feedback, setFeedback] = useState({ type: '', message: '' });
+  const [busyListingId, setBusyListingId] = useState('');
+  const { history, loading, error, reloadNow } = useHistoryFetchState(user, setActiveTab);
 
   const handleCancel = async (requestId, listingId) => {
     const res = await services.cancelRequest(user.id, { requestId, listingId });
@@ -79,8 +83,18 @@ function useHistoryController(user) {
   };
 
   return {
-    history, activeTab, setActiveTab, loading, error, feedback, setFeedback,
-    busyListingId, setBusyListingId, reloadNow, handleCancel, navigate,
+    history,
+    activeTab,
+    setActiveTab,
+    loading,
+    error,
+    feedback,
+    setFeedback,
+    busyListingId,
+    setBusyListingId,
+    reloadNow,
+    handleCancel,
+    navigate,
   };
 }
 
@@ -101,7 +115,9 @@ function HistoryTabStrip(props) {
             type="button"
             onClick={() => onSelect(tab.id)}
             className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal sm:min-h-[38px] ${
-              activeTab === tab.id ? 'bg-navy text-white' : 'text-slate hover:bg-paper hover:text-ink'
+              activeTab === tab.id
+                ? 'bg-navy text-white'
+                : 'text-slate hover:bg-paper hover:text-ink'
             }`}
           >
             <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -127,7 +143,9 @@ function HistoryBodyContent(props) {
     return <ErrorState message={ctrl.error} onRetry={() => ctrl.reloadNow(false)} />;
   }
   const history = ctrl.history;
-  const reportedKeys = new Set((history.myReports || []).map((rep) => `${rep.listingId}:${rep.reportedUserId}`));
+  const reportedKeys = new Set(
+    (history.myReports || []).map((rep) => `${rep.listingId}:${rep.reportedUserId}`)
+  );
   const reqTotal =
     history.lockedMeetups.length + history.activeQueues.length + history.completedPurchases.length;
   const tabs = [
@@ -218,13 +236,22 @@ function useHistoryActions(user, ctrl) {
       return setReportError(res.error);
     }
     setReportTarget(null);
-    ctrl.setFeedback({ type: 'success', message: `Report submitted (${res.data.report.urgency} urgency).` });
+    ctrl.setFeedback({
+      type: 'success',
+      message: `Report submitted (${res.data.report.urgency} urgency).`,
+    });
     return ctrl.reloadNow(false);
   };
 
   return {
-    reportTarget, setReportTarget, reportBusy, reportError, setReportError,
-    handleInspect, handleNeedHelp, handleReportSubmit,
+    reportTarget,
+    setReportTarget,
+    reportBusy,
+    reportError,
+    setReportError,
+    handleInspect,
+    handleNeedHelp,
+    handleReportSubmit,
   };
 }
 

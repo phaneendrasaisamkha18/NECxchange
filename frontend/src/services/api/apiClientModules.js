@@ -5,7 +5,7 @@
  */
 
 import { ADMIN_DEMO_PIN } from '../../lib/constants';
-import { readAdminToken, writeAdminToken, writeApiToken } from '../storage';
+import { readAdminToken, writeAdminToken, writeApiToken, writeSessionUserId } from '../storage';
 import { apiRequest } from './httpClient';
 
 /**
@@ -18,6 +18,7 @@ export async function signUpApi(payload) {
   const res = await apiRequest('/auth/signup', { method: 'POST', body: payload });
   if (res.ok && res.data?.token) {
     writeApiToken(res.data.token);
+    writeSessionUserId(res.data.user?.id || null);
   }
   return res;
 }
@@ -32,6 +33,7 @@ export async function loginApi(creds) {
   const res = await apiRequest('/auth/login', { method: 'POST', body: creds });
   if (res.ok && res.data?.token) {
     writeApiToken(res.data.token);
+    writeSessionUserId(res.data.user?.id || null);
   }
   return res;
 }
@@ -43,6 +45,7 @@ export async function loginApi(creds) {
  */
 export async function logoutApi() {
   writeApiToken(null);
+  writeSessionUserId(null);
   return apiRequest('/auth/logout', { method: 'POST', body: {} });
 }
 
@@ -56,6 +59,7 @@ export async function quickSwitchApi(userId) {
   const res = await apiRequest('/auth/demo-switch', { method: 'POST', body: { userId } });
   if (res.ok && res.data?.token) {
     writeApiToken(res.data.token);
+    writeSessionUserId(res.data.user?.id || null);
   }
   return res;
 }
@@ -166,7 +170,10 @@ export function getListingsApi(filters = {}, signal = undefined) {
  * @returns {Promise<object>} Advisor reply, shortages, Pass-it-on prompt, and matches.
  */
 export async function askAssistantApi(params = {}) {
-  const res = await apiRequest('/advisor/query', { method: 'POST', body: { query: params.query || '' } });
+  const res = await apiRequest('/advisor/query', {
+    method: 'POST',
+    body: { query: params.query || '' },
+  });
   if (!res.ok) {
     return res;
   }
@@ -180,7 +187,12 @@ export async function askAssistantApi(params = {}) {
       })),
       shortages: res.data.shortages || [],
       passItOnPrompt: res.data.passItOnPrompt || '',
-      suggestedChips: ['Free items in Donation Box', '1st year checklist', 'Drafter under 300', 'Scientific calculator'],
+      suggestedChips: [
+        'Free items in Donation Box',
+        '1st year checklist',
+        'Drafter under 300',
+        'Scientific calculator',
+      ],
     },
     error: null,
   };

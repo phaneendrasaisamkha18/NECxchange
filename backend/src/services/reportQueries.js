@@ -32,7 +32,8 @@ export function fetchReportsList(repo, clock) {
   const reports = state.reports
     .map((rep) => {
       const target = indexes.usersById.get(rep.reportedUserId);
-      const suspended = Boolean(target?.suspendedUntil) && new Date(target.suspendedUntil).getTime() > nowMs;
+      const suspended =
+        Boolean(target?.suspendedUntil) && new Date(target.suspendedUntil).getTime() > nowMs;
       return {
         ...rep,
         reportedUserName: target?.fullName || 'Unknown Student',
@@ -68,8 +69,10 @@ export function fetchCaseFileDetails(repo, clock, reportId) {
     throw new NotFoundError('Case file not found.');
   }
   const reportedUser = indexes.usersById.get(rep.reportedUserId) || null;
-  const byTimeAsc = (first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime();
-  const byTimeDesc = (first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
+  const byTimeAsc = (first, second) =>
+    new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime();
+  const byTimeDesc = (first, second) =>
+    new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
 
   return {
     report: projectCaseReportHeader(rep, reportedUser, clock.nowMs()),

@@ -4,7 +4,12 @@
  * @module @necxchange/backend/services/handoverService
  */
 
-import { emptyInspection, evaluateOtpAttempt, OTP_EXPIRY_MS, validateOtpPreconditions } from '@necxchange/shared';
+import {
+  emptyInspection,
+  evaluateOtpAttempt,
+  OTP_EXPIRY_MS,
+  validateOtpPreconditions,
+} from '@necxchange/shared';
 import { OTP_STRIKE_COUNT } from '../config/constants.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
 import {
@@ -57,7 +62,10 @@ export function handleInspectionMutation(ctx) {
     note: `${isSeller ? 'Seller' : 'Buyer'} confirmed matches photo, working, and no damage.`,
     createdAt: nowIso,
   });
-  return { listing: sanitizeListingForViewer(listing, actor.id), bothConfirmed: isBothInspectionsComplete(inspection) };
+  return {
+    listing: sanitizeListingForViewer(listing, actor.id),
+    bothConfirmed: isBothInspectionsComplete(inspection),
+  };
 }
 
 function assertSellerCanSendOtp(listing, actor) {
@@ -72,21 +80,7 @@ function assertSellerCanSendOtp(listing, actor) {
   }
 }
 
-/**
- * Generate and dispatch a fresh 10-minute 4-digit OTP to the locked buyer.
- *
- * @param {{ state: object, indexes: object, actor: object, listingId: string, otp: string, clock: object }} ctx - Transaction context.
- * @returns {object} OTP expiration details and updated listing.
- */
-export function handleSendOtpMutation(ctx) {
-  const { state, indexes, actor, listingId, otp, clock } = ctx;
-  const listing = indexes.listingsById.get(listingId);
-  assertSellerCanSendOtp(listing, actor);
-  const expiredOrFresh = !listing.otpExpiresAt || new Date(listing.otpExpiresAt).getTime() <= clock.nowMs();
-  const nowIso = clock.nowIso();
-  const expiresAt = new Date(clock.nowMs() + OTP_EXPIRY_MS).toISOString();
-  Object.assign(listing, { otpCode: otp, otpExpiresAt: expiresAt, otpAttempts: expiredOrFresh ? 0 : listing.otpAttempts });
-  const buyer = indexes.usersById.get(listing.lockedBuyerId);
+function recordSentOtpEvents(state, { listing, actor, buyer, otp, nowIso }) {
   appendNotification(state, {
     userId: listing.lockedBuyerId,
     type: 'otp',
@@ -104,6 +98,34 @@ export function handleSendOtpMutation(ctx) {
     targetRegId: buyer?.regId || '',
     note: 'Seller generated 4-digit handover OTP (valid 10 minutes).',
     createdAt: nowIso,
+  });
+}
+
+/**
+ * Generate and dispatch a fresh 10-minute 4-digit OTP to the locked buyer.
+ *
+ * @param {{ state: object, indexes: object, actor: object, listingId: string, otp: string, clock: object }} ctx - Transaction context.
+ * @returns {object} OTP expiration details and updated listing.
+ */
+export function handleSendOtpMutation(ctx) {
+  const { state, indexes, actor, listingId, otp, clock } = ctx;
+  const listing = indexes.listingsById.get(listingId);
+  assertSellerCanSendOtp(listing, actor);
+  const expiredOrFresh =
+    !listing.otpExpiresAt || new Date(listing.otpExpiresAt).getTime() <= clock.nowMs();
+  const nowIso = clock.nowIso();
+  const expiresAt = new Date(clock.nowMs() + OTP_EXPIRY_MS).toISOString();
+  Object.assign(listing, {
+    otpCode: otp,
+    otpExpiresAt: expiresAt,
+    otpAttempts: expiredOrFresh ? 0 : listing.otpAttempts,
+  });
+  recordSentOtpEvents(state, {
+    listing,
+    actor,
+    buyer: indexes.usersById.get(listing.lockedBuyerId),
+    otp,
+    nowIso,
   });
   return { sent: true, expiresAt, listing: sanitizeListingForViewer(listing, actor.id) };
 }
@@ -126,6 +148,27 @@ function throwWrongOtpRetryError(state, listing, outcome, ctx) {
   );
 }
 
+function finishBlockedVerify(ctx, { listing, lockedReq, buyer, outcome, nowIso }) {
+  const { state, actor, sweeper } = ctx;
+  const promoted = applyThreeStrikeOtpBlock({
+    state,
+    listing,
+    lockedReq,
+    actor,
+    buyer,
+    blockedUntil: outcome.blockedUntil,
+    nowIso,
+  });
+  if (promoted) {
+    sweeper.scheduleLock(listing);
+  }
+  return {
+    outcome: 'blocked_and_reassigned',
+    blockedUntil: outcome.blockedUntil,
+    listing: sanitizeListingForViewer(listing, actor.id),
+  };
+}
+
 /**
  * Verify a buyer's OTP code, completing handover or applying 3-strike penalty + inspection reset.
  *
@@ -133,7 +176,7 @@ function throwWrongOtpRetryError(state, listing, outcome, ctx) {
  * @returns {object} Handover outcome (`completed` or `blocked_and_reassigned`).
  */
 export function handleVerifyOtpMutation(ctx) {
-  const { state, indexes, actor, listingId, otp, clock, sweeper } = ctx;
+  const { state, indexes, actor, listingId, otp, clock } = ctx;
   const nowIso = clock.nowIso();
   const listing = indexes.listingsById.get(listingId);
   const precheck = validateOtpPreconditions({ actor, listing, otp, nowMs: clock.nowMs() });
@@ -145,15 +188,19 @@ export function handleVerifyOtpMutation(ctx) {
   const outcome = evaluateOtpAttempt({ listing, cleanOtp: precheck.cleanOtp, nowIso });
 
   if (outcome.outcome === 'completed') {
-    applyHandoverSuccess({ state, listing, lockedReq, actor, buyer, finalStatus: outcome.finalStatus, nowIso });
+    applyHandoverSuccess({
+      state,
+      listing,
+      lockedReq,
+      actor,
+      buyer,
+      finalStatus: outcome.finalStatus,
+      nowIso,
+    });
     return { outcome: 'completed', listing: sanitizeListingForViewer(listing, actor.id) };
   }
   if (outcome.outcome === 'retry') {
     throwWrongOtpRetryError(state, listing, outcome, { actor, buyer, nowIso });
   }
-  const promoted = applyThreeStrikeOtpBlock({ state, listing, lockedReq, actor, buyer, blockedUntil: outcome.blockedUntil, nowIso });
-  if (promoted) {
-    sweeper.scheduleLock(listing);
-  }
-  return { outcome: 'blocked_and_reassigned', blockedUntil: outcome.blockedUntil, listing: sanitizeListingForViewer(listing, actor.id) };
+  return finishBlockedVerify(ctx, { listing, lockedReq, buyer, outcome, nowIso });
 }

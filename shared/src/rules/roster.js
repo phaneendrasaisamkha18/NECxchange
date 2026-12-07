@@ -65,7 +65,9 @@ export function parseCsvLine(line) {
 }
 
 function normalizeGender(value) {
-  const clean = String(value || '').trim().toLowerCase();
+  const clean = String(value || '')
+    .trim()
+    .toLowerCase();
   if (clean === 'male' || clean === 'm') {
     return 'Male';
   }
@@ -76,7 +78,9 @@ function normalizeGender(value) {
 }
 
 function normalizeBranch(value) {
-  const clean = String(value || '').trim().toLowerCase();
+  const clean = String(value || '')
+    .trim()
+    .toLowerCase();
   if (clean === 'mech' || clean === 'mechanical') {
     return 'Mechanical';
   }
@@ -84,8 +88,12 @@ function normalizeBranch(value) {
 }
 
 function normalizeYear(value) {
-  const clean = String(value || '').trim().toLowerCase();
-  return YEAR_ALIASES.get(clean) || ACADEMIC_YEARS.find((item) => item.toLowerCase() === clean) || null;
+  const clean = String(value || '')
+    .trim()
+    .toLowerCase();
+  return (
+    YEAR_ALIASES.get(clean) || ACADEMIC_YEARS.find((item) => item.toLowerCase() === clean) || null
+  );
 }
 
 function isHeaderRow(cells) {
@@ -96,7 +104,10 @@ function isHeaderRow(cells) {
 
 function parseSingleRosterRow(cells, rowNum) {
   if (cells.length < MIN_ROSTER_COLS) {
-    return { entry: null, error: `Row ${rowNum}: expected 4 columns (Reg'd ID, gender, year, branch).` };
+    return {
+      entry: null,
+      error: `Row ${rowNum}: expected 4 columns (Reg'd ID, gender, year, branch).`,
+    };
   }
   const regId = normalizeRegId(cells[0]);
   const gender = normalizeGender(cells[1]);

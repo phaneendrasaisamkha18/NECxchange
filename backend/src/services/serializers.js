@@ -50,7 +50,8 @@ function projectPrivateFields(listing, canSeePrivate) {
 }
 
 function projectOtpState(listing, viewerId, isSeller) {
-  const isActiveLockedBuyer = viewerId === listing.lockedBuyerId && listing.status === 'Fixed/Locked';
+  const isActiveLockedBuyer =
+    viewerId === listing.lockedBuyerId && listing.status === 'Fixed/Locked';
   return {
     otpCode: isActiveLockedBuyer ? listing.otpCode : null,
     otpPending: Boolean(listing.otpCode) && listing.status === 'Fixed/Locked',
@@ -59,7 +60,11 @@ function projectOtpState(listing, viewerId, isSeller) {
 }
 
 function isViewerLockedBuyer(listing, viewerId) {
-  return Boolean(viewerId) && listing.lockedBuyerId === viewerId && LOCKED_OR_DONE_STATUSES.has(listing.status);
+  return (
+    Boolean(viewerId) &&
+    listing.lockedBuyerId === viewerId &&
+    LOCKED_OR_DONE_STATUSES.has(listing.status)
+  );
 }
 
 /**

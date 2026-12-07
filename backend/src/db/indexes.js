@@ -31,7 +31,11 @@ function indexListings(state, idx) {
   for (const listing of state.listings) {
     idx.listingsById.set(listing.id, listing);
     pushIntoMapArray(idx.listingsByPortal, `${listing.sellerGender}:ALL`, listing);
-    pushIntoMapArray(idx.listingsByPortal, `${listing.sellerGender}:${listing.sellerBranch}`, listing);
+    pushIntoMapArray(
+      idx.listingsByPortal,
+      `${listing.sellerGender}:${listing.sellerBranch}`,
+      listing
+    );
     pushIntoMapArray(idx.listingsBySeller, listing.sellerId, listing);
   }
 }

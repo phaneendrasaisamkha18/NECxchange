@@ -87,14 +87,18 @@ export function HubQuickActionsGrid(props) {
                 <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-paper text-navy">
                   <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
                 </div>
-                <span className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${card.metaStyle}`}>
+                <span
+                  className={`rounded border px-2 py-0.5 font-mono text-xs font-medium ${card.metaStyle}`}
+                >
                   {card.meta}
                 </span>
               </div>
               <h2 className="font-serif text-lg font-semibold text-ink">{card.title}</h2>
               <p className="text-sm leading-relaxed text-slate">{card.description}</p>
             </div>
-            <div className={`inline-flex items-center gap-1 text-sm font-semibold ${card.ctaColor}`}>
+            <div
+              className={`inline-flex items-center gap-1 text-sm font-semibold ${card.ctaColor}`}
+            >
               <span>{card.cta}</span>
               <ArrowRight className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
             </div>
@@ -105,47 +109,52 @@ export function HubQuickActionsGrid(props) {
   );
 }
 
+function HistoryShortcutLink({ activeQueuesCount, myListingsCount, unreadCount }) {
+  return (
+    <Link
+      to="/history"
+      className="card-interactive flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-navy p-4 sm:p-5"
+    >
+      <div className="flex min-w-0 items-center gap-3.5">
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-navy">
+          <HistoryIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
+        </div>
+        <div className="min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-serif text-lg font-semibold text-ink">History &amp; Queues</span>
+            {unreadCount > 0 && (
+              <span className="rounded border border-amber bg-amber-tint px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-amber">
+                {unreadCount} NEW
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-sm text-slate">
+            Track FIFO ranks, Seller Locks &amp; 4-digit OTP codes.
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
+        <span className="rounded border border-rule-strong bg-paper px-2.5 py-1 font-medium text-navy">
+          {activeQueuesCount} ACTIVE
+        </span>
+        <span className="rounded border border-hairline bg-paper px-2.5 py-1 text-slate">
+          {myListingsCount} LISTINGS
+        </span>
+        <ChevronRight className="h-4 w-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
+      </div>
+    </Link>
+  );
+}
+
 /**
  * Renders History & Advisor secondary utility banner links cleanly.
  * @param {object} props - Queue slot count, user listing count, and unread alert count.
  * @returns {JSX.Element} Two-card utility link row.
  */
 export function HubActivityLinks(props) {
-  const { activeQueuesCount, myListingsCount, unreadCount } = props;
-
   return (
     <section className="grid grid-cols-1 gap-4 md:grid-cols-2" aria-label="Workspace shortcuts">
-      <Link
-        to="/history"
-        className="card-interactive flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-navy p-4 sm:p-5"
-      >
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-navy">
-            <HistoryIcon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-          </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-serif text-lg font-semibold text-ink">History &amp; Queues</span>
-              {unreadCount > 0 && (
-                <span className="rounded border border-amber bg-amber-tint px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-amber">
-                  {unreadCount} NEW
-                </span>
-              )}
-            </div>
-            <p className="mt-0.5 text-sm text-slate">Track FIFO ranks, Seller Locks &amp; 4-digit OTP codes.</p>
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-2 font-mono text-xs tabular-nums">
-          <span className="rounded border border-rule-strong bg-paper px-2.5 py-1 font-medium text-navy">
-            {activeQueuesCount} ACTIVE
-          </span>
-          <span className="rounded border border-hairline bg-paper px-2.5 py-1 text-slate">
-            {myListingsCount} LISTINGS
-          </span>
-          <ChevronRight className="h-4 w-4 text-teal" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-      </Link>
-
+      <HistoryShortcutLink {...props} />
       <Link
         to="/assistant"
         className="card-interactive flex flex-wrap items-center justify-between gap-3 border-l-[3px] border-l-teal p-4 sm:p-5"
@@ -156,7 +165,9 @@ export function HubActivityLinks(props) {
           </div>
           <div className="min-w-0">
             <div className="font-serif text-lg font-semibold text-ink">Campus Gear Advisor</div>
-            <p className="mt-0.5 text-sm text-slate">Compare branch bundle needs &amp; ₹0 stock live.</p>
+            <p className="mt-0.5 text-sm text-slate">
+              Compare branch bundle needs &amp; ₹0 stock live.
+            </p>
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-2">
@@ -184,7 +195,9 @@ function HubKpiTiles(props) {
           <span className="text-sm font-semibold text-navy">Items Reused</span>
           <Recycle className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <div className="mt-1 font-mono text-2xl font-medium tabular-nums text-ink">{stats.totalReused}</div>
+        <div className="mt-1 font-mono text-2xl font-medium tabular-nums text-ink">
+          {stats.totalReused}
+        </div>
         <div className="mt-0.5 font-mono text-xs tabular-nums text-slate">
           {stats.itemsSold} sold · {stats.itemsDonated} donated
         </div>
@@ -195,7 +208,9 @@ function HubKpiTiles(props) {
           <span className="text-sm font-semibold text-emerald">Free Donations</span>
           <HeartHandshake className="h-4 w-4 text-emerald" strokeWidth={1.75} aria-hidden="true" />
         </div>
-        <div className="mt-1 font-mono text-2xl font-medium tabular-nums text-ink">{stats.itemsDonated}</div>
+        <div className="mt-1 font-mono text-2xl font-medium tabular-nums text-ink">
+          {stats.itemsDonated}
+        </div>
         <div className="mt-0.5 text-sm text-slate-muted">Via ₹0 Donation Box</div>
       </div>
 
@@ -224,7 +239,10 @@ export function HubImpactSection(props) {
   const byCategory = stats.reusedByCategory || [];
 
   return (
-    <section className="card-surface space-y-4 p-5" aria-label="Campus reuse and student welfare impact">
+    <section
+      className="card-surface space-y-4 p-5"
+      aria-label="Campus reuse and student welfare impact"
+    >
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Leaf className="h-4 w-4 text-emerald" strokeWidth={1.75} aria-hidden="true" />

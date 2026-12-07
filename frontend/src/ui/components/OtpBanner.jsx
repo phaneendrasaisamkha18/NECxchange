@@ -88,14 +88,14 @@ export function OtpBanner(props) {
             <p className="text-xs font-semibold uppercase tracking-wider text-slate">{label}</p>
             <p
               data-testid="buyer-otp-code"
-              className="font-mono text-2xl font-bold tracking-[0.25em] text-ink tabular-nums"
+              className="font-mono text-2xl font-bold tabular-nums tracking-[0.25em] text-ink"
             >
               {otpState.code}
             </p>
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-lg border border-hairline bg-paper px-3 py-1.5 font-mono text-xs font-medium text-ink-2 tabular-nums">
+        <div className="flex items-center gap-1.5 rounded-lg border border-hairline bg-paper px-3 py-1.5 font-mono text-xs font-medium tabular-nums text-ink-2">
           <Clock className="h-3.5 w-3.5 text-amber" strokeWidth={1.75} aria-hidden="true" />
           <span>{otpState.countdownText}</span>
         </div>

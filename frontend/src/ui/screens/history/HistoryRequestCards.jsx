@@ -40,11 +40,14 @@ export function FifoTracker(props) {
     <div className="flex flex-wrap items-center gap-2 rounded-lg border border-hairline bg-paper px-3 py-2 font-mono text-xs">
       <span className="font-semibold uppercase text-slate">FIFO Track:</span>
       {QUEUE_SLOTS.map((slot) => (
-        <span key={slot} className={`rounded border px-2 py-0.5 tabular-nums ${resolveSlotClass(slot === currentRank, isLocked)}`}>
+        <span
+          key={slot}
+          className={`rounded border px-2 py-0.5 tabular-nums ${resolveSlotClass(slot === currentRank, isLocked)}`}
+        >
           #{slot}
         </span>
       ))}
-      <span className="ml-auto text-slate tabular-nums">
+      <span className="ml-auto tabular-nums text-slate">
         {isLocked ? 'Locked #1' : `${totalInQueue} active`}
       </span>
     </div>
@@ -57,12 +60,23 @@ export function FifoTracker(props) {
  * @returns {JSX.Element} Action bar with Open Listing, Cancel, Need help, and Report Issue buttons.
  */
 function LockedCardActions(props) {
-  const { request, listing, sellerReportInfo, reported, busyListingId, onCancel, onNeedHelp, onReport } =
-    props;
+  const {
+    request,
+    listing,
+    sellerReportInfo,
+    reported,
+    busyListingId,
+    onCancel,
+    onNeedHelp,
+    onReport,
+  } = props;
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
       <div className="flex items-center gap-3">
-        <Link to={`/item/${listing.id}`} className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-teal hover:underline">
+        <Link
+          to={`/item/${listing.id}`}
+          className="inline-flex min-h-[44px] items-center gap-1 text-sm font-semibold text-teal hover:underline"
+        >
           <span>Open Listing &amp; Queue</span>
           <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         </Link>
@@ -71,12 +85,21 @@ function LockedCardActions(props) {
         </Button>
       </div>
       <div className="flex items-center gap-2">
-        <Button variant="danger" size="sm" loading={busyListingId === listing.id} onClick={() => onNeedHelp(listing.id)}>
+        <Button
+          variant="danger"
+          size="sm"
+          loading={busyListingId === listing.id}
+          onClick={() => onNeedHelp(listing.id)}
+        >
           <LifeBuoy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           Need help
         </Button>
         {!reported && (
-          <Button variant="danger-plain" size="sm" onClick={() => onReport({ user: sellerReportInfo, listing })}>
+          <Button
+            variant="danger-plain"
+            size="sm"
+            onClick={() => onReport({ user: sellerReportInfo, listing })}
+          >
             <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             Report Issue
           </Button>
@@ -102,7 +125,10 @@ function LockedCardHeader(props) {
           </span>
           <span className="font-mono text-xs text-slate">{getCategoryLabel(listing.category)}</span>
         </div>
-        <Link to={`/item/${listing.id}`} className="block font-serif text-lg font-semibold text-navy hover:text-teal hover:underline">
+        <Link
+          to={`/item/${listing.id}`}
+          className="block font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
+        >
           {listing.itemName}
         </Link>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm tabular-nums text-slate">
@@ -152,7 +178,10 @@ export function LockedMeetupCard(props) {
             <KeyRound className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
             Waiting for senior to initiate 4-digit OTP handover (10-minute timer, 3-attempt limit).
           </span>
-          <Link to={`/item/${listing.id}`} className="shrink-0 font-semibold text-teal hover:underline">
+          <Link
+            to={`/item/${listing.id}`}
+            className="shrink-0 font-semibold text-teal hover:underline"
+          >
             View Item
           </Link>
         </div>
@@ -183,12 +212,15 @@ export function PendingQueueCard(props) {
     <div className="card-surface space-y-3 border-l-[3px] border-l-navy p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <Link to={`/item/${listing.id}`} className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline">
+          <Link
+            to={`/item/${listing.id}`}
+            className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
+          >
             {listing.itemName}
           </Link>
           <div className="mt-0.5 font-mono text-xs tabular-nums text-slate">
-            RANK <strong>#{request.position}</strong> · {priceCopy} · {listing.sellerName} ({listing.sellerYear} Yr{' '}
-            {listing.sellerBranch})
+            RANK <strong>#{request.position}</strong> · {priceCopy} · {listing.sellerName} (
+            {listing.sellerYear} Yr {listing.sellerBranch})
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -197,7 +229,11 @@ export function PendingQueueCard(props) {
             Cancel
           </Button>
           {!reported && (
-            <Button variant="danger-plain" size="sm" onClick={() => onReport({ user: sellerReportInfo, listing })}>
+            <Button
+              variant="danger-plain"
+              size="sm"
+              onClick={() => onReport({ user: sellerReportInfo, listing })}
+            >
               <ShieldAlert className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
               Report Issue
             </Button>

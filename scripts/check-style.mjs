@@ -10,7 +10,14 @@ import path from 'node:path';
 const ROOT_DIR = process.cwd();
 const MAX_PREVIEW_CHARS = 120;
 const SCAN_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.css', '.html', '.md', '.svg']);
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.git', 'playwright-report', 'test-results']);
+const SKIP_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'coverage',
+  '.git',
+  'playwright-report',
+  'test-results',
+]);
 
 const SCAN_ROOTS = [
   'shared/src',
@@ -29,11 +36,13 @@ const BANNED_STYLE_RULES = [
   },
   {
     name: 'Banned Tailwind colors (purple/violet/fuchsia/pink/indigo)',
-    regex: /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-(?:purple|violet|fuchsia|pink|indigo)-\d{2,3}\b/,
+    regex:
+      /\b(?:bg|text|border|ring|from|via|to|fill|stroke)-(?:purple|violet|fuchsia|pink|indigo)-\d{2,3}\b/,
   },
   {
     name: 'CSS/Tailwind gradients',
-    regex: /(?:^|[\s"'`])(?:bg-gradient-|from-|via-|to-)[a-z0-9[\]-]|(?:linear|radial|conic)-gradient\(/,
+    regex:
+      /(?:^|[\s"'`])(?:bg-gradient-|from-|via-|to-)[a-z0-9[\]-]|(?:linear|radial|conic)-gradient\(/,
   },
   {
     name: 'Glow shadows or pulse animations',
@@ -83,7 +92,9 @@ function scanSingleFile(filePath, violations) {
         continue;
       }
       if (rule.regex.test(lineText)) {
-        violations.push(`${relPath}:${idx + 1} [${rule.name}] ${lineText.trim().slice(0, MAX_PREVIEW_CHARS)}`);
+        violations.push(
+          `${relPath}:${idx + 1} [${rule.name}] ${lineText.trim().slice(0, MAX_PREVIEW_CHARS)}`
+        );
       }
     }
   });

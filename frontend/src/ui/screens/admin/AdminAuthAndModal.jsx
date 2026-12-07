@@ -122,7 +122,12 @@ export function FacultyActionModal(props) {
   const ActionIcon = isSuspend ? Ban : CheckCircle2;
 
   return (
-    <div role="dialog" aria-modal="true" aria-labelledby="faculty-modal-title" className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="faculty-modal-title"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-4"
+    >
       <div className="w-full max-w-lg rounded-xl border border-rule-strong bg-white p-5 shadow-lg sm:p-6">
         <ModalHeaderBar titleText={titleText} onCancel={onCancel} />
         <div className="mt-4 space-y-4">

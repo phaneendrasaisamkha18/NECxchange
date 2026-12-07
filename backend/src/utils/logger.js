@@ -97,7 +97,8 @@ export function createLogger(options = {}) {
   const infoWeight = LOG_LEVEL_WEIGHTS.get('info');
   const config = {
     minWeight: LOG_LEVEL_WEIGHTS.get(level) || infoWeight,
-    logFilePath: options.enableFile && options.logDir ? path.join(options.logDir, 'necxchange.log') : null,
+    logFilePath:
+      options.enableFile && options.logDir ? path.join(options.logDir, 'necxchange.log') : null,
     silent: Boolean(options.silent),
   };
 

@@ -29,13 +29,21 @@ function SellerAvailableQueueBox(props) {
   return (
     <div className="space-y-3 rounded-lg border border-rule-strong bg-paper p-4">
       <div className="space-y-0.5">
-        <div className="text-sm font-bold text-ink">Next in Queue (#1): {firstPending.buyerName}</div>
+        <div className="text-sm font-bold text-ink">
+          Next in Queue (#1): {firstPending.buyerName}
+        </div>
         <div className="font-mono text-xs tabular-nums text-slate">
-          {firstPending.buyerYear} Yr {firstPending.buyerBranch} · ID: {firstPending.verificationIdUsed}
+          {firstPending.buyerYear} Yr {firstPending.buyerBranch} · ID:{' '}
+          {firstPending.verificationIdUsed}
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        <Button variant="primary" size="sm" loading={actionBusy} onClick={() => onAccept(firstPending.id)}>
+        <Button
+          variant="primary"
+          size="sm"
+          loading={actionBusy}
+          onClick={() => onAccept(firstPending.id)}
+        >
           Accept #1 &amp; Lock Item
         </Button>
         <Button variant="secondary" size="sm" loading={actionBusy} onClick={onNoShow}>
@@ -75,17 +83,42 @@ function SellerOtpVerifyForm(props) {
         }
       />
       <div className="flex items-start gap-2 rounded-lg border border-amber bg-amber-tint p-2.5 text-xs text-amber">
-        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
+        <AlertTriangle
+          className="mt-0.5 h-3.5 w-3.5 shrink-0"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span className="font-mono">
           Attempts used: {listing.otpAttempts || 0} / {MAX_OTP_ATTEMPTS}. {MAX_OTP_ATTEMPTS} wrong
           attempts trigger a 7-day request block + Admin flag and auto-fallback to #2.
         </span>
       </div>
-      <Button type="submit" variant="primary" fullWidth disabled={!bothInspected} loading={actionBusy}>
+      <Button
+        type="submit"
+        variant="primary"
+        fullWidth
+        disabled={!bothInspected}
+        loading={actionBusy}
+      >
         <CheckCircle2 className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         Verify OTP &amp; Mark {listing.mode === 'Donate' ? 'Donated' : 'Sold'}
       </Button>
     </form>
+  );
+}
+
+function LockedBuyerIdentityBanner({ lockedEntry }) {
+  return (
+    <div className="space-y-1 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
+      <div className="font-bold text-amber">
+        Seller Lock on #1: {lockedEntry.buyerName} ({lockedEntry.buyerYear} Yr{' '}
+        {lockedEntry.buyerBranch})
+      </div>
+      <div className="font-mono text-xs tabular-nums text-amber">
+        REG: {lockedEntry.buyerRegId}
+        {lockedEntry.buyerHallTicket ? ` · HT: ${lockedEntry.buyerHallTicket}` : ''}
+      </div>
+    </div>
   );
 }
 
@@ -99,19 +132,9 @@ function SellerLockedMeetupBox(props) {
   const fallbackLabel = nextUpAfterLocked
     ? `Buyer No-Show Fallback · Move to #2 (${nextUpAfterLocked.buyerName})`
     : 'Buyer No-Show / Reject & Reopen Item';
-
   return (
     <div className="space-y-4">
-      <div className="space-y-1 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
-        <div className="font-bold text-amber">
-          Seller Lock on #1: {lockedEntry.buyerName} ({lockedEntry.buyerYear} Yr {lockedEntry.buyerBranch})
-        </div>
-        <div className="font-mono text-xs tabular-nums text-amber">
-          REG: {lockedEntry.buyerRegId}
-          {lockedEntry.buyerHallTicket ? ` · HT: ${lockedEntry.buyerHallTicket}` : ''}
-        </div>
-      </div>
-
+      <LockedBuyerIdentityBanner lockedEntry={lockedEntry} />
       <InspectionChecklistBox
         inspection={listing.inspection}
         partyRole="seller"
@@ -119,7 +142,6 @@ function SellerLockedMeetupBox(props) {
         busy={actionBusy}
         onSubmit={props.onSubmitInspection}
       />
-
       <div className="space-y-3">
         <Button
           variant={listing.otpPending ? 'secondary' : 'primary'}
@@ -132,7 +154,6 @@ function SellerLockedMeetupBox(props) {
             ? 'Resend 4-Digit Handover OTP (10m Timer)'
             : 'Initiate Handover / Send 4-Digit OTP'}
         </Button>
-
         {listing.otpPending && (
           <SellerOtpVerifyForm
             listing={listing}
@@ -144,9 +165,14 @@ function SellerLockedMeetupBox(props) {
           />
         )}
       </div>
-
       <div className="border-t border-hairline pt-3">
-        <Button variant="danger-outline" size="sm" fullWidth loading={actionBusy} onClick={props.onNoShow}>
+        <Button
+          variant="danger-outline"
+          size="sm"
+          fullWidth
+          loading={actionBusy}
+          onClick={props.onNoShow}
+        >
           <UserX className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
           {fallbackLabel}
         </Button>

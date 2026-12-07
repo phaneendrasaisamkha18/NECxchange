@@ -65,9 +65,73 @@ export function useItemFetchState(id, user) {
   };
 
   return {
-    data, loading, error, actionBusy, feedback, setFeedback,
-    reloadNow, runAction, refreshSession, navigate,
+    data,
+    loading,
+    error,
+    actionBusy,
+    feedback,
+    setFeedback,
+    reloadNow,
+    runAction,
+    refreshSession,
+    navigate,
   };
+}
+
+function useReportAction({ user, core, setReportOpen, setReportBusy, setReportError }) {
+  return async (payload) => {
+    setReportBusy(true);
+    setReportError('');
+    const res = await services.submitReport(user.id, payload);
+    setReportBusy(false);
+    if (!res.ok) {
+      return setReportError(res.error);
+    }
+    setReportOpen(false);
+    core.setFeedback({
+      type: 'success',
+      message: `Report submitted (${res.data.report.urgency} urgency).`,
+    });
+    return core.reloadNow();
+  };
+}
+
+function useOtpAndInspectActions({ id, user, core, otpInput, setOtpInput }) {
+  const handleInspect = async (checks) => {
+    const res = await core.runAction(() =>
+      services.submitInspection(user.id, { listingId: id, checks })
+    );
+    if (res.ok) {
+      const msg = res.data.bothConfirmed
+        ? 'Both Seller and Buyer inspections confirmed! 4-digit OTP entry is now unlocked.'
+        : 'Your inspection checklist was saved. Waiting for counterparty confirmation.';
+      core.setFeedback({ type: 'success', message: msg });
+    }
+  };
+  const handleVerifyOtp = async (event) => {
+    event.preventDefault();
+    const res = await core.runAction(() =>
+      services.verifyOtp(user.id, { listingId: id, otp: otpInput })
+    );
+    if (!res.ok) {
+      return;
+    }
+    if (res.data.outcome === 'completed') {
+      core.setFeedback({
+        type: 'success',
+        message: 'Handover verified! Item marked complete and recorded.',
+      });
+    } else if (res.data.outcome === 'blocked_and_reassigned') {
+      core.setFeedback({
+        type: 'warning',
+        message:
+          '3 wrong OTP attempts recorded. Buyer received a 7-day block + Admin flag; #2 promoted.',
+      });
+      await core.refreshSession({ silent: true });
+    }
+    setOtpInput('');
+  };
+  return { handleInspect, handleVerifyOtp };
 }
 
 /**
@@ -93,50 +157,26 @@ export function useItemActions(id, user, core) {
     setVerificationId('');
   };
 
-  const handleInspect = async (checks) => {
-    const res = await core.runAction(() => services.submitInspection(user.id, { listingId: id, checks }));
-    if (res.ok) {
-      const msg = res.data.bothConfirmed
-        ? 'Both Seller and Buyer inspections confirmed! 4-digit OTP entry is now unlocked.'
-        : 'Your inspection checklist was saved. Waiting for counterparty confirmation.';
-      core.setFeedback({ type: 'success', message: msg });
-    }
-  };
-
-  const handleVerifyOtp = async (event) => {
-    event.preventDefault();
-    const res = await core.runAction(() => services.verifyOtp(user.id, { listingId: id, otp: otpInput }));
-    if (!res.ok) {
-      return;
-    }
-    if (res.data.outcome === 'completed') {
-      core.setFeedback({ type: 'success', message: 'Handover verified! Item marked complete and recorded.' });
-    } else if (res.data.outcome === 'blocked_and_reassigned') {
-      core.setFeedback({
-        type: 'warning',
-        message: '3 wrong OTP attempts recorded. Buyer received a 7-day block + Admin flag; #2 promoted.',
-      });
-      await core.refreshSession({ silent: true });
-    }
-    setOtpInput('');
-  };
-
-  const handleReportSubmit = async (payload) => {
-    setReportBusy(true);
-    setReportError('');
-    const res = await services.submitReport(user.id, payload);
-    setReportBusy(false);
-    if (!res.ok) {
-      return setReportError(res.error);
-    }
-    setReportOpen(false);
-    core.setFeedback({ type: 'success', message: `Report submitted (${res.data.report.urgency} urgency).` });
-    return core.reloadNow();
-  };
-
+  const otpHandlers = useOtpAndInspectActions({ id, user, core, otpInput, setOtpInput });
+  const handleReportSubmit = useReportAction({
+    user,
+    core,
+    setReportOpen,
+    setReportBusy,
+    setReportError,
+  });
   return {
-    verificationId, setVerificationId, otpInput, setOtpInput,
-    reportOpen, setReportOpen, reportBusy, reportError, setReportError,
-    handleRequestItem, handleInspect, handleVerifyOtp, handleReportSubmit,
+    verificationId,
+    setVerificationId,
+    otpInput,
+    setOtpInput,
+    reportOpen,
+    setReportOpen,
+    reportBusy,
+    reportError,
+    setReportError,
+    handleRequestItem,
+    ...otpHandlers,
+    handleReportSubmit,
   };
 }

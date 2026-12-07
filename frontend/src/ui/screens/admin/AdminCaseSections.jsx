@@ -49,7 +49,9 @@ export function CaseSummaryBanner(props) {
         </div>
         <div className="card-stone p-3">
           <div className="text-slate">Reporter Reg&apos;d ID</div>
-          <div className="mt-0.5 font-mono font-medium tabular-nums text-ink">{report.reporterRegId}</div>
+          <div className="mt-0.5 font-mono font-medium tabular-nums text-ink">
+            {report.reporterRegId}
+          </div>
         </div>
         <div className="card-stone p-3">
           <div className="text-slate">Account Standing</div>
@@ -75,11 +77,16 @@ export function CaseUrgencyBox(props) {
         <h3 className="font-serif text-lg font-semibold text-ink">Urgency Reason Codes</h3>
       </div>
       {reasons.length === 0 ? (
-        <p className="text-sm text-slate">Classified as {report.urgency} urgency by default triage rule.</p>
+        <p className="text-sm text-slate">
+          Classified as {report.urgency} urgency by default triage rule.
+        </p>
       ) : (
         <div className="space-y-2">
           {reasons.map((item, idx) => (
-            <div key={`${item.code}-${idx}`} className="card-stone flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+            <div
+              key={`${item.code}-${idx}`}
+              className="card-stone flex flex-wrap items-center justify-between gap-2 p-3 text-sm"
+            >
               <div>
                 <span className="font-mono text-xs font-medium text-navy">{item.code}</span>
                 <p className="text-slate">{item.rule}</p>
@@ -105,7 +112,9 @@ export function CaseTimelineBox(props) {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-          <h3 className="font-serif text-lg font-semibold text-ink">Order, Queue &amp; OTP Timeline</h3>
+          <h3 className="font-serif text-lg font-semibold text-ink">
+            Order, Queue &amp; OTP Timeline
+          </h3>
         </div>
         <span className="font-mono text-xs font-medium text-slate">{timeline.length} EVENTS</span>
       </div>
@@ -114,9 +123,14 @@ export function CaseTimelineBox(props) {
       ) : (
         <ol className="space-y-2.5">
           {timeline.map((ev) => (
-            <li key={ev.id} className="card-stone flex items-start justify-between gap-3 p-3 text-sm">
+            <li
+              key={ev.id}
+              className="card-stone flex items-start justify-between gap-3 p-3 text-sm"
+            >
               <div className="min-w-0 space-y-0.5">
-                <div className="font-mono text-xs font-medium uppercase text-navy">{ev.eventType}</div>
+                <div className="font-mono text-xs font-medium uppercase text-navy">
+                  {ev.eventType}
+                </div>
                 <p className="text-ink">{ev.note}</p>
               </div>
               <span className="whitespace-nowrap font-mono text-xs tabular-nums text-slate">

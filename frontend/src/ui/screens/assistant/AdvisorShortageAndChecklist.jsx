@@ -6,7 +6,6 @@
 
 import { Link } from 'react-router-dom';
 import {
-  ArrowRight,
   BookOpen,
   Calculator,
   CheckSquare,
@@ -17,23 +16,48 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { ACADEMIC_YEARS, BRANCHES } from '../../../lib/constants.js';
-import { formatCurrency, getCategoryLabel } from '../../../lib/format.js';
-import { Badge } from '../../components/Badge.jsx';
 
 const BUNDLE_ITEMS = [
-  { category: 'drafter', title: 'Mini Drafter', spec: 'Engineering Drawing lab essential', priority: 'Required' },
-  { category: 'lab apron', title: 'Cotton Lab Apron', spec: 'Chemistry & Workshop labs', priority: 'Required' },
-  { category: 'scientific calculator', title: 'Casio fx-991 ES/EX', spec: 'Non-programmable exam approved', priority: 'Required' },
-  { category: 'books', title: 'Branch Reference Set', spec: 'Core textbooks & lab manuals', priority: 'Recommended' },
+  {
+    category: 'drafter',
+    title: 'Mini Drafter',
+    spec: 'Engineering Drawing lab essential',
+    priority: 'Required',
+  },
+  {
+    category: 'lab apron',
+    title: 'Cotton Lab Apron',
+    spec: 'Chemistry & Workshop labs',
+    priority: 'Required',
+  },
+  {
+    category: 'scientific calculator',
+    title: 'Casio fx-991 ES/EX',
+    spec: 'Non-programmable exam approved',
+    priority: 'Required',
+  },
+  {
+    category: 'books',
+    title: 'Branch Reference Set',
+    spec: 'Core textbooks & lab manuals',
+    priority: 'Recommended',
+  },
 ];
 
-const CATEGORY_ICON_MAP = new Map([
-  ['drafter', Compass],
-  ['lab apron', Shirt],
-  ['scientific calculator', Calculator],
-  ['books', BookOpen],
-  ['other', Package],
-]);
+function CategoryBadgeIcon({ category }) {
+  switch (category) {
+    case 'drafter':
+      return <Compass className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'lab apron':
+      return <Shirt className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'scientific calculator':
+      return <Calculator className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    case 'books':
+      return <BookOpen className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+    default:
+      return <Package className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />;
+  }
+}
 
 /**
  * Renders top shortage alerts and clear "Pass it on" prompt with link to list unused gear.
@@ -64,11 +88,11 @@ export function AdvisorShortageBanner(props) {
             <div key={row.category} className="card-stone space-y-1 p-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm font-semibold text-ink">{row.label}</span>
-                <span className="font-mono text-xs font-medium text-teal tabular-nums">
+                <span className="font-mono text-xs font-medium tabular-nums text-teal">
                   {row.openSupply} OPEN
                 </span>
               </div>
-              <div className="font-mono text-xs text-slate tabular-nums">
+              <div className="font-mono text-xs tabular-nums text-slate">
                 {row.queuedDemand} waiting request(s) · {row.branchDemand} in your branch
               </div>
             </div>
@@ -151,6 +175,38 @@ export function AdvisorFilterSelectors(props) {
   );
 }
 
+function BundleItemCard({ item, selectedBranch, availableListings }) {
+  const allCat = availableListings.filter((row) => row.category === item.category);
+  const branchCat =
+    selectedBranch === 'all' ? allCat : allCat.filter((row) => row.sellerBranch === selectedBranch);
+  const freeCount = allCat.filter((row) => row.mode === 'Donate').length;
+
+  return (
+    <div className="card-surface flex flex-col justify-between gap-3 border-t-[3px] border-t-navy p-4">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-paper text-teal">
+            <CategoryBadgeIcon category={item.category} />
+          </div>
+          <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium uppercase text-slate">
+            {item.priority}
+          </span>
+        </div>
+        <h3 className="font-serif text-base font-semibold text-ink">{item.title}</h3>
+        <p className="text-sm text-slate">{item.spec}</p>
+      </div>
+      <div className="card-stone flex items-center justify-between gap-2 p-2.5 font-mono text-xs tabular-nums">
+        <span className="font-medium text-ink">
+          {selectedBranch === 'all'
+            ? `${allCat.length} AVAILABLE`
+            : `${branchCat.length} IN ${selectedBranch} (${allCat.length} TOTAL)`}
+        </span>
+        {freeCount > 0 && <span className="font-semibold text-emerald">{freeCount} FREE</span>}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Renders the 4-item structured academic bundle cards showing open & Rs. 0 counts.
  * @param {object} props - Year, branch, and live portal listings array.
@@ -158,7 +214,6 @@ export function AdvisorFilterSelectors(props) {
  */
 export function AdvisorChecklistGrid(props) {
   const { selectedYear, selectedBranch, availableListings } = props;
-
   return (
     <section aria-label="Bundle Checklist" className="space-y-3">
       <div className="flex items-center justify-between gap-2">
@@ -168,98 +223,23 @@ export function AdvisorChecklistGrid(props) {
             Structured Academic Bundle Checklist ({selectedYear} Year)
           </h2>
         </div>
-        <Link to="/browse" className="min-h-[44px] py-2 text-sm font-semibold text-teal hover:underline">
+        <Link
+          to="/browse"
+          className="min-h-[44px] py-2 text-sm font-semibold text-teal hover:underline"
+        >
           Open Full Marketplace
         </Link>
       </div>
-
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
-        {BUNDLE_ITEMS.map((item) => {
-          const Icon = CATEGORY_ICON_MAP.get(item.category) || Package;
-          const allCat = availableListings.filter((row) => row.category === item.category);
-          const branchCat =
-            selectedBranch === 'all' ? allCat : allCat.filter((row) => row.sellerBranch === selectedBranch);
-          const freeCount = allCat.filter((row) => row.mode === 'Donate').length;
-
-          return (
-            <div key={item.category} className="card-surface flex flex-col justify-between gap-3 border-t-[3px] border-t-navy p-4">
-              <div className="space-y-2">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-paper text-teal">
-                    <Icon className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-                  </div>
-                  <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium uppercase text-slate">
-                    {item.priority}
-                  </span>
-                </div>
-                <h3 className="font-serif text-base font-semibold text-ink">{item.title}</h3>
-                <p className="text-sm text-slate">{item.spec}</p>
-              </div>
-
-              <div className="card-stone flex items-center justify-between gap-2 p-2.5 font-mono text-xs tabular-nums">
-                <span className="font-medium text-ink">
-                  {selectedBranch === 'all'
-                    ? `${allCat.length} AVAILABLE`
-                    : `${branchCat.length} IN ${selectedBranch} (${allCat.length} TOTAL)`}
-                </span>
-                {freeCount > 0 && <span className="font-semibold text-emerald">{freeCount} FREE</span>}
-              </div>
-            </div>
-          );
-        })}
+        {BUNDLE_ITEMS.map((item) => (
+          <BundleItemCard
+            key={item.category}
+            item={item}
+            selectedBranch={selectedBranch}
+            availableListings={availableListings}
+          />
+        ))}
       </div>
-    </section>
-  );
-}
-
-/**
- * Renders ranked recommendation cards (Rs. 0 first then lowest resale) with one-line reasons.
- * @param {object} props - Section title and matched listing array.
- * @returns {JSX.Element} Grid of compact recommendation links.
- */
-export function AdvisorRecommendationGrid(props) {
-  const { gender, listings } = props;
-
-  return (
-    <section aria-label="Matched Portal Listings" className="space-y-3">
-      <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-slate">
-        Recommended Live Listings ({gender} Portal · ₹0 Donations First, Lowest Price Next)
-      </h2>
-
-      {listings.length === 0 ? (
-        <div className="card-stone p-4 text-sm text-slate">
-          No open listings currently available in the {gender} portal.
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {listings.map((item) => (
-            <Link
-              key={item.id}
-              to={`/item/${item.id}`}
-              className="card-interactive flex items-center justify-between gap-2.5 border-l-[3px] border-l-navy p-3.5"
-            >
-              <div className="min-w-0 space-y-0.5">
-                <div className="font-mono text-xs font-medium uppercase text-navy">
-                  {getCategoryLabel(item.category)} · {item.sellerBranch}
-                </div>
-                <div className="truncate font-serif text-base font-semibold text-ink">
-                  {item.itemName}
-                </div>
-                <div className="font-mono text-xs tabular-nums text-slate">
-                  {item.mode === 'Donate' ? '₹0 FREE' : formatCurrency(item.price)} · {item.sellerYear} Yr Senior
-                </div>
-                {item.advisorReason && (
-                  <p className="truncate text-xs font-medium text-teal">{item.advisorReason}</p>
-                )}
-              </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <Badge status={item.status} />
-                <ArrowRight className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} aria-hidden="true" />
-              </div>
-            </Link>
-          ))}
-        </div>
-      )}
     </section>
   );
 }

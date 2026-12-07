@@ -61,6 +61,17 @@ function HubHeroBanner(props) {
 }
 
 /**
+ * Returns the first error message across concurrent hub requests, if any.
+ *
+ * @param {Array<{ ok: boolean, error?: string }>} responses - API response objects.
+ * @returns {string} Error message or empty string when all succeeded.
+ */
+function extractHubError(responses) {
+  const failed = responses.find((res) => !res.ok);
+  return failed ? failed.error || 'Failed loading hub.' : '';
+}
+
+/**
  * Fetches dashboard stats, listing totals, and active queue counters on mount without synchronous effect state.
  * @param {string | undefined} userId - Authenticated student id.
  * @returns {object} Dashboard state, errors, and reload callback.
@@ -86,17 +97,19 @@ function useHubData(userId) {
         return;
       }
       setLoading(false);
-      if (!statsRes.ok || !historyRes.ok || !listRes.ok) {
-        return setError(statsRes.error || historyRes.error || listRes.error || 'Failed loading hub.');
+      const failure = extractHubError([statsRes, historyRes, listRes]);
+      if (failure) {
+        setError(failure);
+        return;
       }
       setError('');
-      setStats(statsRes.data);
+      setStats(statsRes.data.stats || statsRes.data);
       setSummary({
         queues: historyRes.data.activeQueues.length + historyRes.data.lockedMeetups.length,
         listings: historyRes.data.myListings.length,
       });
       const list = listRes.data.listings;
-      return setCounts({
+      setCounts({
         total: list.length,
         donate: list.filter((row) => row.mode === 'Donate').length,
       });
@@ -107,7 +120,17 @@ function useHubData(userId) {
   }, [userId]);
 
   useEffect(() => fetchAll(), [fetchAll]);
-  return { stats, counts, summary, loading, error, retry: () => { setLoading(true); fetchAll(); } };
+  return {
+    stats,
+    counts,
+    summary,
+    loading,
+    error,
+    retry: () => {
+      setLoading(true);
+      fetchAll();
+    },
+  };
 }
 
 /**
@@ -132,7 +155,11 @@ function HubBodyContent(props) {
         myListingsCount={hub.summary.listings}
         unreadCount={notificationCount}
       />
-      {hub.stats ? <HubImpactSection stats={hub.stats} /> : <EmptyState title="No campus stats yet" />}
+      {hub.stats ? (
+        <HubImpactSection stats={hub.stats} />
+      ) : (
+        <EmptyState title="No campus stats yet" />
+      )}
     </div>
   );
 }

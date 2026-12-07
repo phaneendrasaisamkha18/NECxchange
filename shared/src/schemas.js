@@ -51,9 +51,13 @@ import { normalizeHallTicket, normalizePhone, normalizeRegId } from './format.js
 const regIdField = z
   .string()
   .transform(normalizeRegId)
-  .refine((val) => val.length >= REG_ID_MIN_LEN && val.length <= REG_ID_MAX_LEN && REG_ID_PATTERN.test(val), {
-    message: 'Enter a valid NEC Registration ID (e.g., 22NEC0000501).',
-  });
+  .refine(
+    (val) =>
+      val.length >= REG_ID_MIN_LEN && val.length <= REG_ID_MAX_LEN && REG_ID_PATTERN.test(val),
+    {
+      message: 'Enter a valid NEC Registration ID (e.g., 22NEC0000501).',
+    }
+  );
 
 const phoneField = z
   .string()
@@ -86,7 +90,11 @@ export const signUpSchema = z.strictObject({
     .default('')
     .transform(normalizeHallTicket)
     .refine(
-      (val) => !val || (val.length >= HALL_TICKET_MIN_LEN && val.length <= HALL_TICKET_MAX_LEN && HALL_TICKET_PATTERN.test(val)),
+      (val) =>
+        !val ||
+        (val.length >= HALL_TICKET_MIN_LEN &&
+          val.length <= HALL_TICKET_MAX_LEN &&
+          HALL_TICKET_PATTERN.test(val)),
       { message: 'Invalid Hall Ticket format.' }
     ),
 });
@@ -117,7 +125,11 @@ export const demoSwitchSchema = z.strictObject({
 });
 
 export const adminPinSchema = z.strictObject({
-  pin: z.string().trim().min(MIN_PASSKEY_LEN).max(ADMIN_DEMO_PIN.length + SECTION_MAX_LEN),
+  pin: z
+    .string()
+    .trim()
+    .min(MIN_PASSKEY_LEN)
+    .max(ADMIN_DEMO_PIN.length + SECTION_MAX_LEN),
 });
 
 export const rosterCsvSchema = z.strictObject({
@@ -144,7 +156,11 @@ export const createListingSchema = z
       .default('')
       .transform(normalizeHallTicket)
       .refine(
-        (val) => !val || (val.length >= HALL_TICKET_MIN_LEN && val.length <= HALL_TICKET_MAX_LEN && HALL_TICKET_PATTERN.test(val)),
+        (val) =>
+          !val ||
+          (val.length >= HALL_TICKET_MIN_LEN &&
+            val.length <= HALL_TICKET_MAX_LEN &&
+            HALL_TICKET_PATTERN.test(val)),
         { message: 'Invalid Hall Ticket format.' }
       ),
   })
@@ -171,7 +187,11 @@ export const listingQuerySchema = z.strictObject({
 
 export const requestItemSchema = z.strictObject({
   listingId: idField,
-  verificationId: z.string().trim().transform(normalizeHallTicket).pipe(z.string().min(REG_ID_MIN_LEN).max(HALL_TICKET_MAX_LEN)),
+  verificationId: z
+    .string()
+    .trim()
+    .transform(normalizeHallTicket)
+    .pipe(z.string().min(REG_ID_MIN_LEN).max(HALL_TICKET_MAX_LEN)),
 });
 
 export const requestActionSchema = z.strictObject({

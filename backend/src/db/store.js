@@ -85,7 +85,8 @@ export function createAtomicStore({ dataDir, createSeedFn }) {
 
   return {
     enqueue,
-    load: () => (isMemory ? Promise.resolve(createSeedFn()) : loadFromDiskOrSeed(dbPath, createSeedFn)),
+    load: () =>
+      isMemory ? Promise.resolve(createSeedFn()) : loadFromDiskOrSeed(dbPath, createSeedFn),
     persist: (state) => (isMemory || !dbPath ? Promise.resolve() : atomicWriteJson(dbPath, state)),
   };
 }

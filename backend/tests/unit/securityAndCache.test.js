@@ -48,7 +48,7 @@ describe('Backend security & efficiency primitives', () => {
   it('strips HTML tags, XSS payloads, and neutralizes CSV formula prefixes', () => {
     expect(sanitizePlainText('<script>alert(1)</script>Casio <b>fx-991</b>')).toBe('Casio fx-991');
     expect(sanitizeCsvCell('=CMD("calc")')).toBe('\'=CMD("calc")');
-    expect(sanitizeCsvCell('+SUM(A1:A2)')).toBe('\'+SUM(A1:A2)');
+    expect(sanitizeCsvCell('+SUM(A1:A2)')).toBe("'+SUM(A1:A2)");
     expect(sanitizeCsvCell('23NEC0000412')).toBe('23NEC0000412');
   });
 

@@ -27,7 +27,9 @@ function projectQueueEntry(req, listing, viewerId, adminVerified) {
 function resolveReportableTarget(params) {
   const { isSeller, allRequests, myRequests, listing, indexes } = params;
   if (isSeller) {
-    const picked = allRequests.find((req) => req.status === 'locked' || req.status === 'completed') || allRequests[0];
+    const picked =
+      allRequests.find((req) => req.status === 'locked' || req.status === 'completed') ||
+      allRequests[0];
     if (!picked) {
       return null;
     }
@@ -69,14 +71,18 @@ export function buildListingDetailProjection(ctx) {
 
   const myRequests = viewerId ? allReqs.filter((req) => req.buyerId === viewerId) : [];
   const myActiveRequest = viewerId ? queue.find((req) => req.buyerId === viewerId) || null : null;
-  const alreadyReported = Boolean(viewerId) && state.reports.some((rep) => rep.listingId === listing.id && rep.reporterId === viewerId);
+  const alreadyReported =
+    Boolean(viewerId) &&
+    state.reports.some((rep) => rep.listingId === listing.id && rep.reporterId === viewerId);
 
   return {
     listing: sanitizeListingForViewer(listing, viewerId, adminVerified),
     queue,
     myActiveRequest,
     myRequests,
-    reportableTarget: viewerId ? resolveReportableTarget({ isSeller, allRequests: allReqs, myRequests, listing, indexes }) : null,
+    reportableTarget: viewerId
+      ? resolveReportableTarget({ isSeller, allRequests: allReqs, myRequests, listing, indexes })
+      : null,
     alreadyReported,
   };
 }
@@ -91,12 +97,49 @@ function projectSellerListingItem(item, actorId, indexes) {
     ...sanitizeListingForViewer(item, actorId),
     queueCount: activeQueue.length,
     lockedBuyer: lockedReq
-      ? { id: lockedReq.buyerId, name: lockedReq.buyerName, regId: lockedReq.buyerRegId, hallTicketNo: lockedReq.buyerHallTicket, year: lockedReq.buyerYear, branch: lockedReq.buyerBranch }
+      ? {
+          id: lockedReq.buyerId,
+          name: lockedReq.buyerName,
+          regId: lockedReq.buyerRegId,
+          hallTicketNo: lockedReq.buyerHallTicket,
+          year: lockedReq.buyerYear,
+          branch: lockedReq.buyerBranch,
+        }
       : null,
     completedBuyer: completedReq
-      ? { id: completedReq.buyerId, name: completedReq.buyerName, regId: completedReq.buyerRegId, hallTicketNo: completedReq.buyerHallTicket }
+      ? {
+          id: completedReq.buyerId,
+          name: completedReq.buyerName,
+          regId: completedReq.buyerRegId,
+          hallTicketNo: completedReq.buyerHallTicket,
+        }
       : null,
   };
+}
+
+function buildBuyerRequestProjections(indexes, actor) {
+  return [...(indexes.requestsByBuyer.get(actor.id) || [])]
+    .map((req) => {
+      const parent = indexes.listingsById.get(req.listingId);
+      if (!parent) {
+        return null;
+      }
+      const sellerUser = indexes.usersById.get(parent.sellerId);
+      return {
+        request: req,
+        listing: sanitizeListingForViewer(parent, actor.id),
+        sellerReportInfo: {
+          id: parent.sellerId,
+          name: parent.sellerName,
+          regId: parent.sellerRegId,
+          hallTicketNo: sellerUser ? sellerUser.hallTicketNo || '' : '',
+        },
+      };
+    })
+    .filter(Boolean)
+    .sort(
+      (first, second) => Date.parse(second.request.createdAt) - Date.parse(first.request.createdAt)
+    );
 }
 
 /**
@@ -108,31 +151,24 @@ function projectSellerListingItem(item, actorId, indexes) {
 export function buildStudentHistoryProjection(ctx) {
   const { state, indexes, actor } = ctx;
   const myListings = [...(indexes.listingsBySeller.get(actor.id) || [])]
-    .sort((first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime())
+    .sort((first, second) => Date.parse(second.createdAt) - Date.parse(first.createdAt))
     .map((item) => projectSellerListingItem(item, actor.id, indexes));
-
-  const myRequests = [...(indexes.requestsByBuyer.get(actor.id) || [])]
-    .map((req) => {
-      const parent = indexes.listingsById.get(req.listingId);
-      if (!parent) {
-        return null;
-      }
-      const sellerUser = indexes.usersById.get(parent.sellerId);
-      return {
-        request: req,
-        listing: sanitizeListingForViewer(parent, actor.id),
-        sellerReportInfo: { id: parent.sellerId, name: parent.sellerName, regId: parent.sellerRegId, hallTicketNo: sellerUser ? sellerUser.hallTicketNo || '' : '' },
-      };
-    })
-    .filter(Boolean)
-    .sort((first, second) => new Date(second.request.createdAt).getTime() - new Date(first.request.createdAt).getTime());
+  const myRequests = buildBuyerRequestProjections(indexes, actor);
 
   return {
     myListings,
-    myActiveListings: myListings.filter((item) => item.status === 'Available' || item.status === 'Fixed/Locked'),
-    myCompletedSales: myListings.filter((item) => item.status === 'Sold' || item.status === 'Donated'),
-    activeQueues: myRequests.filter((entry) => entry.request.status === 'pending' && entry.listing.status !== 'Removed'),
-    lockedMeetups: myRequests.filter((entry) => entry.request.status === 'locked' && entry.listing.status === 'Fixed/Locked'),
+    myActiveListings: myListings.filter(
+      (item) => item.status === 'Available' || item.status === 'Fixed/Locked'
+    ),
+    myCompletedSales: myListings.filter(
+      (item) => item.status === 'Sold' || item.status === 'Donated'
+    ),
+    activeQueues: myRequests.filter(
+      (entry) => entry.request.status === 'pending' && entry.listing.status !== 'Removed'
+    ),
+    lockedMeetups: myRequests.filter(
+      (entry) => entry.request.status === 'locked' && entry.listing.status === 'Fixed/Locked'
+    ),
     completedPurchases: myRequests.filter((entry) => entry.request.status === 'completed'),
     myReports: state.reports.filter((rep) => rep.reporterId === actor.id),
   };

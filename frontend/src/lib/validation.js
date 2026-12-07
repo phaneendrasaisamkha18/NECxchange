@@ -114,7 +114,9 @@ function collectAcademicErrors(form, errors) {
     Object.assign(errors, { section: 'Section is required.' });
   }
   if (form.hallTicketNo && normalizeHallTicket(form.hallTicketNo).length < HALL_TICKET_MIN_LENGTH) {
-    Object.assign(errors, { hallTicketNo: 'Hall Ticket No. must be at least 5 characters if provided.' });
+    Object.assign(errors, {
+      hallTicketNo: 'Hall Ticket No. must be at least 5 characters if provided.',
+    });
   }
 }
 

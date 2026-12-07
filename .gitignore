@@ -5,7 +5,9 @@ coverage/
 playwright-report/
 test-results/
 backend/data/
+backend/data-e2e/
 backend/logs/
+backend/logs-e2e/
 .env
 .env.*
 !.env.example

@@ -21,11 +21,34 @@ const BASE64_NUM = 3;
 const BASE64_DEN = 4;
 
 const CATEGORY_PALETTES = new Map([
-  ['drafter', { stroke: NEC_COLOR_TOKENS.navy.DEFAULT, detail: NEC_COLOR_TOKENS.teal, label: 'MINI DRAFTER' }],
-  ['lab apron', { stroke: NEC_COLOR_TOKENS.teal, detail: NEC_COLOR_TOKENS.navy.DEFAULT, label: 'LAB APRON' }],
-  ['scientific calculator', { stroke: NEC_COLOR_TOKENS.ink, detail: NEC_COLOR_TOKENS.brass, label: 'SCIENTIFIC CALCULATOR' }],
-  ['books', { stroke: NEC_COLOR_TOKENS.navy.DEFAULT, detail: NEC_COLOR_TOKENS.brass, label: 'ENGINEERING BOOKS' }],
-  ['other', { stroke: NEC_COLOR_TOKENS.navy.DEFAULT, detail: NEC_COLOR_TOKENS.slate, label: 'CAMPUS GEAR' }],
+  [
+    'drafter',
+    { stroke: NEC_COLOR_TOKENS.navy.DEFAULT, detail: NEC_COLOR_TOKENS.teal, label: 'MINI DRAFTER' },
+  ],
+  [
+    'lab apron',
+    { stroke: NEC_COLOR_TOKENS.teal, detail: NEC_COLOR_TOKENS.navy.DEFAULT, label: 'LAB APRON' },
+  ],
+  [
+    'scientific calculator',
+    {
+      stroke: NEC_COLOR_TOKENS.ink,
+      detail: NEC_COLOR_TOKENS.brass,
+      label: 'SCIENTIFIC CALCULATOR',
+    },
+  ],
+  [
+    'books',
+    {
+      stroke: NEC_COLOR_TOKENS.navy.DEFAULT,
+      detail: NEC_COLOR_TOKENS.brass,
+      label: 'ENGINEERING BOOKS',
+    },
+  ],
+  [
+    'other',
+    { stroke: NEC_COLOR_TOKENS.navy.DEFAULT, detail: NEC_COLOR_TOKENS.slate, label: 'CAMPUS GEAR' },
+  ],
 ]);
 
 function drawDrafterSvg(cfg, tokens) {

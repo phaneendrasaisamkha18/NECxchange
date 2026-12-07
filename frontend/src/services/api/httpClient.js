@@ -4,16 +4,14 @@
  * @module @necxchange/frontend/services/api/httpClient
  */
 
-import {
-  API_TIMEOUT_MS,
-  HEALTH_RETRY_BASE_MS,
-  HEALTH_RETRY_MAX_MS,
-} from '../../lib/constants';
+import { API_TIMEOUT_MS, HEALTH_RETRY_BASE_MS, HEALTH_RETRY_MAX_MS } from '../../lib/constants';
 import { readAdminToken, readApiToken } from '../storage';
 
 const RETRY_BACKOFF_FACTOR = 2;
 const HTTP_SERVER_ERR_START = 500;
-const RAW_BASE_URL = String(import.meta.env?.VITE_API_BASE_URL || '').trim().replace(/\/+$/, '');
+const RAW_BASE_URL = String(import.meta.env?.VITE_API_BASE_URL || '')
+  .trim()
+  .replace(/\/+$/, '');
 
 const statusState = {
   hasBackend: Boolean(RAW_BASE_URL),
@@ -71,7 +69,10 @@ function scheduleHealthRecoveryProbe() {
     } catch {
       // Retry with exponential backoff
     }
-    statusState.retryDelayMs = Math.min(HEALTH_RETRY_MAX_MS, statusState.retryDelayMs * RETRY_BACKOFF_FACTOR);
+    statusState.retryDelayMs = Math.min(
+      HEALTH_RETRY_MAX_MS,
+      statusState.retryDelayMs * RETRY_BACKOFF_FACTOR
+    );
     scheduleHealthRecoveryProbe();
   }, statusState.retryDelayMs);
 }
@@ -119,7 +120,10 @@ function buildRequestHeaders(extraHeaders) {
 
 function createAbortBundle(externalSignal) {
   const controller = new AbortController();
-  const timer = typeof window !== 'undefined' ? window.setTimeout(() => controller.abort(), API_TIMEOUT_MS) : null;
+  const timer =
+    typeof window !== 'undefined'
+      ? window.setTimeout(() => controller.abort(), API_TIMEOUT_MS)
+      : null;
   if (externalSignal) {
     externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
   }

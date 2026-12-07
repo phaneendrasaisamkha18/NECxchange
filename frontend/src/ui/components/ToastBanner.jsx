@@ -26,7 +26,7 @@ function resolveToastData(props) {
   }
   const resolvedType = props.type || toastObj.type || 'info';
   const style = TOAST_STYLE_MAP.get(resolvedType) || TOAST_STYLE_MAP.get('info');
-  return { resolvedMessage, style };
+  return { resolvedMessage, resolvedType, style };
 }
 
 /**

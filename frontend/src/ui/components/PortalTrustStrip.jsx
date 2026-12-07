@@ -18,7 +18,11 @@ export function PortalTrustStrip(props) {
     return (
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-paper px-4 py-2 text-xs text-slate">
         <span className="inline-flex items-center gap-2 font-medium text-ink-2">
-          <ShieldCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
+          <ShieldCheck
+            className="h-4 w-4 shrink-0 text-teal"
+            strokeWidth={1.75}
+            aria-hidden="true"
+          />
           <span>
             <strong className="font-semibold text-navy">NEC Campus Welfare</strong> — Separate Male
             &amp; Female Portals · Roster Verified · 4-Digit OTP Handover

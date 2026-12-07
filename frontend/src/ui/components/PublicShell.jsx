@@ -33,7 +33,9 @@ export function PublicShell(props) {
 
       <header role="banner" className="border-b border-hairline bg-white">
         <OfflineBanner />
-        <div className={`mx-auto flex min-h-16 ${maxWidth} flex-wrap items-center justify-between gap-2.5 px-4 py-2`}>
+        <div
+          className={`mx-auto flex min-h-16 ${maxWidth} flex-wrap items-center justify-between gap-2.5 px-4 py-2`}
+        >
           <Link
             to="/"
             className="inline-flex min-h-[44px] items-center gap-2.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
@@ -44,7 +46,12 @@ export function PublicShell(props) {
         </div>
       </header>
 
-      <main id="main-content" role="main" tabIndex={-1} className={`mx-auto flex w-full ${maxWidth} flex-1 flex-col px-4 py-6 focus:outline-none`}>
+      <main
+        id="main-content"
+        role="main"
+        tabIndex={-1}
+        className={`mx-auto flex w-full ${maxWidth} flex-1 flex-col px-4 py-6 focus:outline-none`}
+      >
         {children}
       </main>
     </div>

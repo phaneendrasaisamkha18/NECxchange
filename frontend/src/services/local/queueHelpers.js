@@ -59,7 +59,10 @@ function projectViewerOtpMeta(listing, viewerId, isSeller) {
  */
 export function sanitizeListingForViewer(listing, viewerId) {
   const isSeller = Boolean(viewerId) && listing.sellerId === viewerId;
-  const isLockedBuyer = Boolean(viewerId) && listing.lockedBuyerId === viewerId && LOCKED_OR_COMPLETED.has(listing.status);
+  const isLockedBuyer =
+    Boolean(viewerId) &&
+    listing.lockedBuyerId === viewerId &&
+    LOCKED_OR_COMPLETED.has(listing.status);
 
   return {
     ...listing,
@@ -105,30 +108,14 @@ export function renumberQueue(db, listingId) {
   return sortAndRenumberQueue(db.requests, listingId);
 }
 
-/**
- * Promote next waiting buyer to `#1` lock or reopen the listing to `Available`.
- * Always resets dual inspection checklist and OTP attempts.
- *
- * @param {object} db - Local database snapshot.
- * @param {object} listing - Listing transitioning lock ownership.
- * @returns {object|null} Next locked request or null.
- */
-export function advanceQueueOrReopen(db, listing) {
-  const nowIso = new Date().toISOString();
-  const nextPending = db.requests
-    .filter((req) => req.listingId === listing.id && req.status === 'pending')
-    .sort((first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime())[0];
-
-  Object.assign(listing, { otpCode: null, otpExpiresAt: null, otpAttempts: 0, inspection: emptyInspection() });
-
-  if (!nextPending) {
-    Object.assign(listing, { status: 'Available', lockedRequestId: null, lockedBuyerId: null, lockedAt: null });
-    renumberQueue(db, listing.id);
-    return null;
-  }
-
+function notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso }) {
   Object.assign(nextPending, { status: 'locked', updatedAt: nowIso });
-  Object.assign(listing, { status: 'Fixed/Locked', lockedRequestId: nextPending.id, lockedBuyerId: nextPending.buyerId, lockedAt: nowIso });
+  Object.assign(listing, {
+    status: 'Fixed/Locked',
+    lockedRequestId: nextPending.id,
+    lockedBuyerId: nextPending.buyerId,
+    lockedAt: nowIso,
+  });
   renumberQueue(db, listing.id);
   db.notifications.unshift({
     id: generateId('notif'),
@@ -141,23 +128,49 @@ export function advanceQueueOrReopen(db, listing) {
     read: false,
     createdAt: nowIso,
   });
+}
+
+/**
+ * Promote next waiting buyer in strict FIFO order or reopen listing to `Available`.
+ *
+ * @param {object} db - Local database snapshot.
+ * @param {object} listing - Listing transitioning lock ownership.
+ * @returns {object|null} Next locked request or null.
+ */
+export function advanceQueueOrReopen(db, listing) {
+  const nowIso = new Date().toISOString();
+  const nextPending = db.requests
+    .filter((req) => req.listingId === listing.id && req.status === 'pending')
+    .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt))[0];
+  Object.assign(listing, {
+    otpCode: null,
+    otpExpiresAt: null,
+    otpAttempts: 0,
+    inspection: emptyInspection(),
+  });
+  if (!nextPending) {
+    Object.assign(listing, {
+      status: 'Available',
+      lockedRequestId: null,
+      lockedBuyerId: null,
+      lockedAt: null,
+    });
+    renumberQueue(db, listing.id);
+    return null;
+  }
+  notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso });
   return nextPending;
 }
 
-function expireSingleListing(db, listing, nowIso) {
-  const lockedReq = db.requests.find((req) => req.id === listing.lockedRequestId);
-  const expiredBuyerRegId = lockedReq ? lockedReq.buyerRegId || '' : '';
-  if (lockedReq) {
-    Object.assign(lockedReq, { status: 'expired', updatedAt: nowIso });
-    db.notifications.unshift({ id: generateId('notif'), userId: lockedReq.buyerId, type: 'queue', title: '48-Hour Lock Expired (No Penalty)', message: `Your 48-hour lock for ${listing.itemName} expired without a completed handover. No penalty was applied.`, listingId: listing.id, otpCode: null, read: false, createdAt: nowIso });
-  }
-  const promoted = advanceQueueOrReopen(db, listing);
+function recordSellerTimeoutOutcome({ db, listing, expiredBuyerRegId, promoted, nowIso }) {
   db.notifications.unshift({
     id: generateId('notif'),
     userId: listing.sellerId,
     type: 'queue',
     title: '48-Hour Lock Auto-Released',
-    message: promoted ? `No completed handover within 48 hours on ${listing.itemName}. Lock moved automatically to #2 (${promoted.buyerName}).` : `No completed handover within 48 hours on ${listing.itemName}. Listing reopened to Available.`,
+    message: promoted
+      ? `No completed handover within 48 hours on ${listing.itemName}. Lock moved automatically to #2 (${promoted.buyerName}).`
+      : `No completed handover within 48 hours on ${listing.itemName}. Listing reopened to Available.`,
     listingId: listing.id,
     otpCode: null,
     read: false,
@@ -169,9 +182,32 @@ function expireSingleListing(db, listing, nowIso) {
     listingTitle: listing.itemName,
     actorRegId: 'SYSTEM_TIMEOUT',
     targetRegId: promoted ? `${expiredBuyerRegId} -> ${promoted.buyerRegId}` : expiredBuyerRegId,
-    note: promoted ? `48-hour lock timeout auto-released ${expiredBuyerRegId} (no penalty) to #2 (${promoted.buyerRegId}).` : `48-hour lock timeout auto-released ${expiredBuyerRegId} (no penalty) and reopened listing.`,
+    note: promoted
+      ? `48-hour lock timeout auto-released ${expiredBuyerRegId} (no penalty) to #2 (${promoted.buyerRegId}).`
+      : `48-hour lock timeout auto-released ${expiredBuyerRegId} (no penalty) and reopened listing.`,
     createdAt: nowIso,
   });
+}
+
+function expireSingleListing(db, listing, nowIso) {
+  const lockedReq = db.requests.find((req) => req.id === listing.lockedRequestId);
+  const expiredBuyerRegId = lockedReq ? lockedReq.buyerRegId || '' : '';
+  if (lockedReq) {
+    Object.assign(lockedReq, { status: 'expired', updatedAt: nowIso });
+    db.notifications.unshift({
+      id: generateId('notif'),
+      userId: lockedReq.buyerId,
+      type: 'queue',
+      title: '48-Hour Lock Expired (No Penalty)',
+      message: `Your 48-hour lock for ${listing.itemName} expired without a completed handover. No penalty was applied.`,
+      listingId: listing.id,
+      otpCode: null,
+      read: false,
+      createdAt: nowIso,
+    });
+  }
+  const promoted = advanceQueueOrReopen(db, listing);
+  recordSellerTimeoutOutcome({ db, listing, expiredBuyerRegId, promoted, nowIso });
 }
 
 /**
@@ -185,7 +221,9 @@ export function reconcileExpiredLocks(db, nowMs = Date.now()) {
   let changed = false;
   const nowIso = new Date(nowMs).toISOString();
   for (const listing of db.listings) {
-    const lockedReq = listing.lockedRequestId ? db.requests.find((req) => req.id === listing.lockedRequestId) : null;
+    const lockedReq = listing.lockedRequestId
+      ? db.requests.find((req) => req.id === listing.lockedRequestId)
+      : null;
     if (isLockExpired(listing, lockedReq, nowMs)) {
       expireSingleListing(db, listing, nowIso);
       changed = true;

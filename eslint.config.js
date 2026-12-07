@@ -74,6 +74,10 @@ export default [
       ...reactPlugin.configs.recommended.rules,
       ...reactHooksPlugin.configs.recommended.rules,
       ...jsxA11yPlugin.configs.strict.rules,
+      'jsx-a11y/no-noninteractive-tabindex': [
+        'error',
+        { tags: [], roles: ['tabpanel', 'region'], allowExpressionValues: true },
+      ],
       ...securityPlugin.configs.recommended.rules,
       'security/detect-object-injection': 'error',
       'security/detect-unsafe-regex': 'error',
@@ -183,30 +187,21 @@ export default [
   {
     files: ['backend/src/**/*.{js,mjs}', 'shared/src/**/*.{js,mjs}', 'scripts/**/*.{js,mjs}'],
     rules: {
-      'max-lines-per-function': [
-        'error',
-        { max: 30, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 30, skipBlankLines: true, skipComments: true }],
       'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],
     },
   },
   {
     files: ['frontend/src/ui/**/*.{js,jsx}'],
     rules: {
-      'max-lines-per-function': [
-        'error',
-        { max: 60, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 60, skipBlankLines: true, skipComments: true }],
       'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],
     },
   },
   {
     files: ['frontend/src/{lib,data,services,state}/**/*.{js,jsx}'],
     rules: {
-      'max-lines-per-function': [
-        'error',
-        { max: 30, skipBlankLines: true, skipComments: true },
-      ],
+      'max-lines-per-function': ['error', { max: 30, skipBlankLines: true, skipComments: true }],
       'max-lines': ['error', { max: 250, skipBlankLines: true, skipComments: true }],
     },
   },

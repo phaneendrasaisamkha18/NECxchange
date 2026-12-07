@@ -18,8 +18,14 @@ import { InspectionChecklistBox } from '../../components/InspectionChecklistBox.
  * @returns {JSX.Element} Active buyer status block.
  */
 function BuyerActiveRequestBox(props) {
-  const { myActiveRequest, listing, isLockedBuyer, actionBusy, onSubmitInspection, onCancelRequest } =
-    props;
+  const {
+    myActiveRequest,
+    listing,
+    isLockedBuyer,
+    actionBusy,
+    onSubmitInspection,
+    onCancelRequest,
+  } = props;
   const copy =
     myActiveRequest.status === 'locked'
       ? 'Item has Seller Lock to you. Complete the inspection checklist on campus and share your 4-digit OTP after verification.'

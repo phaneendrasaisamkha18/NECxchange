@@ -52,7 +52,12 @@ function ReportCardFooter(props) {
   }
   return (
     <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
-      <Button variant="secondary" size="sm" disabled={actionBusy} onClick={() => onOpenResolve(rep.id)}>
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={actionBusy}
+        onClick={() => onOpenResolve(rep.id)}
+      >
         <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         Resolve
       </Button>
@@ -78,6 +83,29 @@ function ReportCardFooter(props) {
   );
 }
 
+function ReportMetaGrid({ rep }) {
+  return (
+    <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
+      <div className="card-stone px-3 py-2">
+        <div className="text-slate">Reported Student</div>
+        <div className="mt-0.5 font-semibold tabular-nums text-ink">
+          {rep.reportedUserName} <span className="font-mono text-xs">({rep.reportedRegId})</span>
+        </div>
+      </div>
+      <div className="card-stone px-3 py-2">
+        <div className="text-slate">Reporter Reg&apos;d ID</div>
+        <div className="mt-0.5 font-mono font-medium tabular-nums text-ink">
+          {rep.reporterRegId}
+        </div>
+      </div>
+      <div className="card-stone px-3 py-2">
+        <div className="text-slate">Related Listing</div>
+        <div className="mt-0.5 truncate font-semibold text-ink">{rep.listingTitle}</div>
+      </div>
+    </div>
+  );
+}
+
 /**
  * Renders a single anti-ragging/safety report card inside the Reports list.
  * @param {object} props - Report item, busy flag, case open callback, and modal triggers.
@@ -86,12 +114,9 @@ function ReportCardFooter(props) {
 function AdminReportCard(props) {
   const { rep, actionBusy, onOpenCase, onOpenResolve, onOpenSuspend } = props;
   const isSuspended = Boolean(rep.reportedUserSuspendedUntil);
-
   return (
     <div
-      className={`card-surface border-l-[3px] ${
-        rep.urgency === 'High' ? 'border-l-crimson' : 'border-l-amber'
-      } space-y-3.5 p-5`}
+      className={`card-surface border-l-[3px] ${rep.urgency === 'High' ? 'border-l-crimson' : 'border-l-amber'} space-y-3.5 p-5`}
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-1.5">
@@ -99,7 +124,9 @@ function AdminReportCard(props) {
             <Badge status={rep.urgency} />
             <Badge status={rep.status} />
             {isSuspended && <Badge status="Suspended" />}
-            <span className="font-mono text-xs tabular-nums text-slate">LOGGED {formatDateTime(rep.createdAt)}</span>
+            <span className="font-mono text-xs tabular-nums text-slate">
+              LOGGED {formatDateTime(rep.createdAt)}
+            </span>
           </div>
           <h3 className="font-serif text-lg font-semibold text-ink">{rep.reason}</h3>
         </div>
@@ -108,33 +135,14 @@ function AdminReportCard(props) {
           Open Case File
         </Button>
       </div>
-
       <p className="card-stone p-3.5 text-sm leading-relaxed text-ink">{rep.details}</p>
-
-      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
-        <div className="card-stone px-3 py-2">
-          <div className="text-slate">Reported Student</div>
-          <div className="mt-0.5 font-semibold tabular-nums text-ink">
-            {rep.reportedUserName} <span className="font-mono text-xs">({rep.reportedRegId})</span>
-          </div>
-        </div>
-        <div className="card-stone px-3 py-2">
-          <div className="text-slate">Reporter Reg&apos;d ID</div>
-          <div className="mt-0.5 font-mono font-medium tabular-nums text-ink">{rep.reporterRegId}</div>
-        </div>
-        <div className="card-stone px-3 py-2">
-          <div className="text-slate">Related Listing</div>
-          <div className="mt-0.5 truncate font-semibold text-ink">{rep.listingTitle}</div>
-        </div>
-      </div>
-
+      <ReportMetaGrid rep={rep} />
       {isSuspended && (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-crimson bg-crimson-tint px-3.5 py-2 font-mono text-xs font-medium text-crimson">
           <span>2-MONTH SUSPENSION ACTIVE</span>
           <span>AUTO-RESTORE ON {formatDate(rep.reportedUserSuspendedUntil)}</span>
         </div>
       )}
-
       <ReportCardFooter
         rep={rep}
         isSuspended={isSuspended}
@@ -152,8 +160,15 @@ function AdminReportCard(props) {
  * @returns {JSX.Element} Safety reports view.
  */
 export function AdminReportsTab(props) {
-  const { reports, reportFilter, onFilterChange, actionBusy, onOpenCase, onOpenResolve, onOpenSuspend } =
-    props;
+  const {
+    reports,
+    reportFilter,
+    onFilterChange,
+    actionBusy,
+    onOpenCase,
+    onOpenResolve,
+    onOpenSuspend,
+  } = props;
   const openCount = reports.filter((row) => row.status === 'Open').length;
   const highCount = reports.filter((row) => row.urgency === 'High').length;
   const resolvedCount = reports.filter((row) => row.status === 'Resolved').length;
@@ -175,7 +190,9 @@ export function AdminReportsTab(props) {
             type="button"
             onClick={() => onFilterChange(flt.id)}
             className={`min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition-colors sm:min-h-[36px] ${
-              reportFilter === flt.id ? 'bg-navy text-white' : 'text-slate hover:bg-paper hover:text-ink'
+              reportFilter === flt.id
+                ? 'bg-navy text-white'
+                : 'text-slate hover:bg-paper hover:text-ink'
             }`}
           >
             {flt.label}

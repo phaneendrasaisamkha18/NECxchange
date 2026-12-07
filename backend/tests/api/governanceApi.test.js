@@ -183,7 +183,9 @@ describe('NECxchange REST API security & governance flows', () => {
     expect(sweepRes.body.data.released).toBeGreaterThanOrEqual(2);
 
     const audit = await request(app).get('/api/admin/audit').set('x-admin-pin', ADMIN_PIN);
-    const timeoutEvents = audit.body.data.events.filter((ev) => ev.eventType === 'LOCK_TIMEOUT_48H');
+    const timeoutEvents = audit.body.data.events.filter(
+      (ev) => ev.eventType === 'LOCK_TIMEOUT_48H'
+    );
     expect(timeoutEvents.length).toBeGreaterThanOrEqual(2);
   });
 
@@ -222,6 +224,22 @@ describe('NECxchange REST API security & governance flows', () => {
       .post('/api/auth/login')
       .send({ regId: '22NEC0000501', passkey: 'nec123' });
     expect(loginBlocked.status).toBe(403);
+
+    const histRes = await request(app)
+      .get('/api/history')
+      .set('Authorization', `Bearer ${buyer.token}`);
+    expect(histRes.status).toBe(200);
+    expect(Array.isArray(histRes.body.data.lockedMeetups)).toBe(true);
+
+    const [repList, caseRes, flagsRes] = await Promise.all([
+      request(app).get('/api/admin/reports').set('x-admin-pin', ADMIN_PIN),
+      request(app).get(`/api/admin/cases/${reportId}`).set('x-admin-pin', ADMIN_PIN),
+      request(app).get('/api/admin/flags').set('x-admin-pin', ADMIN_PIN),
+    ]);
+    expect(repList.status).toBe(200);
+    expect(caseRes.status).toBe(200);
+    expect(caseRes.body.data.report.urgencyReasons.length).toBeGreaterThan(0);
+    expect(flagsRes.status).toBe(200);
   });
 
   it('enforces HTTP 429 rate limiting on repeated auth bursts when enabled', async () => {

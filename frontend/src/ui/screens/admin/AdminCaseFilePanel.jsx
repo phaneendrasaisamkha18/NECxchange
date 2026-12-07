@@ -58,7 +58,9 @@ function CaseFrozenEvidenceSection(props) {
       <div className="flex items-center justify-between gap-2">
         <h3 className="font-serif text-lg font-semibold text-ink">Evidence Frozen at Filing</h3>
         {snapshot.capturedAt && (
-          <span className="font-mono text-xs tabular-nums text-slate">{formatDateTime(snapshot.capturedAt)}</span>
+          <span className="font-mono text-xs tabular-nums text-slate">
+            {formatDateTime(snapshot.capturedAt)}
+          </span>
         )}
       </div>
       <div className="card-stone space-y-1.5 p-3 text-sm tabular-nums">
@@ -91,58 +93,79 @@ function CaseFrozenEvidenceSection(props) {
   );
 }
 
+function OpenCaseDecisionForm(props) {
+  const {
+    report,
+    isSuspended,
+    caseNote,
+    caseNoteError,
+    actionBusy,
+    onNoteChange,
+    onResolve,
+    onSuspend,
+  } = props;
+  return (
+    <div className="space-y-3">
+      <TextAreaInput
+        id="case-faculty-note"
+        label="Written Faculty Review Note"
+        required
+        rows={REPORT_TEXTAREA_ROWS}
+        placeholder="Enter mandatory written justification before resolving or suspending..."
+        value={caseNote}
+        onChange={(event) => onNoteChange(event.target.value)}
+        error={caseNoteError}
+      />
+      <div className="flex flex-wrap items-center gap-2">
+        <Button
+          variant="secondary"
+          size="sm"
+          disabled={actionBusy}
+          onClick={() => onResolve(report.id)}
+        >
+          <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          Resolve
+        </Button>
+        {!isSuspended && (
+          <Button
+            variant="danger"
+            size="sm"
+            disabled={actionBusy}
+            onClick={() =>
+              onSuspend({
+                userId: report.reportedUserId,
+                regId: report.reportedRegId,
+                name: report.reportedUserName,
+                reportId: report.id,
+              })
+            }
+          >
+            <Ban className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            2-Month Suspend
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /**
  * Renders Faculty decision form enforcing mandatory written notes for Resolve and Suspend.
  * @param {object} props - Report object, suspension flag, note state/error, busy flag, callbacks.
  * @returns {JSX.Element} Decision panel container.
  */
 function CaseDecisionSection(props) {
-  const { report, isSuspended, caseNote, caseNoteError, actionBusy, onNoteChange, onResolve, onSuspend } =
-    props;
-
+  const { report } = props;
   return (
     <section className="card-surface space-y-3 border-t-[3px] border-t-navy p-5">
       <div className="flex items-center gap-2">
         <FileText className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-        <h3 className="font-serif text-lg font-semibold text-ink">Faculty Decision &amp; Mandatory Note</h3>
+        <h3 className="font-serif text-lg font-semibold text-ink">
+          Faculty Decision &amp; Mandatory Note
+        </h3>
       </div>
       {report.status === 'Open' ? (
-        <div className="space-y-3">
-          <TextAreaInput
-            id="case-faculty-note"
-            label="Written Faculty Review Note"
-            required
-            rows={REPORT_TEXTAREA_ROWS}
-            placeholder="Enter mandatory written justification before resolving or suspending..."
-            value={caseNote}
-            onChange={(event) => onNoteChange(event.target.value)}
-            error={caseNoteError}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" size="sm" disabled={actionBusy} onClick={() => onResolve(report.id)}>
-              <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              Resolve
-            </Button>
-            {!isSuspended && (
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={actionBusy}
-                onClick={() =>
-                  onSuspend({
-                    userId: report.reportedUserId,
-                    regId: report.reportedRegId,
-                    name: report.reportedUserName,
-                    reportId: report.id,
-                  })
-                }
-              >
-                <Ban className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-                2-Month Suspend
-              </Button>
-            )}
-          </div>
-        </div>
+        <OpenCaseDecisionForm {...props} />
       ) : (
         <div className="card-stone space-y-1.5 p-3.5 text-sm">
           <div className="font-mono text-xs font-medium uppercase text-emerald">
@@ -161,8 +184,16 @@ function CaseDecisionSection(props) {
  * @returns {JSX.Element} Two-column case workspace.
  */
 function LoadedCaseContent(props) {
-  const { caseData, isSuspended, caseNote, caseNoteError, actionBusy, onNoteChange, onResolve, onSuspend } =
-    props;
+  const {
+    caseData,
+    isSuspended,
+    caseNote,
+    caseNoteError,
+    actionBusy,
+    onNoteChange,
+    onResolve,
+    onSuspend,
+  } = props;
   const { report, reportedUser, timeline, priorReports, priorFlags } = caseData;
 
   return (
@@ -237,7 +268,11 @@ export function CaseFilePanel(props) {
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onClick={onBack} className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline">
+        <button
+          type="button"
+          onClick={onBack}
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+        >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Back to Safety Reports
         </button>

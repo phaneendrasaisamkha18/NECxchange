@@ -56,7 +56,11 @@ function BrowseModeRow(props) {
       </div>
 
       <div className="inline-flex items-center gap-1.5 rounded border border-hairline bg-paper px-2.5 py-1 font-mono text-xs font-medium tabular-nums text-slate">
-        <SlidersHorizontal className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} aria-hidden="true" />
+        <SlidersHorizontal
+          className="h-3.5 w-3.5 text-teal"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span>{count} ACTIVE LISTINGS</span>
       </div>
     </div>
@@ -113,8 +117,17 @@ function BrowseSearchRow(props) {
  * @returns {JSX.Element} Accessible filter control card.
  */
 export function BrowseFilterBar(props) {
-  const { mode, branch, category, search, count, onModeChange, onBranchChange, onCategoryChange, onSearchChange } =
-    props;
+  const {
+    mode,
+    branch,
+    category,
+    search,
+    count,
+    onModeChange,
+    onBranchChange,
+    onCategoryChange,
+    onSearchChange,
+  } = props;
 
   return (
     <div className="card-surface space-y-3 p-4">

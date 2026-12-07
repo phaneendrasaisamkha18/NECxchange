@@ -9,22 +9,65 @@ import { createListingSchema, listingQuerySchema } from '@necxchange/shared';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 
 function mountCatalogRoutes(router, controller, { authMiddleware, limiters }) {
-  router.get('/listings', authMiddleware.optionalAuth, validateQuery(listingQuerySchema), controller.list);
-  router.post('/listings', authMiddleware.requireAuth, limiters.writeLimiter, validateBody(createListingSchema), controller.create);
+  router.get(
+    '/listings',
+    authMiddleware.optionalAuth,
+    validateQuery(listingQuerySchema),
+    controller.list
+  );
+  router.post(
+    '/listings',
+    authMiddleware.requireAuth,
+    limiters.writeLimiter,
+    validateBody(createListingSchema),
+    controller.create
+  );
   router.get('/listings/:id', authMiddleware.optionalAuth, controller.getById);
   router.get('/history', authMiddleware.requireAuth, controller.history);
   router.get('/notifications', authMiddleware.requireAuth, controller.notifications);
   router.post('/notifications/:id/read', authMiddleware.requireAuth, controller.markRead);
 }
 
-function mountQueueRoutes(router, controller, { authMiddleware, limiters }) {
-  router.post('/listings/:id/request', authMiddleware.requireAuth, limiters.writeLimiter, controller.requestItem);
-  router.post('/listings/:id/requests/:reqId/cancel', authMiddleware.requireAuth, controller.cancelRequest);
-  router.post('/listings/:id/requests/:reqId/accept', authMiddleware.requireAuth, controller.acceptRequest);
-  router.post('/listings/:id/requests/:reqId/reject-noshow', authMiddleware.requireAuth, controller.rejectNoShow);
+function mountOtpRoutes(router, controller, { authMiddleware, limiters }) {
   router.post('/listings/:id/inspection', authMiddleware.requireAuth, controller.submitInspection);
-  router.post('/listings/:id/otp/send', authMiddleware.requireAuth, limiters.otpLimiter, controller.sendOtp);
-  router.post('/listings/:id/otp/verify', authMiddleware.requireAuth, limiters.otpLimiter, controller.verifyOtp);
+  router.post(
+    '/listings/:id/otp/send',
+    authMiddleware.requireAuth,
+    limiters.otpLimiter,
+    controller.sendOtp
+  );
+  router.post(
+    '/listings/:id/otp/verify',
+    authMiddleware.requireAuth,
+    limiters.otpLimiter,
+    controller.verifyOtp
+  );
+}
+
+function mountQueueRoutes(router, controller, deps) {
+  const { authMiddleware, limiters } = deps;
+  router.post(
+    '/listings/:id/request',
+    authMiddleware.requireAuth,
+    limiters.writeLimiter,
+    controller.requestItem
+  );
+  router.post(
+    '/listings/:id/requests/:reqId/cancel',
+    authMiddleware.requireAuth,
+    controller.cancelRequest
+  );
+  router.post(
+    '/listings/:id/requests/:reqId/accept',
+    authMiddleware.requireAuth,
+    controller.acceptRequest
+  );
+  router.post(
+    '/listings/:id/requests/:reqId/reject-noshow',
+    authMiddleware.requireAuth,
+    controller.rejectNoShow
+  );
+  mountOtpRoutes(router, controller, deps);
 }
 
 /**

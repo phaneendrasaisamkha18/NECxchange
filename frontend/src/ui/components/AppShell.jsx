@@ -77,7 +77,7 @@ function DesktopNavLinks(props) {
             <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>{item.label}</span>
             {item.badge > 0 && (
-              <span className="rounded-full bg-teal px-1.5 py-0.5 font-mono text-xs font-medium leading-none tabular-nums text-white">
+              <span className="rounded-full bg-teal px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums leading-none text-white">
                 {item.badge}
               </span>
             )}

@@ -134,9 +134,19 @@ function useBrowseController(userId, defaultMode) {
   };
 
   return {
-    mode, branch, setBranch, category, setCategory, search, setSearch,
-    listings: asyncState.listings, loading: asyncState.loading, error: asyncState.error,
-    reloadNow: asyncState.reloadNow, handleModeChange, handleResetFilters,
+    mode,
+    branch,
+    setBranch,
+    category,
+    setCategory,
+    search,
+    setSearch,
+    listings: asyncState.listings,
+    loading: asyncState.loading,
+    error: asyncState.error,
+    reloadNow: asyncState.reloadNow,
+    handleModeChange,
+    handleResetFilters,
   };
 }
 

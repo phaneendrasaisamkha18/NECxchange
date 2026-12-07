@@ -21,13 +21,24 @@ import { SellModeDetailsSection, SellPhotoSection } from './sell/SellDetailsAndP
 import { SellPreviewAside } from './sell/SellPreviewAside.jsx';
 import { SellMeetupVerificationSection } from './sell/SellVerificationSection.jsx';
 
+function buildSellerDefaults(userObj) {
+  return {
+    sellerName: userObj.fullName || '',
+    sellerRegId: userObj.regId || '',
+    hallTicketNo: userObj.hallTicketNo || '',
+    sellerPhone: userObj.phone || '',
+    sellerBlock: userObj.block || 'A-Block',
+    sellerClassNo: userObj.classNo || '',
+    sellerSection: userObj.section || '',
+  };
+}
+
 /**
  * Builds initial form state pre-filled cleanly from signed-in senior profile details.
  * @param {object | null} rawUser - Signed-in student record.
  * @returns {object} Initial SellScreen form state object.
  */
 function createInitialSellForm(rawUser) {
-  const userObj = rawUser || {};
   return {
     mode: 'Sell',
     itemName: '',
@@ -38,12 +49,7 @@ function createInitialSellForm(rawUser) {
     photoDataUrl: getSampleGearPhoto('drafter'),
     meetUpSpot: MEETUP_SPOTS[0],
     meetUpTime: MEETUP_TIMES[0],
-    sellerRegId: userObj.regId || '',
-    hallTicketNo: userObj.hallTicketNo || '',
-    sellerPhone: userObj.phone || '',
-    sellerBlock: userObj.block || 'A-Block',
-    sellerClassNo: userObj.classNo || '',
-    sellerSection: userObj.section || '',
+    ...buildSellerDefaults(rawUser || {}),
   };
 }
 
@@ -65,8 +71,17 @@ function omitErrorKey(errors, key) {
  * @returns {Promise<void>} Resolves once submission state finishes.
  */
 async function publishListing(params) {
-  const { user, form, inferredCategory, setSubmitting, setServerError, setErrors, focusErrors, refreshSession, navigate } =
-    params;
+  const {
+    user,
+    form,
+    inferredCategory,
+    setSubmitting,
+    setServerError,
+    setErrors,
+    focusErrors,
+    refreshSession,
+    navigate,
+  } = params;
   setSubmitting(true);
   setServerError('');
   const res = await services.createListing(user.id, { ...form, category: inferredCategory });
@@ -80,37 +95,9 @@ async function publishListing(params) {
   return navigate(`/item/${res.data.listing.id}`);
 }
 
-/**
- * Encapsulates Sell form state, photo compression, auto-category tag, and publishing action.
- * @param {object} errorBoxRef - Ref for focusing validation errors cleanly.
- * @returns {object} Stateful sell controller object.
- */
-function useSellController(errorBoxRef) {
-  const { user, refreshSession } = useApp();
-  const navigate = useNavigate();
-  const [form, setForm] = useState(() => createInitialSellForm(user));
+function useSellPhotoUpload(updateField) {
   const [photoInfo, setPhotoInfo] = useState('Sample gear image ready');
   const [photoError, setPhotoError] = useState('');
-  const [errors, setErrors] = useState({});
-  const [serverError, setServerError] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-
-  const inferredCategory = useMemo(
-    () => inferCategoryTag(form.itemName, form.description),
-    [form.itemName, form.description]
-  );
-  const focusErrors = () => window.setTimeout(() => errorBoxRef.current?.focus(), 0);
-
-  const updateField = (key, value) => {
-    setForm((prev) => ({ ...prev, [key]: value }));
-    setErrors((prev) => omitErrorKey(prev, key));
-  };
-
-  const handleModeSwitch = (mode) => {
-    setForm((prev) => ({ ...prev, mode, price: mode === 'Donate' ? '0' : prev.price }));
-    setErrors((prev) => omitErrorKey(prev, 'price'));
-  };
-
   const handleFileUpload = async (event) => {
     const file = event.target.files?.[0];
     if (!file) {
@@ -124,7 +111,35 @@ function useSellController(errorBoxRef) {
     updateField('photoDataUrl', result.dataUrl);
     return setPhotoInfo(`Compressed "${file.name}" (${result.sizeKb} KB)`);
   };
+  return { photoInfo, setPhotoInfo, photoError, setPhotoError, handleFileUpload };
+}
 
+/**
+ * Encapsulates Sell form state, photo compression, auto-category tag, and publishing action.
+ * @param {object} errorBoxRef - Ref for focusing validation errors cleanly.
+ * @returns {object} Stateful sell controller object.
+ */
+function useSellController(errorBoxRef) {
+  const { user, refreshSession } = useApp();
+  const navigate = useNavigate();
+  const [form, setForm] = useState(() => createInitialSellForm(user));
+  const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const inferredCategory = useMemo(
+    () => inferCategoryTag(form.itemName, form.description),
+    [form.itemName, form.description]
+  );
+  const focusErrors = () => window.setTimeout(() => errorBoxRef.current?.focus(), 0);
+  const updateField = (key, value) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+    setErrors((prev) => omitErrorKey(prev, key));
+  };
+  const photoCtrl = useSellPhotoUpload(updateField);
+  const handleModeSwitch = (mode) => {
+    setForm((prev) => ({ ...prev, mode, price: mode === 'Donate' ? '0' : prev.price }));
+    setErrors((prev) => omitErrorKey(prev, 'price'));
+  };
   const handleSubmit = async (event) => {
     event.preventDefault();
     const validationErrors = validateListingForm(form);
@@ -134,14 +149,29 @@ function useSellController(errorBoxRef) {
       return focusErrors();
     }
     return publishListing({
-      user, form, inferredCategory, setSubmitting, setServerError, setErrors, focusErrors, refreshSession, navigate,
+      user,
+      form,
+      inferredCategory,
+      setSubmitting,
+      setServerError,
+      setErrors,
+      focusErrors,
+      refreshSession,
+      navigate,
     });
   };
-
   return {
-    user, form, inferredCategory, photoInfo, setPhotoInfo, photoError, setPhotoError,
-    errors, serverError, setServerError, submitting, updateField, handleModeSwitch,
-    handleFileUpload, handleSubmit,
+    user,
+    form,
+    inferredCategory,
+    ...photoCtrl,
+    errors,
+    serverError,
+    setServerError,
+    submitting,
+    updateField,
+    handleModeSwitch,
+    handleSubmit,
   };
 }
 
@@ -153,7 +183,11 @@ function useSellController(errorBoxRef) {
 function SellFormGrid(props) {
   const { ctrl, onCancel } = props;
   return (
-    <form onSubmit={ctrl.handleSubmit} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12" noValidate>
+    <form
+      onSubmit={ctrl.handleSubmit}
+      className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12"
+      noValidate
+    >
       <div className="space-y-5 lg:col-span-8">
         <SellModeDetailsSection
           form={ctrl.form}
@@ -211,7 +245,10 @@ export function SellScreen() {
 
   if (ctrl.user?.year === '1st') {
     return (
-      <AppShell title="Sell or Donate Academic Gear" subtitle="Policy Notice: Month-1 First-Year Buyer Protection">
+      <AppShell
+        title="Sell or Donate Academic Gear"
+        subtitle="Policy Notice: Month-1 First-Year Buyer Protection"
+      >
         <EmptyState
           icon={ShieldAlert}
           title="1st-Year Students Can Request & Buy Only"
@@ -229,7 +266,11 @@ export function SellScreen() {
       subtitle={`Listing inside ${ctrl.user?.gender} Portal · Verified by Reg'd ID + Hall Ticket`}
     >
       <div ref={errorBoxRef} tabIndex={-1} className="focus:outline-none">
-        <ToastBanner type="error" message={ctrl.serverError} onDismiss={() => ctrl.setServerError('')} />
+        <ToastBanner
+          type="error"
+          message={ctrl.serverError}
+          onDismiss={() => ctrl.setServerError('')}
+        />
       </div>
       <SellFormGrid ctrl={ctrl} onCancel={() => navigate('/browse')} />
     </AppShell>

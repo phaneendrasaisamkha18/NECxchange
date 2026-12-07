@@ -6,14 +6,27 @@
 
 import bcrypt from 'bcryptjs';
 import { PROD_BCRYPT_ROUNDS, TEST_BCRYPT_ROUNDS } from '../config/constants.js';
-import { AuthError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
+import {
+  AuthError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../utils/errors.js';
 import { sanitizePlainText } from '../utils/sanitize.js';
 import { generateEntityId, generateSecureOtp, safeCompareSecrets } from '../utils/timingSafe.js';
-import { addMinutesToIsoFallback, parseRosterCsvText, RESET_OTP_EXPIRY_MINUTES } from './authHelpers.js';
+import {
+  addMinutesToIsoFallback,
+  parseRosterCsvText,
+  RESET_OTP_EXPIRY_MINUTES,
+} from './authHelpers.js';
 import { sanitizeUser } from './serializers.js';
 
 function lookupRosterEntry(repo, regId) {
-  const cleanId = String(regId || '').trim().replace(/\s+/g, '').toUpperCase();
+  const cleanId = String(regId || '')
+    .trim()
+    .replace(/\s+/g, '')
+    .toUpperCase();
   return { entry: repo.snapshot().indexes.rosterByRegId.get(cleanId) || null };
 }
 
@@ -83,7 +96,9 @@ async function performSignUp(deps, payload, rounds) {
   const user = await deps.repo.mutate(({ state, indexes }) => {
     const rosterEntry = indexes.rosterByRegId.get(payload.regId);
     if (!rosterEntry) {
-      throw new ForbiddenError(`Registration ID ${payload.regId} is not on the NEC Student Roster. Ask Faculty Admin to upload your CSV record.`);
+      throw new ForbiddenError(
+        `Registration ID ${payload.regId} is not on the NEC Student Roster. Ask Faculty Admin to upload your CSV record.`
+      );
     }
     if (indexes.usersByRegId.has(payload.regId)) {
       throw new ConflictError('An account with this Registration ID already exists.');
@@ -104,7 +119,9 @@ async function performLogin(deps, { regId, passkey }) {
     throw new AuthError('Invalid Registration ID or passkey.');
   }
   if (user.suspendedUntil && new Date(user.suspendedUntil).getTime() > deps.clock.nowMs()) {
-    throw new ForbiddenError(`Account suspended until ${user.suspendedUntil}. Contact NEC Anti-Ragging Faculty Desk.`);
+    throw new ForbiddenError(
+      `Account suspended until ${user.suspendedUntil}. Contact NEC Anti-Ragging Faculty Desk.`
+    );
   }
   if (!(await bcrypt.compare(passkey, user.passkeyHash))) {
     throw new AuthError('Invalid Registration ID or passkey.');
@@ -118,7 +135,9 @@ function performSwitchDemo(deps, userId) {
     throw new NotFoundError('Demo account not found.');
   }
   if (user.suspendedUntil && new Date(user.suspendedUntil).getTime() > deps.clock.nowMs()) {
-    throw new ForbiddenError(`Account suspended until ${user.suspendedUntil}. Contact NEC Anti-Ragging Faculty Desk.`);
+    throw new ForbiddenError(
+      `Account suspended until ${user.suspendedUntil}. Contact NEC Anti-Ragging Faculty Desk.`
+    );
   }
   return { user: sanitizeUser(user), token: deps.authMiddleware.signStudentToken(user) };
 }

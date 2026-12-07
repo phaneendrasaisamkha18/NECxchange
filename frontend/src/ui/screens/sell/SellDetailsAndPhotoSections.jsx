@@ -5,11 +5,7 @@
  */
 
 import { Upload } from 'lucide-react';
-import {
-  BYTES_PER_KB,
-  SAMPLE_PHOTO_OPTIONS,
-  USAGE_OPTIONS,
-} from '../../../lib/constants.js';
+import { BYTES_PER_KB, SAMPLE_PHOTO_OPTIONS, USAGE_OPTIONS } from '../../../lib/constants.js';
 import { getCategoryLabel } from '../../../lib/format.js';
 import { estimateDataUrlBytes, getSampleGearPhoto } from '../../../lib/image.js';
 import { Badge } from '../../components/Badge.jsx';
@@ -116,7 +112,11 @@ export function SellModeDetailsSection(props) {
         title="Item Details & Listing Mode"
         subtitle="List any NEC academic gear (Sell or ₹0 Donation) — category tags are matched automatically."
       />
-      <SellModeHeaderRow mode={form.mode} inferredCategory={inferredCategory} onModeSwitch={onModeSwitch} />
+      <SellModeHeaderRow
+        mode={form.mode}
+        inferredCategory={inferredCategory}
+        onModeSwitch={onModeSwitch}
+      />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <TextInput
           id="sell-item-name"
@@ -137,7 +137,9 @@ export function SellModeDetailsSection(props) {
           error={errors.usage}
         />
       </div>
-      {form.mode !== 'Donate' && <SellPricingFields form={form} errors={errors} onUpdate={onUpdate} />}
+      {form.mode !== 'Donate' && (
+        <SellPricingFields form={form} errors={errors} onUpdate={onUpdate} />
+      )}
       <TextAreaInput
         id="sell-description"
         label="Condition & Handover Notes"
@@ -168,7 +170,11 @@ export function SellPhotoSection(props) {
       />
       <div className="grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
         <div className="aspect-[16/10] overflow-hidden rounded-lg border border-hairline bg-paper sm:col-span-4">
-          <img src={photoDataUrl} alt="Selected gear preview" className="h-full w-full object-cover" />
+          <img
+            src={photoDataUrl}
+            alt="Selected gear preview"
+            className="h-full w-full object-cover"
+          />
         </div>
         <div className="space-y-3 sm:col-span-8">
           <div className="flex flex-wrap items-center gap-2.5">

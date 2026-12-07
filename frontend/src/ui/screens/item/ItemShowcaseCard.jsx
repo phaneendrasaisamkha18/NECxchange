@@ -20,8 +20,8 @@ function MeetupPrivacyBlock(props) {
       <div className="card-stone flex items-start gap-2.5 p-3.5 text-sm text-slate">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-navy" strokeWidth={1.75} aria-hidden="true" />
         <span>
-          Seller phone number, classroom, and campus meet-up spot remain hidden for privacy and unlock
-          only for the locked buyer (#1).
+          Seller phone number, classroom, and campus meet-up spot remain hidden for privacy and
+          unlock only for the locked buyer (#1).
         </span>
       </div>
     );
@@ -38,13 +38,14 @@ function MeetupPrivacyBlock(props) {
       <div className="flex items-center gap-2 font-mono text-xs tabular-nums">
         <Phone className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>
-          <strong>Phone:</strong> {listing.sellerPhone} · <strong>Room:</strong> {listing.sellerBlock}{' '}
-          {listing.sellerClassNo}-{listing.sellerSection}
+          <strong>Phone:</strong> {listing.sellerPhone} · <strong>Room:</strong>{' '}
+          {listing.sellerBlock} {listing.sellerClassNo}-{listing.sellerSection}
         </span>
       </div>
       {listing.status === 'Fixed/Locked' && listing.lockedAt && (
         <div className="pt-1 font-mono text-xs tabular-nums text-slate">
-          Locked {formatDateTime(listing.lockedAt)} · Auto-releases after 48h if incomplete (no penalty).
+          Locked {formatDateTime(listing.lockedAt)} · Auto-releases after 48h if incomplete (no
+          penalty).
         </div>
       )}
     </div>
@@ -84,7 +85,11 @@ export function ItemShowcaseCard(props) {
   return (
     <div className="card-surface overflow-hidden lg:col-span-7">
       <div className="aspect-[16/10] border-b border-hairline bg-paper">
-        <img src={listing.photoDataUrl} alt={listing.itemName} className="h-full w-full object-cover" />
+        <img
+          src={listing.photoDataUrl}
+          alt={listing.itemName}
+          className="h-full w-full object-cover"
+        />
       </div>
       <div className="space-y-4 p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
@@ -92,7 +97,9 @@ export function ItemShowcaseCard(props) {
             <span className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
               {getCategoryLabel(listing.category)} · {listing.usage} used
             </span>
-            <h1 className="font-serif text-2xl font-semibold text-ink sm:text-3xl">{listing.itemName}</h1>
+            <h1 className="font-serif text-2xl font-semibold text-ink sm:text-3xl">
+              {listing.itemName}
+            </h1>
           </div>
           <div className="flex items-center gap-1.5">
             <Badge status={listing.mode} />
@@ -101,7 +108,9 @@ export function ItemShowcaseCard(props) {
         </div>
 
         <ItemPriceRow listing={listing} />
-        {listing.description && <p className="text-sm leading-relaxed text-slate">{listing.description}</p>}
+        {listing.description && (
+          <p className="text-sm leading-relaxed text-slate">{listing.description}</p>
+        )}
 
         <div className="space-y-3 border-t border-hairline pt-4">
           <div className="flex items-center justify-between">

@@ -44,11 +44,20 @@ function isBothConfirmed(inspection) {
  * @returns {JSX.Element} Header actions bar.
  */
 function ItemTopBar(props) {
-  const { isLockedParticipant, reportableTarget, alreadyReported, actionBusy, onNeedHelp, onOpenReport } =
-    props;
+  const {
+    isLockedParticipant,
+    reportableTarget,
+    alreadyReported,
+    actionBusy,
+    onNeedHelp,
+    onOpenReport,
+  } = props;
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
-      <Link to="/browse" className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline">
+      <Link
+        to="/browse"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+      >
         <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         Back to Marketplace
       </Link>
@@ -65,7 +74,9 @@ function ItemTopBar(props) {
             Report Issue
           </Button>
         )}
-        {alreadyReported && <span className="font-mono text-xs font-medium text-slate">REPORT LOGGED</span>}
+        {alreadyReported && (
+          <span className="font-mono text-xs font-medium text-slate">REPORT LOGGED</span>
+        )}
       </div>
     </div>
   );
@@ -92,7 +103,10 @@ function ItemRoleActionColumn(props) {
         onRequestItem={actions.handleRequestItem}
         onSubmitInspection={actions.handleInspect}
         onCancelRequest={(requestId) =>
-          core.runAction(() => services.cancelRequest(user.id, { listingId: id, requestId }), 'Request cancelled.')
+          core.runAction(
+            () => services.cancelRequest(user.id, { listingId: id, requestId }),
+            'Request cancelled.'
+          )
         }
       />
     );
@@ -109,14 +123,22 @@ function ItemRoleActionColumn(props) {
       actionBusy={core.actionBusy}
       onOtpChange={actions.setOtpInput}
       onAcceptFirst={(requestId) =>
-        core.runAction(() => services.acceptRequest(user.id, { listingId: id, requestId }), 'Item locked to #1.')
+        core.runAction(
+          () => services.acceptRequest(user.id, { listingId: id, requestId }),
+          'Item locked to #1.'
+        )
       }
       onNoShow={async () => {
-        await core.runAction(() => services.rejectNoShow(user.id, { listingId: id, requestId: lockedReq?.id }), 'Queue updated.');
+        await core.runAction(
+          () => services.rejectNoShow(user.id, { listingId: id, requestId: lockedReq?.id }),
+          'Queue updated.'
+        );
         actions.setOtpInput('');
       }}
       onSubmitInspection={actions.handleInspect}
-      onSendOtp={() => core.runAction(() => services.sendOtp(user.id, { listingId: id }), '4-digit OTP sent.')}
+      onSendOtp={() =>
+        core.runAction(() => services.sendOtp(user.id, { listingId: id }), '4-digit OTP sent.')
+      }
       onVerifyOtp={actions.handleVerifyOtp}
     />
   );
@@ -139,7 +161,8 @@ function ItemDetailBody(props) {
   const queue = core.data.queue || [];
   const safeUid = user ? user.id : '';
   const isLockedBuyer = listing.lockedBuyerId === safeUid;
-  const showBuyerOtp = isLockedBuyer && listing.status === 'Fixed/Locked' && Boolean(listing.otpCode);
+  const showBuyerOtp =
+    isLockedBuyer && listing.status === 'Fixed/Locked' && Boolean(listing.otpCode);
 
   return (
     <div className="space-y-5">
@@ -187,7 +210,9 @@ export function ItemDetailScreen() {
     (listing.sellerId === safeUserId || listing.lockedBuyerId === safeUserId);
 
   const handleNeedHelp = async () => {
-    const res = await core.runAction(() => services.requestHelpOnLockedMeetup(safeUserId, { listingId: id }));
+    const res = await core.runAction(() =>
+      services.requestHelpOnLockedMeetup(safeUserId, { listingId: id })
+    );
     if (res.ok) {
       core.navigate(`/admin/cases/${res.data.report.id}`);
     }

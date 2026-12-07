@@ -12,10 +12,10 @@ import { AppShell } from '../components/AppShell.jsx';
 import { ErrorState, LoadingState } from '../components/EmptyState.jsx';
 import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
 import { AdvisorChatPanel } from './assistant/AdvisorChatPanel.jsx';
+import { AdvisorRecommendationGrid } from './assistant/AdvisorRecommendationGrid.jsx';
 import {
   AdvisorChecklistGrid,
   AdvisorFilterSelectors,
-  AdvisorRecommendationGrid,
   AdvisorShortageBanner,
 } from './assistant/AdvisorShortageAndChecklist.jsx';
 
@@ -44,7 +44,9 @@ function selectRecommendedListings(data, selectedBranch) {
   }
   const available = data.listings.filter((row) => row.status === 'Available');
   const branchRows =
-    selectedBranch === 'all' ? available : available.filter((row) => row.sellerBranch === selectedBranch);
+    selectedBranch === 'all'
+      ? available
+      : available.filter((row) => row.sellerBranch === selectedBranch);
   const chosen = branchRows.length > 0 ? branchRows : available;
   return sortDonationsFirst(chosen).slice(0, ADVISOR_CARD_LIMIT);
 }
@@ -68,7 +70,59 @@ function applyAdvisorPayloads(advRes, listRes, setters) {
   setters.setShortages(payload.shortages || []);
   setters.setPassItOnPrompt(payload.passItOnPrompt || '');
   setters.setRankedMatches(matches);
-  return setters.setMessages([{ id: 'welcome_msg', role: 'assistant', text: payload.reply, listings: matches }]);
+  return setters.setMessages([
+    { id: 'welcome_msg', role: 'assistant', text: payload.reply, listings: matches },
+  ]);
+}
+
+function useAdvisorInitialLoad(user, setters) {
+  const { setLoading } = setters;
+  const fetchBoth = useCallback(() => {
+    if (!user) {
+      return undefined;
+    }
+    let cancelled = false;
+    Promise.all([
+      services.askAssistant(user.id, { query: '' }),
+      services.getListings(user.id, { mode: 'all', branch: 'all', category: 'all' }),
+    ]).then(([advRes, listRes]) => {
+      if (!cancelled) {
+        setLoading(false);
+        applyAdvisorPayloads(advRes, listRes, setters);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, setters, setLoading]);
+
+  useEffect(() => fetchBoth(), [fetchBoth]);
+  return fetchBoth;
+}
+
+function useAdvisorSendQuery({ user, sending, setMessages, setSending, setError }) {
+  return async (queryText) => {
+    const clean = queryText.trim();
+    if (!clean || sending || !user) {
+      return undefined;
+    }
+    setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: 'user', text: clean }]);
+    setSending(true);
+    const res = await services.askAssistant(user.id, { query: clean });
+    setSending(false);
+    if (!res.ok) {
+      return setError(res.error);
+    }
+    return setMessages((prev) => [
+      ...prev,
+      {
+        id: `a_${Date.now()}`,
+        role: 'assistant',
+        text: res.data.reply,
+        listings: res.data.matchedListings,
+      },
+    ]);
+  };
 }
 
 /**
@@ -87,51 +141,37 @@ function useAdvisorData(user) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
 
-  const fetchBoth = useCallback(() => {
-    if (!user) {
-      return undefined;
-    }
-    let cancelled = false;
-    Promise.all([
-      services.askAssistant(user.id, { query: '' }),
-      services.getListings(user.id, { mode: 'all', branch: 'all', category: 'all' }),
-    ]).then(([advRes, listRes]) => {
-      if (cancelled) {
-        return;
-      }
-      setLoading(false);
-      applyAdvisorPayloads(advRes, listRes, {
-        setError, setListings, setChips, setShortages, setPassItOnPrompt, setRankedMatches, setMessages,
-      });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user]);
-
-  useEffect(() => fetchBoth(), [fetchBoth]);
-
-  const sendQuery = async (queryText) => {
-    const clean = queryText.trim();
-    if (!clean || sending || !user) {
-      return;
-    }
-    setMessages((prev) => [...prev, { id: `u_${Date.now()}`, role: 'user', text: clean }]);
-    setSending(true);
-    const res = await services.askAssistant(user.id, { query: clean });
-    setSending(false);
-    if (!res.ok) {
-      return setError(res.error);
-    }
-    return setMessages((prev) => [
-      ...prev,
-      { id: `a_${Date.now()}`, role: 'assistant', text: res.data.reply, listings: res.data.matchedListings },
-    ]);
-  };
-
+  const setters = useMemo(
+    () => ({
+      setError,
+      setListings,
+      setChips,
+      setShortages,
+      setPassItOnPrompt,
+      setRankedMatches,
+      setMessages,
+      setLoading,
+    }),
+    []
+  );
+  const fetchBoth = useAdvisorInitialLoad(user, setters);
+  const sendQuery = useAdvisorSendQuery({ user, sending, setMessages, setSending, setError });
   return {
-    listings, chips, shortages, passItOnPrompt, rankedMatches, messages,
-    loading, setLoading, sending, error, retry: () => { setLoading(true); fetchBoth(); }, sendQuery,
+    listings,
+    chips,
+    shortages,
+    passItOnPrompt,
+    rankedMatches,
+    messages,
+    loading,
+    setLoading,
+    sending,
+    error,
+    retry: () => {
+      setLoading(true);
+      fetchBoth();
+    },
+    sendQuery,
   };
 }
 
@@ -141,8 +181,18 @@ function useAdvisorData(user) {
  * @returns {JSX.Element} Loading, error, or interactive advisor body.
  */
 function AssistantBodyView(props) {
-  const { data, user, selectedYear, setSelectedYear, selectedBranch, setSelectedBranch, recommended, input, setInput, onSubmit } =
-    props;
+  const {
+    data,
+    user,
+    selectedYear,
+    setSelectedYear,
+    selectedBranch,
+    setSelectedBranch,
+    recommended,
+    input,
+    setInput,
+    onSubmit,
+  } = props;
   if (data.loading) {
     return <LoadingState message="Loading Campus Gear Advisor..." />;
   }
@@ -164,7 +214,11 @@ function AssistantBodyView(props) {
         onSelectYear={setSelectedYear}
         onSelectBranch={setSelectedBranch}
       />
-      <AdvisorChecklistGrid selectedYear={selectedYear} selectedBranch={selectedBranch} availableListings={availableListings} />
+      <AdvisorChecklistGrid
+        selectedYear={selectedYear}
+        selectedBranch={selectedBranch}
+        availableListings={availableListings}
+      />
       <AdvisorRecommendationGrid gender={gender} listings={recommended} />
       <AdvisorChatPanel
         gender={gender}
@@ -192,7 +246,10 @@ export function AssistantScreen() {
   const [selectedBranch, setSelectedBranch] = useState(() => user?.branch || 'all');
   const [input, setInput] = useState('');
 
-  const recommended = useMemo(() => selectRecommendedListings(data, selectedBranch), [data, selectedBranch]);
+  const recommended = useMemo(
+    () => selectRecommendedListings(data, selectedBranch),
+    [data, selectedBranch]
+  );
 
   const handleSubmit = (event) => {
     event.preventDefault();

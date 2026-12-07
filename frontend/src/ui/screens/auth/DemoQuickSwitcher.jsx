@@ -80,9 +80,7 @@ function DemoUserButton(props) {
       </div>
 
       <div className="mt-2 w-full truncate pl-10 text-sm text-slate-muted">
-        {meta.isSuspended
-          ? `Blocked until ${formatDate(demoUser.suspendedUntil)}`
-          : meta.roleHint}
+        {meta.isSuspended ? `Blocked until ${formatDate(demoUser.suspendedUntil)}` : meta.roleHint}
       </div>
     </button>
   );
@@ -104,7 +102,11 @@ export function DemoQuickSwitcher(props) {
       <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div className="min-w-0 space-y-1">
           <div className="flex items-center gap-2">
-            <UserCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
+            <UserCheck
+              className="h-4 w-4 shrink-0 text-teal"
+              strokeWidth={1.75}
+              aria-hidden="true"
+            />
             <h2 className="font-serif text-xl font-semibold text-ink">
               Prototype Demo Quick-Switch
             </h2>

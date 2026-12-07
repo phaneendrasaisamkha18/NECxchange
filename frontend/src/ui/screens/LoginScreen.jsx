@@ -29,7 +29,9 @@ function LoginCardHeading() {
         <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       </div>
       <div>
-        <h1 className="font-serif text-2xl font-semibold leading-tight text-ink">Student Sign In</h1>
+        <h1 className="font-serif text-2xl font-semibold leading-tight text-ink">
+          Student Sign In
+        </h1>
         <p className="mt-0.5 text-sm text-slate">
           Enter your {REG_ID_REQUIRED_LENGTH}-character NEC Registration ID and passkey.
         </p>
@@ -84,7 +86,10 @@ function LoginFormCard(props) {
       </form>
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-sm">
-        <Link to="/forgot-passkey" className="min-h-[44px] py-2 font-semibold text-teal hover:underline">
+        <Link
+          to="/forgot-passkey"
+          className="min-h-[44px] py-2 font-semibold text-teal hover:underline"
+        >
           Forgot Passkey?
         </Link>
         <Link to="/signup" className="min-h-[44px] py-2 font-semibold text-teal hover:underline">
@@ -112,6 +117,20 @@ function validateLoginInputs(regId, passkey) {
   return errs;
 }
 
+function useResetQueryParamEffect(searchParams, resetDemoData, navigate, setInfoMsg) {
+  useEffect(() => {
+    if (searchParams.get('reset') !== '1') {
+      return;
+    }
+    resetDemoData({ clearSessions: true }).then((res) => {
+      if (res.ok) {
+        setInfoMsg('All test changes erased. Fresh NEC sample data has been restored.');
+        navigate('/login', { replace: true });
+      }
+    });
+  }, [searchParams, resetDemoData, navigate, setInfoMsg]);
+}
+
 /**
  * Encapsulates login, quick-switch, and demo-reset handlers for LoginScreen.
  * @returns {object} Stateful login handlers and values.
@@ -127,33 +146,20 @@ function useLoginController() {
   const [infoMsg, setInfoMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (searchParams.get('reset') !== '1') {
-      return;
-    }
-    resetDemoData({ clearSessions: true }).then((res) => {
-      if (res.ok) {
-        setInfoMsg('All test changes erased. Fresh NEC sample data has been restored.');
-        navigate('/login', { replace: true });
-      }
-    });
-  }, [searchParams, resetDemoData, navigate]);
+  useResetQueryParamEffect(searchParams, resetDemoData, navigate, setInfoMsg);
 
   const handleSubmit = async (event) => {
     event.preventDefault();
     const errs = validateLoginInputs(regId, passkey);
     setFieldErrors(errs);
     if (Object.keys(errs).length > 0) {
-      return;
+      return undefined;
     }
     setSubmitting(true);
     setServerError('');
     const res = await login({ regId, passkey });
     setSubmitting(false);
-    if (!res.ok) {
-      return setServerError(res.error);
-    }
-    return navigate('/hub');
+    return res.ok ? navigate('/hub') : setServerError(res.error);
   };
 
   const handleQuickSwitch = async (userId) => {
@@ -172,9 +178,20 @@ function useLoginController() {
   };
 
   return {
-    demoUsers, regId, setRegId, passkey, setPasskey, fieldErrors,
-    serverError, setServerError, infoMsg, setInfoMsg, submitting,
-    handleSubmit, handleQuickSwitch, handleResetDemo,
+    demoUsers,
+    regId,
+    setRegId,
+    passkey,
+    setPasskey,
+    fieldErrors,
+    serverError,
+    setServerError,
+    infoMsg,
+    setInfoMsg,
+    submitting,
+    handleSubmit,
+    handleQuickSwitch,
+    handleResetDemo,
   };
 }
 

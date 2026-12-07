@@ -142,6 +142,29 @@ async function executeSignUpSubmit(params) {
   return navigate('/hub');
 }
 
+async function lookupAndApplyRoster(
+  clean,
+  { setRosterChecked, setRosterEntry, setForm, setErrors }
+) {
+  const res = await services.lookupRosterByRegId(clean);
+  const entry = res.ok ? res.data.entry : null;
+  setRosterChecked(true);
+  setRosterEntry(entry);
+  setForm((prev) =>
+    prev.regId === clean
+      ? {
+          ...prev,
+          gender: entry?.gender || '',
+          year: entry?.year || '',
+          branch: entry?.branch || '',
+        }
+      : prev
+  );
+  if (!entry) {
+    setErrors((prev) => ({ ...prev, regId: buildRosterMissingError(clean) }));
+  }
+}
+
 /**
  * Manages roster lookup, validation, and account submission state for SignUpScreen.
  * @param {object} errorBoxRef - Ref for shifting focus to validation error summary on submit.
@@ -169,19 +192,7 @@ function useSignUpController(errorBoxRef) {
       setRosterEntry(null);
       return setRosterChecked(false);
     }
-    const res = await services.lookupRosterByRegId(clean);
-    const entry = res.ok ? res.data.entry : null;
-    setRosterChecked(true);
-    setRosterEntry(entry);
-    setForm((prev) =>
-      prev.regId === clean
-        ? { ...prev, gender: entry?.gender || '', year: entry?.year || '', branch: entry?.branch || '' }
-        : prev
-    );
-    if (!entry) {
-      setErrors((prev) => ({ ...prev, regId: buildRosterMissingError(clean) }));
-    }
-    return undefined;
+    return lookupAndApplyRoster(clean, { setRosterChecked, setRosterEntry, setForm, setErrors });
   };
 
   const handleFieldChange = (key, value) => {
@@ -195,13 +206,27 @@ function useSignUpController(errorBoxRef) {
       return undefined;
     }
     return executeSignUpSubmit({
-      form, signUp, setSubmitting, setServerError, setErrors, focusErrors, navigate,
+      form,
+      signUp,
+      setSubmitting,
+      setServerError,
+      setErrors,
+      focusErrors,
+      navigate,
     });
   };
 
   return {
-    form, rosterEntry, rosterChecked, errors, serverError, setServerError,
-    submitting, handleRegIdChange, handleFieldChange, handleSubmit,
+    form,
+    rosterEntry,
+    rosterChecked,
+    errors,
+    serverError,
+    setServerError,
+    submitting,
+    handleRegIdChange,
+    handleFieldChange,
+    handleSubmit,
   };
 }
 

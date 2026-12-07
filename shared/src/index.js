@@ -14,3 +14,4 @@ export * from './rules/handover.js';
 export * from './rules/urgency.js';
 export * from './rules/advisor.js';
 export * from './rules/impact.js';
+export * from './seed/index.js';

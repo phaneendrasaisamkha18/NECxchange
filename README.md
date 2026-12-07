@@ -1,216 +1,77 @@
-# NECXchange (NECxchange)
+# NECxchange
 
-**Peer-to-Peer Academic Equipment Sharing & Anti-Ragging Governance Platform**
+**Peer-to-Peer Academic Gear Exchange & Faculty Anti-Ragging Governance Platform**  
 Built for **Narayana Engineering College (NEC), Nellore** | `PromptWars x Narayana! 2026` | `Theme 12: Open Innovation`
 
 ---
 
-## 1. Project Overview
+## 1. Problem Statement & Core Architecture
 
-**NECXchange** is an institutional campus marketplace and student-welfare portal designed exclusively for **Narayana Engineering College (NEC), Nellore**. It enables seniors and juniors to circulate verified academic gear safely within campus without middlemen, waste, or privacy exposure.
+**Problem Statement:** _"Prevent academic gear waste and student shortages across NEC by passing unused equipment between students."_
 
-### Problem Statement
-Every academic semester, incoming and continuing engineering students face unnecessary expenses and last-minute shortages for mandatory coursework supplies—such as mini drafters, laboratory aprons, scientific calculators, and reference textbooks—while graduating seniors leave usable equipment idle. **NECXchange** prevents academic gear waste and student shortages across NEC by passing unused equipment securely between verified students under faculty anti-ragging oversight.
+NECxchange circulates verified academic equipment (`drafters`, `lab aprons`, `scientific calculators`, engineering textbooks, and general campus gear) safely between senior and junior students across NEC through:
 
----
-
-## 2. Key Features & Governance
-
-### Roster-Only Student Verification & Gender-Scoped Portals
-- **College Roster Enforcement:** Account sign-up is permitted only when the student's 12-character NEC `Reg'd ID` exists on the verified college roster (`storage.js`). `Gender`, `Academic Year`, and `Branch` are automatically populated from the roster and locked in the sign-up form; unlisted IDs are rejected.
-- **Admin Roster CSV Upload:** Faculty can upload or paste a CSV (`RegId,Gender,Year,Branch`) in the `/admin` **Roster** tab to add or update pre-verified students.
-- **Unique Phone & SHA-256 Security:** Every account enforces a unique `Reg'd ID` and unique 10-digit mobile number. Passkeys are hashed using deterministic `SHA-256` (`src/services/cryptoService.js`) with a 3-step phone OTP reset flow (`/forgot-passkey`).
-- **Strict Gender Isolation:** Student portals are strictly separated (`Male` <-> `Male` and `Female` <-> `Female`) across all 7 NEC branches (`CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, `Mechanical`).
-
-### Sell & Zero-Rupee Donation Box
-- **Senior Eligibility & Hall Ticket Lock:** Only `2nd`, `3rd`, and `4th` year students can publish listings. Posting requires matching `Reg'd ID` plus a `Hall Ticket No.`, which locks permanently to the senior's profile on first save. `1st` year students operate in browse-and-request mode (`Reg'd ID` verification).
-- **Dual Modes (`Sell` & `Donate`):** Seniors can price gear in Rupees (`Rs.`) or select `Donate` to force the price to `Rs. 0` (`FREE`) and route items into the **Donation Box**.
-- **2-Column Listing Workflow:** Includes live card preview, senior verification summary, and client-side photo compression (`<= 300 KB`).
-
-### FIFO Request Queue, Inspection Checklist & 4-Digit OTP Handover
-- **Strict FIFO Queue (`#1, #2...`):** Buyers join an ordered queue capped at **2 active requests per buyer**. Seller phone numbers, block/classroom details, and meet-up spots (`A-Block`, `B-Block`, `Canteen`, `Library`) remain hidden until the seller locks `#1`.
-- **48-Hour Lock Timeout:** If a `Fixed/Locked` item has no completed handover after `48` hours, the system automatically releases the lock to `#2` (or reopens the listing) with no penalty to the buyer and logs a `LOCK_TIMEOUT_48H` event in the Audit Log.
-- **Pre-OTP 3-Point Inspection Checklist:** Before the seller can enter the 4-digit handover OTP, **both** seller and buyer must confirm: `Matches photo`, `Working`, and `No damage`. Both confirmation results and timestamps are preserved on the formal **Handover Summary Card** (`SOLD` / `DONATED`).
-- **10-Minute OTP & 3-Strike Safeguard:** Sellers send a 4-digit OTP valid for 10 minutes. Entering 3 wrong OTPs auto-advances the lock to `#2`, applies a **7-day request block** on the buyer, and logs a Wrong-OTP Flag for Admin review.
-
-### Faculty / Anti-Ragging Case Files, Escalation & AI Layer
-- **"Need help" Immediate Escalation:** Active locked meet-ups include a **Need help** button for both parties that immediately files a `High`-urgency safety report with frozen order evidence and opens its Faculty Case File (`/admin/cases/:reportId`).
-- **Dedicated Faculty Case Files (`/admin/cases/:reportId`):** Each conduct report opens a structured case page showing:
-  - Chronological order, queue change, inspection, and OTP timeline (`auditEvents`).
-  - The reported student's prior reports and wrong-OTP flags.
-  - Evidence snapshot frozen at the exact moment the report was filed.
-  - Explicit **Urgency Reason Codes** showing which rule produced `High` or `Medium` priority.
-- **Mandatory Written Notes & 2-Month Suspensions:** Faculty cannot submit **Resolve** or **2-Month Suspend** without a written review/disciplinary note. Notes are archived in the Case File and displayed in the **Governance & Enforcement Audit Log**. Suspensions enforce a 2-month ban (with automatic restoration on expiry), remove active listings, clear queue spots, and unlock affected buyers.
-- **Campus Gear Advisor & Urgency Triage (`src/services/aiService.js`):** Branch/year bundle checklist matcher against live gender-portal listings plus rule-based urgency classification.
+- **Zero-Rupee Donation Box & Fair Campus Resale:** Encourages zero-cost peer donations (`Rs. 0` prioritized first in advisor recommendations) alongside affordable student-to-student handovers inside isolated `Male` and `Female` campus portals.
+- **Unrestricted Senior Publishing (`Sell/Donate`):** `2nd`–`4th` year seniors list any academic item freely without a restrictive category select box; canonical tags (`drafter`, `lab apron`, `scientific calculator`, `books`, `other`) are inferred automatically from item text for Impact Hub metrics and Advisor shortage detection.
+- **Campus Gear Advisor & Impact Hub:** Maps department/semester gear shortages across all `7` NEC branches (`CSE`, `ECE`, `EEE`, `AI`, `AIML`, `Civil`, `Mechanical`), surfaces `Rs. 0` donations first, prompts graduating buyers/donors to pass items onward (`pass-it-on`), and tracks **Estimated Money Saved (`Rs.`)** plus **Reused by Category**.
+- **Safety-First Governance:** Enforces roster-verified registration, Hall Ticket locking for sellers, FIFO `#1` buyer locking (capped at `2` active requests per student), `48`-hour lock timeout auto-release, dual `3`-point physical inspection prior to `4`-digit OTP verification, `3`-strike wrong-OTP 7-day blocks, **"Need help"** instant escalation to Faculty Case Files (`/admin/cases/:reportId`), mandatory written faculty notes, and 2-month suspension enforcement.
 
 ---
 
-## 3. Architecture & Folder Structure
+## 2. Monorepo Structure
 
 ```text
 NECxchange/
-├── README.md                              # Root project documentation, design system, rules & tests
-├── vercel.json                            # Root Vercel build & SPA rewrite configuration
-├── .gitignore
-├── docs/
-│   └── screenshots/                       # Playwright mobile (390px) & desktop (1280px) smoke captures
-└── frontend/
-    ├── .prettierrc                        # Prettier + prettier-plugin-tailwindcss config
-    ├── eslint.config.js                   # ESLint flat config (React, Hooks, jsx-a11y)
-    ├── vitest.config.js                   # Vitest (jsdom + RTL) configuration
-    ├── playwright.config.js               # Playwright E2E configuration
-    ├── scripts/
-    │   └── check-style.mjs                # Build-time banned style, token, font, opacity & text check
-    ├── index.html                         # Fonts (Newsreader, IBM Plex Sans, IBM Plex Mono)
-    ├── package.json                       # Scripts: dev, build, format, lint, check:style, test, test:e2e
-    ├── tailwind.config.js                 # Single source of truth for all colours, fonts & scales
-    ├── vite.config.js
-    ├── vercel.json                        # Subfolder Vercel SPA rewrite configuration
-    ├── tests/
-    │   ├── unit/
-    │   │   ├── setup.js
-    │   │   ├── theme.test.js              # Vitest WCAG AA contrast verification from tailwind tokens
-    │   │   └── rules.test.jsx             # Vitest tests (roster, inspection, 48h timeout, notes, Need help)
-    │   └── e2e/
-    │       ├── necxchange.spec.js         # Playwright flows (signup/OTP, 3 wrong OTPs, Need help -> suspend)
-    │       └── visual-smoke.spec.js       # 390px & 1280px visual screenshots + axe-core contrast checks
-    └── src/
-        ├── App.jsx                        # BrowserRouter routes (/admin/cases/:reportId included)
-        ├── main.jsx
-        ├── index.css                      # Vellum/paper CSS base, tabular/slashed-zero mono & print rules
-        ├── data/
-        │   └── seed.js                    # Roster, users, listings, queues, reports, flags & auditEvents
-        ├── lib/                           # Constants, formatting, token-backed SVG photos & validation
-        ├── services/                      # Async { ok, data, error } layer & storage.js adapter
-        ├── state/
-        │   └── AppContext.jsx             # Central React Context store (calls src/services/ only)
-        └── ui/
-            ├── components/                # Shared accessible UI primitives, BrandLogo & ListingCard
-            └── screens/                   # Student & Faculty screens (prototype card layout)
+├── shared/       # Shared constants, Zod schemas, formatting & pure business rules (@necxchange/shared)
+├── backend/      # Hardened Express REST API, O(1) indexed store, Min-Heap sweeper, LRU+TTL cache (@necxchange/backend)
+├── frontend/     # Code-split React 18 + Vite + Tailwind SPA with automatic offline localStorage fallback
+├── e2e/          # Full-stack Playwright E2E, @axe-core/playwright WCAG 2.1 AA & responsive checks
+├── scripts/      # Automated gates: setup, style/token guard, secret scanner, bundle budget, 10k benchmark, verify
+└── docs/         # ARCHITECTURE.md, API.md, SECURITY.md, TESTING.md, TRACEABILITY.md, AUDIT.md, DECISIONS.md
 ```
-
-### Cloud & Live Backend Readiness
-- **Single Storage Adapter (`frontend/src/services/storage.js`):** No UI component or React Context accesses `localStorage` directly; every operation flows through `src/services/` async `{ ok, data, error }` contracts for straightforward migration to Supabase, Firebase, or a REST backend.
 
 ---
 
-## 4. Setup, Installation, Testing & Build Instructions
+## 3. Setup, Local Run & Verification Commands
 
 ### Prerequisites
-- Node.js `18.x` or newer
-- `npm` `9.x` or newer
 
-### Local Development
+- Node.js `>= 20` (`.nvmrc` pinned to `24`) and npm `>= 10`.
+
+### First-Time Setup & Full-Stack Dev
+
 ```bash
-# 1. Clone the repository
-git clone https://github.com/phaneendrasaisamkha18/NECxchange.git
-cd NECxchange/frontend
-
-# 2. Install dependencies
 npm install
-
-# 3. Start the local Vite development server
-npm run dev
+npm run setup        # Generates safe local .env defaults when absent (never commits secrets)
+npm run dev          # Starts Express API (:4000) + Vite frontend (:5173) concurrently
 ```
-Open the local URL displayed in your terminal (default: `http://127.0.0.1:5173/`).
 
-### Quality Gates & Automated Tests
+### Individual & Full Quality Gate Commands
+
 ```bash
-# Inside NECxchange/frontend
-
-# Format code with Prettier + Tailwind class sorting
-npm run format
-
-# Run ESLint across all source and test files
-npm run lint
-
-# Run automated style, token, opacity & governance check
-npm run check:style
-
-# Run Vitest unit, rule & WCAG AA contrast tests
-npm run test
-
-# Run Playwright headless Chromium E2E & visual smoke + axe-core checks
-npm run test:e2e
-
-# Run pre-build style check and build production bundle into frontend/dist/
-npm run build
+npm run format           # Prettier + Tailwind CSS class sorting across monorepo
+npm run lint             # ESLint across shared, backend, frontend, e2e, and scripts
+npm run check:style      # Blocks emojis, forbidden palettes/gradients, banned AI icons, and banned prose
+npm run check:secrets    # Scans repository files for leaked credentials or tracked .env files
+npm run quality:unused   # Knip dead-file, unused-dependency & unused-export check
+npm run quality:cycles   # Madge circular dependency detector
+npm run build            # Workspace build (shared + Vite production bundle)
+npm run check:bundle     # Enforces entry gzip <= 200 KB and lazy chunk gzip <= 80 KB
+npm run test:coverage    # Vitest unit, security, concurrency & API integration tests (>=80% lines/stmts)
+npm run test:e2e         # Full-stack Playwright E2E + Axe WCAG 2.1 AA + 360px/1440px overflow suite
+npm run bench            # 10,000-listing / 5,000-student browse & Min-Heap sweep benchmark
+npm run audit            # npm audit --omit=dev --audit-level=high
+npm run verify           # Complete sequential release gate across every check above
 ```
 
 ---
 
-## 5. Demo Credentials & Portal Rules
+## 4. Engineering Documentation Index
 
-### Portal Rules
-- **Roster Requirement:** Only `Reg'd ID` values on the NEC Roster can sign up (`24NEC0000591`, `24NEC0000592`, `23NEC0000601`, `22NEC0000705` are pre-seeded as available pending sign-up IDs alongside the 8 demo accounts).
-- **Hall Ticket Requirement:** Optional at sign-up, mandatory on first listing by `2nd–4th` year seniors, and locked once saved. `1st` year students can browse and request items using `Reg'd ID` only.
-- **Active Queue Limit:** Up to `2` active requests (`pending` or `locked`) per buyer; `48`-hour lock timeout auto-releases `#1` to `#2` with no penalty.
-- **OTP Lockout Rule:** `3` wrong handover OTPs advance the lock to `#2`, flag the buyer in Admin, and apply a `7`-day request block.
-
-### Prototype Demo Credentials
-All seeded student accounts use the demo passkey **`nec123`** (`SHA-256` hashed) and can also be switched in one click from `/login`:
-
-| Portal | Reg'd ID | Student | Year & Branch | Hall Ticket | Role Notes |
-| --- | --- | --- | --- | --- | --- |
-| Male | `22NEC0000501` | Karthik Reddy | 3rd Yr CSE | `22711A0501` | Senior Seller · Active OTP Handover |
-| Male | `24NEC0004201` | Sai Charan | 1st Yr AIML | — | 1st-Year Buyer · Locked `#1` (Has OTP) |
-| Male | `23NEC0000412` | Mahesh Babu K | 2nd Yr ECE | `23711A0412` | Senior Seller & Queue `#2` |
-| Female | `21NEC0000405` | Divya Lakshmi | 4th Yr ECE | `21711A0405` | Senior Seller · Active OTP Handover |
-| Female | `24NEC0004302` | Ananya Sharma | 1st Yr AI | — | 1st-Year Buyer · Locked `#1` (Has OTP) |
-
-- **Faculty / Anti-Ragging Admin Portal (`/admin`):** Prototype PIN **`2026`**
-- **Reset Sample Data:** Click **Reset Sample Data** on `/login` or in the `/admin` sidebar to restore all seed accounts, roster entries, queues, and reports.
-
----
-
-## 6. Design System
-
-### Colour Tokens (`frontend/tailwind.config.js` Single Source of Truth)
-Raw hex values are prohibited outside `frontend/tailwind.config.js`:
-
-| Token | Hex | Intended Role |
-| --- | --- | --- |
-| `vellum` | `#F5F3EE` | Primary page canvas |
-| `paper` | `#FBFAF7` | Raised header & table hover canvas |
-| `white` | `#FFFFFF` | Inputs, modals, OTP banner, listing cards |
-| `ink` | `#0F172A` | Body text and primary headings |
-| `ink-2` | `#1E293B` | Secondary headings & table headers |
-| `slate` | `#475569` | Secondary copy and pencil-sketch strokes |
-| `slate-muted` | `#5F6B7A` | Captions (`>= 14px` only) & 3:1 input borders |
-| `hairline` | `#DDD8CB` | Structural hairlines and table row dividers |
-| `rule-strong` | `#C4BDAA` | Major section & sticky table-header rules |
-| `navy` (`hover`) | `#12263F` (`#0C1C30`) | Primary buttons, brand emblem, Admin sidebar chrome |
-| `teal` | `#0F5E63` | Links, focus rings, active tab underlines |
-| `brass` | `#8A6A2F` | Thin page-title rules & section numerals (`>= 18px` or `14px` bold) |
-
-Semantic status pairs (`>= 4.5:1` WCAG AA contrast):
-- **Emerald:** `#15803D` on `#F0FDF4` (`OPEN`, `FREE`, `DONATED`, `RESOLVED`)
-- **Amber:** `#92400E` on `#FEFCE8` (`LOCKED`, `OTP`)
-- **Crimson:** `#B91C1C` on `#FEF2F2` (`HIGH`, `SUSPENDED`)
-
-### Typography & Accessibility (`frontend/index.html` + `tailwind.config.js`)
-- **Headings (`serif`):** `Newsreader` (500, 600, 700, italic for the hero slogan), fallback `Georgia, serif`; `-0.01em` tracking and crisp ink/white contrast.
-- **UI & Body (`sans`):** `IBM Plex Sans` (400, 500, 600), fallback `system-ui, sans-serif`.
-- **Data (`mono`):** `IBM Plex Mono` (400, 500) with `tabular-nums` and `slashed-zero` for Reg'd IDs, Hall Ticket numbers, OTPs, queue ranks, timestamps, and status badges.
-- **Minimum Readability:** All labels, tags, and controls render at `>= 12px` (`>= 14px` for helper/muted captions).
-
-### Banned Style & Governance Rules (`frontend/scripts/check-style.mjs`)
-Production builds automatically fail on any violation of:
-1. Emojis anywhere in `src/`, `index.html`, SVGs, or `README.md`.
-2. Tailwind or CSS classes from the purple, violet, fuchsia, pink, or indigo colour families.
-3. Any CSS/SVG gradient utilities, functions (`linear`/`radial`/`conic`), gradient stop helpers, or SVG gradient masks.
-4. Glow effects, large-blur shadows, drop-shadow glows, or pulse animations.
-5. Glassmorphism blur filters on translucent panels.
-6. Decorative generative-AI icon glyphs from `lucide-react`.
-7. Prohibited legacy sustainability tagline phrases checked by `scripts/check-style.mjs`.
-8. Raw hex colour literals outside `frontend/tailwind.config.js`.
-9. Fonts outside `Newsreader`, `IBM Plex Sans`, and `IBM Plex Mono` (and their fallbacks), or sub-`12px` font classes.
-
----
-
-## 7. Changelog
-
-- **Prototype Layout + Present Fonts & Archival Colour Tokens:**
-  - Restored the structured prototype card layouts, navy hero headers, 2-column quick-switch sign-in, and dashboard panels across all screens.
-  - Preserved the Google Fonts stack (`Newsreader` headings + italic hero slogan, `IBM Plex Sans` body/UI, `IBM Plex Mono` tabular slashed-zero data) and applied high-contrast `NEC_COLOR_TOKENS` (`vellum`, `paper`, `white`, `ink`, `ink-2`, `slate`, `slate-muted`, `hairline`, `rule-strong`, `navy`, `teal`, `brass`, and semantic Emerald/Amber/Crimson) across every component and screen.
-  - Verified zero WCAG AA colour-contrast violations in Vitest (`tests/unit/theme.test.js`) and Playwright + `axe-core` (`tests/e2e/visual-smoke.spec.js`, screenshots in `docs/screenshots/`).
+- [Architecture & Data Flow](docs/ARCHITECTURE.md)
+- [REST API Reference](docs/API.md)
+- [OWASP Security Controls](docs/SECURITY.md)
+- [Testing, Coverage & Benchmark Report](docs/TESTING.md)
+- [Requirements & Scorecard Traceability](docs/TRACEABILITY.md)
+- [Baseline Audit & Remediation Log](docs/AUDIT.md)
+- [Autonomous Technical Decisions](docs/DECISIONS.md)

@@ -24,7 +24,11 @@ export async function requestOtpForReset(params) {
     return { ok: false, data: null, error: idErr };
   }
   if (!readDb().users.some((usr) => usr.regId === cleanId && usr.phone === cleanPhone)) {
-    return { ok: false, data: null, error: 'No student record matched that Registration ID and Phone number.' };
+    return {
+      ok: false,
+      data: null,
+      error: 'No student record matched that Registration ID and Phone number.',
+    };
   }
   const otp = generateFourDigitOtp();
   const expiresAt = new Date(Date.now() + RESET_OTP_EXPIRY_MINUTES * MS_PER_MINUTE).toISOString();
@@ -43,7 +47,11 @@ export async function verifyResetOtp(params) {
   const otpMap = readResetOtpMap();
   const entry = Reflect.get(otpMap, cleanId);
   if (!entry || new Date(entry.expiresAt).getTime() <= Date.now()) {
-    return { ok: false, data: null, error: entry ? 'Reset OTP expired. Request a new one.' : 'Request an OTP first.' };
+    return {
+      ok: false,
+      data: null,
+      error: entry ? 'Reset OTP expired. Request a new one.' : 'Request an OTP first.',
+    };
   }
   if (String(params.otp || '').trim() !== entry.otp) {
     return { ok: false, data: null, error: 'Incorrect 4-digit reset OTP.' };
@@ -67,9 +75,14 @@ export async function resetPasskey(params) {
   }
   const otpMap = readResetOtpMap();
   const entry = Reflect.get(otpMap, cleanId);
-  const otpValid = Boolean(entry) && (entry.verified || String(params.otp || '').trim() === entry.otp);
+  const otpValid =
+    Boolean(entry) && (entry.verified || String(params.otp || '').trim() === entry.otp);
   if (!otpValid || new Date(entry.expiresAt).getTime() <= Date.now()) {
-    return { ok: false, data: null, error: 'Verify a valid reset OTP before setting a new passkey.' };
+    return {
+      ok: false,
+      data: null,
+      error: 'Verify a valid reset OTP before setting a new passkey.',
+    };
   }
   const db = readDb();
   const user = db.users.find((usr) => usr.regId === cleanId);

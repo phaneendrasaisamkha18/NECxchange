@@ -1,0 +1,51 @@
+name: NECxchange Quality & Verification CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    name: Full Quality, Security, Coverage & E2E Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Format, lint, style, cycles, unused code, and secrets check
+        run: |
+          npm run format:check
+          npm run lint
+          npm run check:style
+          npm run quality:cycles
+          npm run quality:unused
+          npm run check:secrets
+
+      - name: Build production bundles and enforce gzip budgets
+        run: |
+          npm run build
+          npm run check:bundle
+
+      - name: Run unit, API, concurrency, and component coverage tests
+        run: npm run test:coverage
+
+      - name: Run 10,000-listing O(1) index & min-heap performance benchmark
+        run: npm run bench
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Execute full-stack Playwright E2E and WCAG AA Axe audit
+        run: npm run test:e2e

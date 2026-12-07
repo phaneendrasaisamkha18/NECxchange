@@ -4,7 +4,11 @@
  * @module @necxchange/backend/services/queueMutations
  */
 
-import { emptyInspection, isBothInspectionsComplete, sortAndRenumberQueue } from '@necxchange/shared';
+import {
+  emptyInspection,
+  isBothInspectionsComplete,
+  sortAndRenumberQueue,
+} from '@necxchange/shared';
 import { generateEntityId } from '../utils/timingSafe.js';
 
 /**
@@ -77,13 +81,25 @@ function lockNextPendingBuyer(state, listing, nextPending, nowIso) {
 export function advanceQueueOrReopenListing(state, listing, nowIso) {
   const nextPending = state.requests
     .filter((req) => req.listingId === listing.id && req.status === 'pending')
-    .sort((first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime())[0];
+    .sort(
+      (first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime()
+    )[0];
 
-  Object.assign(listing, { otpCode: null, otpExpiresAt: null, otpAttempts: 0, inspection: emptyInspection() });
+  Object.assign(listing, {
+    otpCode: null,
+    otpExpiresAt: null,
+    otpAttempts: 0,
+    inspection: emptyInspection(),
+  });
   if (nextPending) {
     return lockNextPendingBuyer(state, listing, nextPending, nowIso);
   }
-  Object.assign(listing, { status: 'Available', lockedRequestId: null, lockedBuyerId: null, lockedAt: null });
+  Object.assign(listing, {
+    status: 'Available',
+    lockedRequestId: null,
+    lockedBuyerId: null,
+    lockedAt: null,
+  });
   sortAndRenumberQueue(state.requests, listing.id);
   return null;
 }
@@ -117,7 +133,13 @@ function markCompletedQueueAndNotify({ state, listing, lockedReq, buyer, finalSt
  */
 export function applyHandoverSuccess(params) {
   const { state, listing, lockedReq, actor, buyer, finalStatus, nowIso } = params;
-  Object.assign(listing, { status: finalStatus, completedAt: nowIso, otpCode: null, otpExpiresAt: null, otpAttempts: 0 });
+  Object.assign(listing, {
+    status: finalStatus,
+    completedAt: nowIso,
+    otpCode: null,
+    otpExpiresAt: null,
+    otpAttempts: 0,
+  });
   markCompletedQueueAndNotify({ state, listing, lockedReq, buyer, finalStatus, nowIso });
   appendAuditEvent(state, {
     eventType: 'HANDOVER_COMPLETED',

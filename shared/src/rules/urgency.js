@@ -65,7 +65,9 @@ export function classifyReportUrgency({ reason = '', details = '', isNeedHelp = 
 function snapshotQueueEntries(requests, listingId) {
   return requests
     .filter((req) => req.listingId === listingId)
-    .sort((first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime())
+    .sort(
+      (first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime()
+    )
     .map((req) => ({
       id: req.id,
       position: req.position,

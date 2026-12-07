@@ -136,7 +136,9 @@ function buildLocalStudentRecord(rosterEntry, payload, passkeyHash) {
     branch: rosterEntry.branch,
     block: String(payload.block || '').trim(),
     classNo: String(payload.classNo || '').trim(),
-    section: String(payload.section || '').trim().toUpperCase(),
+    section: String(payload.section || '')
+      .trim()
+      .toUpperCase(),
     hallTicketNo: ht,
     hallTicketLocked: !isFirstYear && Boolean(ht),
     suspendedUntil: null,
@@ -149,9 +151,17 @@ function validateSignUpCandidate(db, payload) {
   const regId = normalizeRegId(payload.regId);
   const rosterEntry = db.roster.find((row) => row.regId === regId);
   if (!rosterEntry) {
-    return { error: `Registration ID ${regId || '(blank)'} is not on the NEC Student Roster. Ask Faculty Admin to upload your CSV record.` };
+    return {
+      error: `Registration ID ${regId || '(blank)'} is not on the NEC Student Roster. Ask Faculty Admin to upload your CSV record.`,
+    };
   }
-  const enriched = { ...payload, regId: rosterEntry.regId, gender: rosterEntry.gender, year: rosterEntry.year, branch: rosterEntry.branch };
+  const enriched = {
+    ...payload,
+    regId: rosterEntry.regId,
+    gender: rosterEntry.gender,
+    year: rosterEntry.year,
+    branch: rosterEntry.branch,
+  };
   const fieldErrors = validateSignUpForm(enriched);
   if (Object.keys(fieldErrors).length > 0) {
     return { error: Object.values(fieldErrors)[0], errors: fieldErrors };
@@ -178,7 +188,11 @@ export async function signUp(payload) {
   if (check.error) {
     return { ok: false, data: check.errors ? { errors: check.errors } : null, error: check.error };
   }
-  const newUser = buildLocalStudentRecord(check.rosterEntry, payload, await sha256(payload.passkey));
+  const newUser = buildLocalStudentRecord(
+    check.rosterEntry,
+    payload,
+    await sha256(payload.passkey)
+  );
   db.users.push(newUser);
   writeDb(db);
   writeSessionUserId(newUser.id);
@@ -203,7 +217,11 @@ export async function login(creds) {
     return { ok: false, data: null, error: 'Invalid Registration ID or passkey.' };
   }
   if (reconcileSuspension(db, user)) {
-    return { ok: false, data: { suspendedUntil: user.suspendedUntil }, error: `Account suspended until ${formatDate(user.suspendedUntil)}. Contact NEC Anti-Ragging Faculty Desk.` };
+    return {
+      ok: false,
+      data: { suspendedUntil: user.suspendedUntil },
+      error: `Account suspended until ${formatDate(user.suspendedUntil)}. Contact NEC Anti-Ragging Faculty Desk.`,
+    };
   }
   if ((await sha256(creds.passkey)) !== user.passkeyHash) {
     return { ok: false, data: null, error: 'Invalid Registration ID or passkey.' };
@@ -243,7 +261,11 @@ export async function getSessionUser() {
   }
   if (reconcileSuspension(db, user)) {
     writeSessionUserId(null);
-    return { ok: false, data: { user: null }, error: `Your account is suspended until ${formatDate(user.suspendedUntil)}.` };
+    return {
+      ok: false,
+      data: { user: null },
+      error: `Your account is suspended until ${formatDate(user.suspendedUntil)}.`,
+    };
   }
   return { ok: true, data: { user: sanitizeUser(user) }, error: null };
 }
@@ -255,7 +277,11 @@ export async function getSessionUser() {
  */
 export async function getDemoUsers() {
   const db = readDb();
-  return { ok: true, data: { users: db.users.map((usr) => (reconcileSuspension(db, usr), sanitizeUser(usr))) }, error: null };
+  return {
+    ok: true,
+    data: { users: db.users.map((usr) => (reconcileSuspension(db, usr), sanitizeUser(usr))) },
+    error: null,
+  };
 }
 
 /**
@@ -271,7 +297,11 @@ export async function quickSwitchUser(userId) {
     return { ok: false, data: null, error: 'Demo user not found.' };
   }
   if (reconcileSuspension(db, user)) {
-    return { ok: false, data: null, error: `Account suspended until ${formatDate(user.suspendedUntil)}.` };
+    return {
+      ok: false,
+      data: null,
+      error: `Account suspended until ${formatDate(user.suspendedUntil)}.`,
+    };
   }
   writeSessionUserId(user.id);
   return { ok: true, data: { user: sanitizeUser(user) }, error: null };

@@ -26,14 +26,43 @@ function mountSessionRoutes(router, controller, { authMiddleware, limiters }) {
   router.post('/auth/demo-switch', validateBody(demoSwitchSchema), controller.demoSwitch);
 }
 
+function mountResetRoutes(router, controller, limiters) {
+  router.post(
+    '/auth/reset/request',
+    limiters.authLimiter,
+    validateBody(resetRequestSchema),
+    controller.resetRequest
+  );
+  router.post(
+    '/auth/reset/verify',
+    limiters.otpLimiter,
+    validateBody(resetVerifySchema),
+    controller.resetVerify
+  );
+  router.post(
+    '/auth/reset/complete',
+    limiters.otpLimiter,
+    validateBody(resetPasskeySchema),
+    controller.resetComplete
+  );
+}
+
 function mountRecoveryAndAdminRoutes(router, controller, { adminGuard, limiters }) {
   router.get('/auth/roster/:regId', controller.lookupRoster);
   router.get('/auth/roster', adminGuard.requireAdmin, controller.getRoster);
-  router.post('/auth/roster', adminGuard.requireAdmin, validateBody(rosterCsvSchema), controller.uploadRoster);
-  router.post('/auth/reset/request', limiters.authLimiter, validateBody(resetRequestSchema), controller.resetRequest);
-  router.post('/auth/reset/verify', limiters.otpLimiter, validateBody(resetVerifySchema), controller.resetVerify);
-  router.post('/auth/reset/complete', limiters.otpLimiter, validateBody(resetPasskeySchema), controller.resetComplete);
-  router.post('/admin/unlock', limiters.authLimiter, validateBody(adminPinSchema), controller.unlockAdmin);
+  router.post(
+    '/auth/roster',
+    adminGuard.requireAdmin,
+    validateBody(rosterCsvSchema),
+    controller.uploadRoster
+  );
+  mountResetRoutes(router, controller, limiters);
+  router.post(
+    '/admin/unlock',
+    limiters.authLimiter,
+    validateBody(adminPinSchema),
+    controller.unlockAdmin
+  );
   router.post('/admin/lock', controller.lockAdmin);
 }
 

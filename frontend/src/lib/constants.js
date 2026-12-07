@@ -56,12 +56,26 @@ export const HEALTH_RETRY_BASE_MS = 5000;
 export const HEALTH_RETRY_MAX_MS = 30000;
 
 export const SHA256_SHIFTS = Object.freeze({
-  SIGMA0_A: 2, SIGMA0_B: 13, SIGMA0_C: 22,
-  SIGMA1_A: 6, SIGMA1_B: 11, SIGMA1_C: 25,
-  LOWER0_A: 7, LOWER0_B: 18, LOWER0_C: 3,
-  LOWER1_A: 17, LOWER1_B: 19, LOWER1_C: 10,
-  LOOKBACK_15: 15, LOOKBACK_7: 7, LOOKBACK_2: 2,
-  IDX_D: 3, IDX_E: 4, IDX_F: 5, IDX_G: 6, IDX_H: 7,
+  SIGMA0_A: 2,
+  SIGMA0_B: 13,
+  SIGMA0_C: 22,
+  SIGMA1_A: 6,
+  SIGMA1_B: 11,
+  SIGMA1_C: 25,
+  LOWER0_A: 7,
+  LOWER0_B: 18,
+  LOWER0_C: 3,
+  LOWER1_A: 17,
+  LOWER1_B: 19,
+  LOWER1_C: 10,
+  LOOKBACK_15: 15,
+  LOOKBACK_7: 7,
+  LOOKBACK_2: 2,
+  IDX_D: 3,
+  IDX_E: 4,
+  IDX_F: 5,
+  IDX_G: 6,
+  IDX_H: 7,
 });
 
 export const SHA256_K = new Uint32Array([
@@ -76,8 +90,7 @@ export const SHA256_K = new Uint32Array([
 ]);
 
 export const SHA256_INIT = Object.freeze([
-  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a,
-  0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
+  0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19,
 ]);
 
 export const SAMPLE_PHOTO_OPTIONS = Object.freeze([
@@ -109,29 +122,3 @@ export const RESET_STEP_PASSWORD = 3;
 export const BYTES_PER_KB = 1024;
 export const FIRST_YR_MAX_ACTIVE = 2;
 export const ADMIN_RECENT_REPORT_LIMIT = 3;
-
-export const SEED_ROSTER_ROWS = Object.freeze([
-  { regId: '22NEC0000501', gender: 'Male', year: '3rd', branch: 'CSE' },
-  { regId: '24NEC0004201', gender: 'Male', year: '1st', branch: 'AIML' },
-  { regId: '23NEC0000412', gender: 'Male', year: '2nd', branch: 'ECE' },
-  { regId: '24NEC0000518', gender: 'Male', year: '1st', branch: 'CSE' },
-  { regId: '22NEC0000314', gender: 'Male', year: '3rd', branch: 'Mechanical' },
-  { regId: '21NEC0000405', gender: 'Female', year: '4th', branch: 'ECE' },
-  { regId: '24NEC0004302', gender: 'Female', year: '1st', branch: 'AI' },
-  { regId: '23NEC0000210', gender: 'Female', year: '2nd', branch: 'EEE' },
-  { regId: '24NEC0000591', gender: 'Male', year: '1st', branch: 'CSE' },
-  { regId: '24NEC0000592', gender: 'Female', year: '1st', branch: 'ECE' },
-  { regId: '23NEC0000601', gender: 'Male', year: '2nd', branch: 'Civil' },
-  { regId: '22NEC0000705', gender: 'Female', year: '3rd', branch: 'AIML' },
-]);
-
-export const SEED_OFFSETS = Object.freeze({
-  H1: 1, H3: 3, H4: 4, H5: 5, H9: 9, H10: 10, H11: 11, H12: 12, H14: 14, H15: 15, H16: 16, H18: 18,
-  H20: 20, H26: 26, H28: 28, H36: 36, H48: 48, H50: 50, H60: 60, H62: 62, H70: 70, H72: 72, H75: 75,
-  H80: 80, H90: 90, H96: 96, H110: 110, H120: 120, H150: 150, H160: 160, H170: 170, H180: 180,
-  H190: 190, H200: 200, H220: 220, H240: 240,
-  M8: 8, M9: 9, D5: 5,
-  P150: 150, P220: 220, P250: 250, P300: 300, P380: 380, P400: 400, P450: 450, P550: 550,
-  P650: 650, P680: 680, P700: 700, P820: 820, P950: 950, P1250: 1250,
-});
-

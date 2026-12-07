@@ -5,14 +5,36 @@
  */
 
 import express from 'express';
-import { assistantQuerySchema, needHelpSchema, submitReportSchema, sweepClockSchema } from '@necxchange/shared';
+import {
+  assistantQuerySchema,
+  needHelpSchema,
+  submitReportSchema,
+  sweepClockSchema,
+} from '@necxchange/shared';
 import { validateBody } from '../middleware/validate.js';
 
 function mountStudentGovernanceRoutes(router, controller, { authMiddleware, limiters }) {
-  router.post('/reports', authMiddleware.requireAuth, limiters.writeLimiter, validateBody(submitReportSchema), controller.submitReport);
-  router.post('/reports/need-help', authMiddleware.requireAuth, limiters.writeLimiter, validateBody(needHelpSchema), controller.needHelp);
+  router.post(
+    '/reports',
+    authMiddleware.requireAuth,
+    limiters.writeLimiter,
+    validateBody(submitReportSchema),
+    controller.submitReport
+  );
+  router.post(
+    '/reports/need-help',
+    authMiddleware.requireAuth,
+    limiters.writeLimiter,
+    validateBody(needHelpSchema),
+    controller.needHelp
+  );
   router.get('/stats', controller.getStats);
-  router.post('/advisor/query', authMiddleware.requireAuth, validateBody(assistantQuerySchema), controller.askAdvisor);
+  router.post(
+    '/advisor/query',
+    authMiddleware.requireAuth,
+    validateBody(assistantQuerySchema),
+    controller.askAdvisor
+  );
   router.post('/demo/reset', controller.resetDemo);
 }
 
@@ -23,7 +45,12 @@ function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
   router.post('/admin/users/:userId/suspend', adminGuard.requireAdmin, controller.suspendUser);
   router.get('/admin/flags', adminGuard.requireAdmin, controller.listFlags);
   router.get('/admin/audit', adminGuard.requireAdmin, controller.listAudit);
-  router.post('/admin/sweep-locks', adminGuard.requireAdmin, validateBody(sweepClockSchema), controller.sweepLocks);
+  router.post(
+    '/admin/sweep-locks',
+    adminGuard.requireAdmin,
+    validateBody(sweepClockSchema),
+    controller.sweepLocks
+  );
 }
 
 /**

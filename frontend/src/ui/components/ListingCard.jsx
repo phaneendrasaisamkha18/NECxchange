@@ -80,7 +80,7 @@ function ListingCardFooter(props) {
           {meta.priceLabel}
         </span>
         {meta.showOriginalPrice && (
-          <span className="font-mono text-xs text-slate-muted line-through tabular-nums">
+          <span className="font-mono text-xs tabular-nums text-slate-muted line-through">
             {formatCurrency(listing.originalPrice)}
           </span>
         )}

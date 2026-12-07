@@ -43,17 +43,23 @@ function createCorsOptions(allowedOrigins) {
       callback(new Error(`Origin ${origin} not allowed by CORS policy.`));
     },
     methods: ['GET', 'POST', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'x-admin-pin', 'x-admin-token', 'x-request-id'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'x-admin-pin',
+      'x-admin-token',
+      'x-request-id',
+    ],
   };
 }
 
-function mountApiRoutes(app, deps) {
-  const { env, repo, cache, sweeper, clock, logger, forceRateLimits } = deps;
+function createRouteControllers(deps) {
+  const { env, repo, cache, sweeper, clock } = deps;
   const authMiddleware = createAuthMiddleware({ env, repo, clock });
   const adminGuard = createAdminGuard({ env });
-  const limiters = createRateLimiters({ env, forceEnable: forceRateLimits });
-
-  const authController = createAuthController(createAuthService({ repo, authMiddleware, adminGuard, clock, env }));
+  const authController = createAuthController(
+    createAuthService({ repo, authMiddleware, adminGuard, clock, env })
+  );
   const listingController = createListingController({
     listingService: createListingService({ repo, cache, clock }),
     queueService: createQueueService({ repo, clock, sweeper }),
@@ -65,18 +71,50 @@ function mountApiRoutes(app, deps) {
     sweeper,
     resetSeedFn: () => repo.resetToSeed(),
   });
+  return { authMiddleware, adminGuard, authController, listingController, reportController };
+}
 
+function mountApiRoutes(app, deps) {
+  const { env, cache, logger, forceRateLimits } = deps;
+  const limiters = createRateLimiters({ env, forceEnable: forceRateLimits });
+  const ctrls = createRouteControllers(deps);
   app.get('/api/health', (_req, res) => {
-    res.json({ ok: true, data: { status: 'ok', version: API_VERSION, uptime: process.uptime() }, error: null });
+    res.json({
+      ok: true,
+      data: { status: 'ok', version: API_VERSION, uptime: process.uptime() },
+      error: null,
+    });
   });
   app.get('/api/ready', (_req, res) => {
     res.json({ ok: true, data: { ready: true, cache: cache.metrics() }, error: null });
   });
-  app.use('/api', createAuthRouter({ controller: authController, authMiddleware, adminGuard, limiters }));
-  app.use('/api', createListingRouter({ controller: listingController, authMiddleware, limiters }));
-  app.use('/api', createReportRouter({ controller: reportController, authMiddleware, adminGuard, limiters }));
+  app.use('/api', createAuthRouter({ controller: ctrls.authController, ...ctrls, limiters }));
+  app.use('/api', createListingRouter({ controller: ctrls.listingController, ...ctrls, limiters }));
+  app.use('/api', createReportRouter({ controller: ctrls.reportController, ...ctrls, limiters }));
   app.use(notFoundHandler);
   app.use(createErrorHandler({ env, logger }));
+}
+
+async function initRuntimeDeps(options) {
+  const env = loadEnv(options.rawEnv);
+  const logger = createLogger({
+    level: env.LOG_LEVEL,
+    logDir: env.RESOLVED_LOG_DIR,
+    enableFile: env.NODE_ENV !== 'test',
+    silent: options.silentLogger,
+  });
+  const cache = createLruTtlCache({ clock: options.clock });
+  const repo = await createRepository({
+    dataDir: env.RESOLVED_DATA_DIR,
+    clock: options.clock,
+    isTest: env.NODE_ENV === 'test',
+    cache,
+  });
+  const sweeper = createExpirySweeper({ repo, clock: options.clock });
+  if (options.startSweeper) {
+    sweeper.start();
+  }
+  return { env, logger, cache, repo, sweeper };
 }
 
 /**
@@ -92,26 +130,12 @@ export async function createApp({
   startSweeper = true,
   forceRateLimits = false,
 } = {}) {
-  const env = loadEnv(rawEnv);
-  const logger = createLogger({
-    level: env.LOG_LEVEL,
-    logDir: env.RESOLVED_LOG_DIR,
-    enableFile: env.NODE_ENV !== 'test',
-    silent: silentLogger,
-  });
-  const cache = createLruTtlCache({ clock });
-  const repo = await createRepository({ dataDir: env.RESOLVED_DATA_DIR, clock, isTest: env.NODE_ENV === 'test', cache });
-  const sweeper = createExpirySweeper({ repo, clock });
-  if (startSweeper) {
-    sweeper.start();
-  }
-
+  const runtime = await initRuntimeDeps({ rawEnv, clock, silentLogger, startSweeper });
   const app = express();
   app.use(helmet({ contentSecurityPolicy: true }));
-  app.use(cors(createCorsOptions(env.ALLOWED_ORIGINS)));
+  app.use(cors(createCorsOptions(runtime.env.ALLOWED_ORIGINS)));
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
-  app.use(createRequestLoggerMiddleware(logger));
-  mountApiRoutes(app, { env, repo, cache, sweeper, clock, logger, forceRateLimits });
-
-  return { app, env, repo, cache, sweeper, clock, logger, close: () => sweeper.stop() };
+  app.use(createRequestLoggerMiddleware(runtime.logger));
+  mountApiRoutes(app, { ...runtime, clock, forceRateLimits });
+  return { app, ...runtime, clock, close: () => runtime.sweeper.stop() };
 }

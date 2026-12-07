@@ -39,6 +39,22 @@ function validateNewPasskeys(next, confirm) {
   return '';
 }
 
+function useResetAsyncRunner() {
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const runAsync = async (fn) => {
+    setError('');
+    setLoading(true);
+    const res = await fn();
+    setLoading(false);
+    if (!res.ok) {
+      setError(res.error);
+    }
+    return res;
+  };
+  return { error, setError, loading, runAsync };
+}
+
 /**
  * Encapsulates multi-step passkey reset submission state.
  * @returns {object} Step state and submit handlers.
@@ -52,20 +68,8 @@ function useResetPasskeyController() {
   const [otpInput, setOtpInput] = useState('');
   const [newPasskey, setNewPasskey] = useState('');
   const [confirmPasskey, setConfirmPasskey] = useState('');
-  const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const runAsync = async (fn) => {
-    setError('');
-    setLoading(true);
-    const res = await fn();
-    setLoading(false);
-    if (!res.ok) {
-      setError(res.error);
-    }
-    return res;
-  };
+  const { error, setError, loading, runAsync } = useResetAsyncRunner();
 
   const handleRequestOtp = async (event) => {
     event.preventDefault();
@@ -75,7 +79,6 @@ function useResetPasskeyController() {
       setStep(RESET_STEP_VERIFY);
     }
   };
-
   const handleVerifyOtp = async (event) => {
     event.preventDefault();
     const res = await runAsync(() => services.verifyResetOtp({ regId, otp: otpInput }));
@@ -83,7 +86,6 @@ function useResetPasskeyController() {
       setStep(RESET_STEP_PASSWORD);
     }
   };
-
   const handleResetPasskey = async (event) => {
     event.preventDefault();
     const msg = validateNewPasskeys(newPasskey, confirmPasskey);
@@ -97,12 +99,26 @@ function useResetPasskeyController() {
     }
     return undefined;
   };
-
-  return {
-    step, setStep, regId, setRegId, phone, setPhone, demoOtp, otpInput, setOtpInput,
-    newPasskey, setNewPasskey, confirmPasskey, setConfirmPasskey, error, setError,
-    successMsg, loading, handleRequestOtp, handleVerifyOtp, handleResetPasskey,
+  const fields = {
+    step,
+    setStep,
+    regId,
+    setRegId,
+    phone,
+    setPhone,
+    demoOtp,
+    otpInput,
+    setOtpInput,
+    newPasskey,
+    setNewPasskey,
+    confirmPasskey,
+    setConfirmPasskey,
+    error,
+    setError,
+    successMsg,
+    loading,
   };
+  return { ...fields, handleRequestOtp, handleVerifyOtp, handleResetPasskey };
 }
 
 /**

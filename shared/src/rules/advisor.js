@@ -14,7 +14,19 @@ import { formatCurrency, getCategoryLabel } from '../format.js';
 import { resolveCategoryTag } from './category.js';
 
 const SHORTAGE_DISPLAY_LIMIT = 3;
-const STOP_WORDS = new Set(['need', 'want', 'find', 'for', 'the', 'and', 'any', 'with', 'in', 'a', 'an']);
+const STOP_WORDS = new Set([
+  'need',
+  'want',
+  'find',
+  'for',
+  'the',
+  'and',
+  'any',
+  'with',
+  'in',
+  'a',
+  'an',
+]);
 
 function extractQueryTokens(query) {
   return String(query || '')
@@ -40,9 +52,13 @@ function countQueryHits(haystack, queryTokens) {
 
 function buildOneLineReason(listing, effectivePrice, actorBranch, demandCount) {
   const priceTag =
-    effectivePrice === 0 ? 'Zero-rupee senior donation' : `Fair resale at ${formatCurrency(effectivePrice)}`;
+    effectivePrice === 0
+      ? 'Zero-rupee senior donation'
+      : `Fair resale at ${formatCurrency(effectivePrice)}`;
   const branchNote =
-    listing.sellerBranch === actorBranch ? `from your ${actorBranch} branch` : `in ${listing.sellerBranch}`;
+    listing.sellerBranch === actorBranch
+      ? `from your ${actorBranch} branch`
+      : `in ${listing.sellerBranch}`;
   if (demandCount >= SHORTAGE_HIGH_DEMAND_THRESHOLD) {
     return `${priceTag} ${branchNote} (${demandCount} active student requests).`;
   }
@@ -51,7 +67,8 @@ function buildOneLineReason(listing, effectivePrice, actorBranch, demandCount) {
 
 function scoreAndExplainListing(listing, actorBranch, queryTokens, demandCount) {
   const category = resolveCategoryTag(listing.category, listing.itemName, listing.description);
-  const haystack = `${listing.itemName} ${listing.description} ${category} ${listing.sellerBranch}`.toLowerCase();
+  const haystack =
+    `${listing.itemName} ${listing.description} ${category} ${listing.sellerBranch}`.toLowerCase();
   const effectivePrice = listing.mode === 'Donate' ? 0 : Number(listing.price || 0);
 
   return {
@@ -99,7 +116,10 @@ function tallyPortalSupplyAndDemand(portalListings, requests, branch) {
 
   for (const item of portalListings) {
     if (item.status === 'Available') {
-      incrementCounter(counters.supply, resolveCategoryTag(item.category, item.itemName, item.description));
+      incrementCounter(
+        counters.supply,
+        resolveCategoryTag(item.category, item.itemName, item.description)
+      );
     }
   }
 
@@ -115,8 +135,14 @@ function tallyPortalSupplyAndDemand(portalListings, requests, branch) {
  * @returns {Array<{ category: string, label: string, openSupply: number, queuedDemand: number, branchDemand: number, shortageScore: number }>} Sorted shortages.
  */
 export function computeCampusShortages({ listings, requests, gender, branch = '' }) {
-  const portalListings = listings.filter((item) => item.sellerGender === gender && item.status !== 'Removed');
-  const { supply, demand, branchDemand } = tallyPortalSupplyAndDemand(portalListings, requests, branch);
+  const portalListings = listings.filter(
+    (item) => item.sellerGender === gender && item.status !== 'Removed'
+  );
+  const { supply, demand, branchDemand } = tallyPortalSupplyAndDemand(
+    portalListings,
+    requests,
+    branch
+  );
 
   return CATEGORIES.map((cat) => {
     const openSupply = supply.get(cat.id) || 0;
@@ -133,7 +159,11 @@ export function computeCampusShortages({ listings, requests, gender, branch = ''
 }
 
 function isListingMatchCandidate(item, actor, maxPrice) {
-  if (item.sellerGender !== actor.gender || item.status !== 'Available' || item.sellerId === actor.id) {
+  if (
+    item.sellerGender !== actor.gender ||
+    item.status !== 'Available' ||
+    item.sellerId === actor.id
+  ) {
     return false;
   }
   const price = item.mode === 'Donate' ? 0 : Number(item.price || 0);
@@ -165,7 +195,9 @@ function buildPassItOnPrompt(actor, topShortage) {
 function buildAdvisorSummary(scored, actor, maxPrice, urgentShortage) {
   if (scored.length === 0) {
     const budgetText = maxPrice !== null ? ` under ${formatCurrency(maxPrice)}` : '';
-    const gapHint = urgentShortage ? ` Highest campus demand is currently ${urgentShortage.label}.` : '';
+    const gapHint = urgentShortage
+      ? ` Highest campus demand is currently ${urgentShortage.label}.`
+      : '';
     return `No exact Available matches${budgetText} found in the ${actor.gender} portal.${gapHint}`;
   }
   const freeCount = scored.filter((item) => item.effectivePrice === 0).length;

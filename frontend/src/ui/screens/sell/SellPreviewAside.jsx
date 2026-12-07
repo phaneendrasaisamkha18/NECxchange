@@ -75,9 +75,7 @@ function SeniorVerificationCard(props) {
         </div>
         <div className="flex items-center justify-between gap-2">
           <span className="text-slate">Time Window</span>
-          <span className="font-mono text-xs font-medium text-ink">
-            {form.meetUpTime || 'TBD'}
-          </span>
+          <span className="font-mono text-xs font-medium text-ink">{form.meetUpTime || 'TBD'}</span>
         </div>
       </div>
 

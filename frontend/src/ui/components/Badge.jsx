@@ -55,7 +55,9 @@ function resolveBadgeContent(props, mapped) {
  * @returns {object} Resolved visual classNames and text content.
  */
 function resolveBadgeDisplay(props) {
-  const normalized = String(props.status || '').trim().toUpperCase();
+  const normalized = String(props.status || '')
+    .trim()
+    .toUpperCase();
   const mapped = STATUS_STYLE_MAP.get(normalized);
   const resolvedTone = props.tone || (mapped ? mapped.tone : 'neutral');
   const toneClass = TONE_CLASS_MAP.get(resolvedTone) || TONE_CLASS_MAP.get('neutral');

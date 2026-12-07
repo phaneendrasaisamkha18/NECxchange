@@ -160,8 +160,22 @@ describe('@necxchange/shared pure rules', () => {
 
     const stats = computeImpactStats({
       listings: [
-        { id: '1', itemName: 'Drafter', mode: 'Donate', price: 0, originalPrice: 650, status: 'Donated' },
-        { id: '2', itemName: 'Casio fx-991', mode: 'Sell', price: 350, originalPrice: 900, status: 'Sold' },
+        {
+          id: '1',
+          itemName: 'Drafter',
+          mode: 'Donate',
+          price: 0,
+          originalPrice: 650,
+          status: 'Donated',
+        },
+        {
+          id: '2',
+          itemName: 'Casio fx-991',
+          mode: 'Sell',
+          price: 350,
+          originalPrice: 900,
+          status: 'Sold',
+        },
       ],
       reports: [],
       wrongOtpFlags: [],

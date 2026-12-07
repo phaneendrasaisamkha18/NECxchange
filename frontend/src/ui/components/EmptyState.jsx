@@ -39,7 +39,11 @@ export function ErrorState(props) {
       role="alert"
       className="rounded-xl border border-crimson/35 bg-crimson-tint px-6 py-8 text-center"
     >
-      <AlertTriangle className="mx-auto mb-2.5 h-6 w-6 text-crimson" strokeWidth={1.75} aria-hidden="true" />
+      <AlertTriangle
+        className="mx-auto mb-2.5 h-6 w-6 text-crimson"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
       <h2 className="font-serif text-lg font-semibold text-ink">Unable to load view</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-crimson">{message}</p>
       {onRetry && (

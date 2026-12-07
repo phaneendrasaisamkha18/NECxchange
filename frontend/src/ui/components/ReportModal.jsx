@@ -54,8 +54,16 @@ function ReportModalHeader(props) {
  * @returns {JSX.Element} Modal form element.
  */
 function ReportModalForm(props) {
-  const { reason, details, displayError, loading, onReasonChange, onDetailsChange, onSubmit, onClose } =
-    props;
+  const {
+    reason,
+    details,
+    displayError,
+    loading,
+    onReasonChange,
+    onDetailsChange,
+    onSubmit,
+    onClose,
+  } = props;
 
   return (
     <form onSubmit={onSubmit} className="mt-4 space-y-4">
@@ -133,7 +141,9 @@ export function ReportModal(props) {
   const handleFormSubmit = async (event) => {
     event.preventDefault();
     if (details.trim().length < REPORT_DETAILS_MIN_LEN) {
-      setLocalError(`Please describe what happened (at least ${REPORT_DETAILS_MIN_LEN} characters).`);
+      setLocalError(
+        `Please describe what happened (at least ${REPORT_DETAILS_MIN_LEN} characters).`
+      );
       return;
     }
     setLocalError('');

@@ -33,7 +33,8 @@ async function runSerializedMutation(holder, store, cache, params) {
  */
 export async function createRepository(options) {
   const clock = options.clock || { nowMs: () => Date.now() };
-  const seedFn = () => createBackendSeedData({ nowMs: clock.nowMs(), isTest: Boolean(options.isTest) });
+  const seedFn = () =>
+    createBackendSeedData({ nowMs: clock.nowMs(), isTest: Boolean(options.isTest) });
   const store = createAtomicStore({ dataDir: options.dataDir, createSeedFn: seedFn });
   const initial = await store.load();
   const holder = { state: initial, indexes: buildIndexes(initial) };

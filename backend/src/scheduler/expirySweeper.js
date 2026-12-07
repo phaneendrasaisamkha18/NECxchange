@@ -4,7 +4,12 @@
  * @module @necxchange/backend/scheduler/expirySweeper
  */
 
-import { emptyInspection, isLockExpired, LOCK_TIMEOUT_MS, sortAndRenumberQueue } from '@necxchange/shared';
+import {
+  emptyInspection,
+  isLockExpired,
+  LOCK_TIMEOUT_MS,
+  sortAndRenumberQueue,
+} from '@necxchange/shared';
 import { SWEEP_INTERVAL_MS } from '../config/constants.js';
 import { generateEntityId } from '../utils/timingSafe.js';
 import { createMinHeap } from './minHeap.js';
@@ -25,12 +30,22 @@ function appendTimeoutNotification(state, fields) {
 
 function lockNextOrReopen(state, listing, nextPending, nowIso) {
   if (!nextPending) {
-    Object.assign(listing, { status: 'Available', lockedRequestId: null, lockedBuyerId: null, lockedAt: null });
+    Object.assign(listing, {
+      status: 'Available',
+      lockedRequestId: null,
+      lockedBuyerId: null,
+      lockedAt: null,
+    });
     sortAndRenumberQueue(state.requests, listing.id);
     return null;
   }
   Object.assign(nextPending, { status: 'locked', updatedAt: nowIso });
-  Object.assign(listing, { status: 'Fixed/Locked', lockedRequestId: nextPending.id, lockedBuyerId: nextPending.buyerId, lockedAt: nowIso });
+  Object.assign(listing, {
+    status: 'Fixed/Locked',
+    lockedRequestId: nextPending.id,
+    lockedBuyerId: nextPending.buyerId,
+    lockedAt: nowIso,
+  });
   sortAndRenumberQueue(state.requests, listing.id);
   appendTimeoutNotification(state, {
     userId: nextPending.buyerId,
@@ -45,9 +60,16 @@ function lockNextOrReopen(state, listing, nextPending, nowIso) {
 function promoteNextQueuedBuyer(state, indexes, listing, nowIso) {
   const queue = (indexes.requestsByListing.get(listing.id) || [])
     .filter((req) => req.status === 'pending')
-    .sort((first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime());
+    .sort(
+      (first, second) => new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime()
+    );
 
-  Object.assign(listing, { otpCode: null, otpExpiresAt: null, otpAttempts: 0, inspection: emptyInspection() });
+  Object.assign(listing, {
+    otpCode: null,
+    otpExpiresAt: null,
+    otpAttempts: 0,
+    inspection: emptyInspection(),
+  });
   return lockNextOrReopen(state, listing, queue[0] || null, nowIso);
 }
 
@@ -157,7 +179,8 @@ async function runExpirySweepCycle({ heap, repo, clock, overrideNowMs }) {
   }
   const nowIso = new Date(nowMs).toISOString();
   const released = await repo.mutate(
-    ({ state, indexes }) => processExpiredCandidates({ state, indexes, candidateIds, nowMs, nowIso }, heap),
+    ({ state, indexes }) =>
+      processExpiredCandidates({ state, indexes, candidateIds, nowMs, nowIso }, heap),
     ['listings', 'stats']
   );
   return { released };
@@ -177,7 +200,8 @@ export function createExpirySweeper({ repo, clock, sweepIntervalMs = SWEEP_INTER
       pushListingToHeap(heap, listing);
     }
   }
-  const runSweep = (overrideNowMs = null) => runExpirySweepCycle({ heap, repo, clock, overrideNowMs });
+  const runSweep = (overrideNowMs = null) =>
+    runExpirySweepCycle({ heap, repo, clock, overrideNowMs });
 
   return {
     scheduleLock: (listing) => pushListingToHeap(heap, listing),

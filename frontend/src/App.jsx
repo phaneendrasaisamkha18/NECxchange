@@ -10,17 +10,39 @@ import { AppProvider, useApp } from './state/AppContext';
 import { DraftingBackdrop } from './ui/components/DraftingBackdrop';
 import { LoadingState } from './ui/components/EmptyState';
 
-const WelcomeScreen = lazy(() => import('./ui/screens/WelcomeScreen').then((mod) => ({ default: mod.WelcomeScreen })));
-const LoginScreen = lazy(() => import('./ui/screens/LoginScreen').then((mod) => ({ default: mod.LoginScreen })));
-const SignUpScreen = lazy(() => import('./ui/screens/SignUpScreen').then((mod) => ({ default: mod.SignUpScreen })));
-const ForgotPasskeyScreen = lazy(() => import('./ui/screens/ForgotPasskeyScreen').then((mod) => ({ default: mod.ForgotPasskeyScreen })));
-const HubScreen = lazy(() => import('./ui/screens/HubScreen').then((mod) => ({ default: mod.HubScreen })));
-const BrowseScreen = lazy(() => import('./ui/screens/BrowseScreen').then((mod) => ({ default: mod.BrowseScreen })));
-const SellScreen = lazy(() => import('./ui/screens/SellScreen').then((mod) => ({ default: mod.SellScreen })));
-const ItemDetailScreen = lazy(() => import('./ui/screens/ItemDetailScreen').then((mod) => ({ default: mod.ItemDetailScreen })));
-const HistoryScreen = lazy(() => import('./ui/screens/HistoryScreen').then((mod) => ({ default: mod.HistoryScreen })));
-const AssistantScreen = lazy(() => import('./ui/screens/AssistantScreen').then((mod) => ({ default: mod.AssistantScreen })));
-const AdminPortalScreen = lazy(() => import('./ui/screens/AdminPortalScreen').then((mod) => ({ default: mod.AdminPortalScreen })));
+const WelcomeScreen = lazy(() =>
+  import('./ui/screens/WelcomeScreen').then((mod) => ({ default: mod.WelcomeScreen }))
+);
+const LoginScreen = lazy(() =>
+  import('./ui/screens/LoginScreen').then((mod) => ({ default: mod.LoginScreen }))
+);
+const SignUpScreen = lazy(() =>
+  import('./ui/screens/SignUpScreen').then((mod) => ({ default: mod.SignUpScreen }))
+);
+const ForgotPasskeyScreen = lazy(() =>
+  import('./ui/screens/ForgotPasskeyScreen').then((mod) => ({ default: mod.ForgotPasskeyScreen }))
+);
+const HubScreen = lazy(() =>
+  import('./ui/screens/HubScreen').then((mod) => ({ default: mod.HubScreen }))
+);
+const BrowseScreen = lazy(() =>
+  import('./ui/screens/BrowseScreen').then((mod) => ({ default: mod.BrowseScreen }))
+);
+const SellScreen = lazy(() =>
+  import('./ui/screens/SellScreen').then((mod) => ({ default: mod.SellScreen }))
+);
+const ItemDetailScreen = lazy(() =>
+  import('./ui/screens/ItemDetailScreen').then((mod) => ({ default: mod.ItemDetailScreen }))
+);
+const HistoryScreen = lazy(() =>
+  import('./ui/screens/HistoryScreen').then((mod) => ({ default: mod.HistoryScreen }))
+);
+const AssistantScreen = lazy(() =>
+  import('./ui/screens/AssistantScreen').then((mod) => ({ default: mod.AssistantScreen }))
+);
+const AdminPortalScreen = lazy(() =>
+  import('./ui/screens/AdminPortalScreen').then((mod) => ({ default: mod.AdminPortalScreen }))
+);
 
 function FullPageLoader(props) {
   return (
@@ -44,23 +66,97 @@ function PublicOnly(props) {
   if (authLoading) {
     return <FullPageLoader />;
   }
-  return user && searchParams.get('reset') !== '1' ? <Navigate to="/hub" replace /> : props.children;
+  return user && searchParams.get('reset') !== '1' ? (
+    <Navigate to="/hub" replace />
+  ) : (
+    props.children
+  );
 }
 
 function AppRoutes() {
   return (
     <Routes>
-      <Route path="/" element={<PublicOnly><WelcomeScreen /></PublicOnly>} />
-      <Route path="/login" element={<PublicOnly><LoginScreen /></PublicOnly>} />
-      <Route path="/signup" element={<PublicOnly><SignUpScreen /></PublicOnly>} />
+      <Route
+        path="/"
+        element={
+          <PublicOnly>
+            <WelcomeScreen />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/login"
+        element={
+          <PublicOnly>
+            <LoginScreen />
+          </PublicOnly>
+        }
+      />
+      <Route
+        path="/signup"
+        element={
+          <PublicOnly>
+            <SignUpScreen />
+          </PublicOnly>
+        }
+      />
       <Route path="/forgot-passkey" element={<ForgotPasskeyScreen />} />
-      <Route path="/hub" element={<RequireStudent><HubScreen /></RequireStudent>} />
-      <Route path="/browse" element={<RequireStudent><BrowseScreen key="all" defaultMode="all" /></RequireStudent>} />
-      <Route path="/donation-box" element={<RequireStudent><BrowseScreen key="Donate" defaultMode="Donate" /></RequireStudent>} />
-      <Route path="/sell" element={<RequireStudent><SellScreen /></RequireStudent>} />
-      <Route path="/item/:id" element={<RequireStudent><ItemDetailScreen /></RequireStudent>} />
-      <Route path="/history" element={<RequireStudent><HistoryScreen /></RequireStudent>} />
-      <Route path="/assistant" element={<RequireStudent><AssistantScreen /></RequireStudent>} />
+      <Route
+        path="/hub"
+        element={
+          <RequireStudent>
+            <HubScreen />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/browse"
+        element={
+          <RequireStudent>
+            <BrowseScreen key="all" defaultMode="all" />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/donation-box"
+        element={
+          <RequireStudent>
+            <BrowseScreen key="Donate" defaultMode="Donate" />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/sell"
+        element={
+          <RequireStudent>
+            <SellScreen />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/item/:id"
+        element={
+          <RequireStudent>
+            <ItemDetailScreen />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/history"
+        element={
+          <RequireStudent>
+            <HistoryScreen />
+          </RequireStudent>
+        }
+      />
+      <Route
+        path="/assistant"
+        element={
+          <RequireStudent>
+            <AssistantScreen />
+          </RequireStudent>
+        }
+      />
       <Route path="/admin" element={<AdminPortalScreen />} />
       <Route path="/admin/cases/:reportId" element={<AdminPortalScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />

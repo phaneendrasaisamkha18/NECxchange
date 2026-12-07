@@ -41,6 +41,25 @@ function buildGuidanceResponse(result) {
   };
 }
 
+function formatAdvisorPayload(actor, trimmed, result) {
+  const defaultReply = `Welcome to the ${actor.gender} Campus Gear Advisor. Showing top Rs. 0 donations and lowest-price matches.`;
+  const matchedListings = result.recommendations.map((rec) => ({
+    ...sanitizeListingForViewer(rec.listing, actor.id),
+    advisorReason: rec.reason,
+  }));
+  return {
+    ok: true,
+    data: {
+      reply: trimmed ? result.summary : defaultReply,
+      matchedListings,
+      shortages: result.shortages,
+      passItOnPrompt: result.passItOnPrompt,
+      suggestedChips: SUGGESTED_CHIPS,
+    },
+    error: null,
+  };
+}
+
 /**
  * Advise a student using shortages and Rs. 0-first / lowest-price ranking in their gender portal.
  *
@@ -54,27 +73,16 @@ export async function askAssistant(actorId, params = {}) {
   if (!actor) {
     return { ok: false, data: null, error: 'Sign in required to use the Campus Gear Advisor.' };
   }
-
   const trimmed = String(params.query || '').trim();
   const lowered = trimmed.toLowerCase();
-  const result = runReuseAdvisor({ actor, query: trimmed, listings: db.listings, requests: db.requests });
-
+  const result = runReuseAdvisor({
+    actor,
+    query: trimmed,
+    listings: db.listings,
+    requests: db.requests,
+  });
   if (lowered.includes('otp') || lowered.includes('handover') || lowered.includes('queue')) {
     return buildGuidanceResponse(result);
   }
-
-  return {
-    ok: true,
-    data: {
-      reply: trimmed ? result.summary : `Welcome to the ${actor.gender} Campus Gear Advisor. Showing top Rs. 0 donations and lowest-price matches.`,
-      matchedListings: result.recommendations.map((rec) => ({
-        ...sanitizeListingForViewer(rec.listing, actor.id),
-        advisorReason: rec.reason,
-      })),
-      shortages: result.shortages,
-      passItOnPrompt: result.passItOnPrompt,
-      suggestedChips: SUGGESTED_CHIPS,
-    },
-    error: null,
-  };
+  return formatAdvisorPayload(actor, trimmed, result);
 }

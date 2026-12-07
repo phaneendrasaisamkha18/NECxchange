@@ -5,15 +5,7 @@
  */
 
 import { Link } from 'react-router-dom';
-import {
-  ArrowLeft,
-  BarChart3,
-  Flag,
-  KeyRound,
-  RotateCcw,
-  ShieldAlert,
-  Users,
-} from 'lucide-react';
+import { ArrowLeft, BarChart3, Flag, KeyRound, RotateCcw, ShieldAlert, Users } from 'lucide-react';
 import { OfflineBanner } from './OfflineBanner.jsx';
 
 /**
@@ -77,8 +69,15 @@ function AdminSidebarFooter(props) {
  * @returns {JSX.Element} Responsive sidebar navigation landmark.
  */
 function AdminSidebarNav(props) {
-  const { activeTab, onSelectTab, openReportCount, flagCount, rosterCount, onResetDemo, onLockAdmin } =
-    props;
+  const {
+    activeTab,
+    onSelectTab,
+    openReportCount,
+    flagCount,
+    rosterCount,
+    onResetDemo,
+    onLockAdmin,
+  } = props;
   const navItems = buildAdminNavItems({ openReportCount, flagCount, rosterCount });
 
   return (

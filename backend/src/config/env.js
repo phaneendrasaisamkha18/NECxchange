@@ -19,11 +19,7 @@ const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(DEFAULT_PORT),
   CORS_ORIGIN: z.string().trim().min(1).default('http://localhost:5173'),
   ADMIN_PIN: z.string().trim().min(4).default(DEFAULT_SEED_PIN),
-  JWT_SECRET: z
-    .string()
-    .trim()
-    .min(16)
-    .default('local-dev-only-jwt-secret-key-min-32-chars!!'),
+  JWT_SECRET: z.string().trim().min(16).default('local-dev-only-jwt-secret-key-min-32-chars!!'),
   DATA_DIR: z.string().trim().min(1).default('./data'),
   LOG_LEVEL: z.enum(['debug', 'info', 'warn', 'error']).default('info'),
   LOG_DIR: z.string().trim().min(1).default('./logs'),
@@ -55,7 +51,9 @@ function assertProductionSafety(cfg) {
 export function loadEnv(rawEnv = process.env) {
   const parsed = envSchema.safeParse(rawEnv);
   if (!parsed.success) {
-    const details = parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ');
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
     throw new Error(`Invalid environment configuration: ${details}`);
   }
   const cfg = parsed.data;
@@ -67,6 +65,8 @@ export function loadEnv(rawEnv = process.env) {
     IS_MEMORY: isMemoryStore,
     RESOLVED_DATA_DIR: isMemoryStore ? ':memory:' : path.resolve(cfg.DATA_DIR),
     RESOLVED_LOG_DIR: path.resolve(cfg.LOG_DIR),
-    ALLOWED_ORIGINS: cfg.CORS_ORIGIN.split(',').map((origin) => origin.trim()).filter(Boolean),
+    ALLOWED_ORIGINS: cfg.CORS_ORIGIN.split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
   };
 }

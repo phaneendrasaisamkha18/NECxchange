@@ -23,7 +23,9 @@ function ChatMessageEntry(props) {
     <div className="space-y-2">
       <div
         className={`whitespace-pre-line rounded-lg px-4 py-3 text-sm ${
-          isUser ? 'ml-auto max-w-[85%] bg-navy text-white' : 'border border-hairline bg-white text-ink shadow-card'
+          isUser
+            ? 'ml-auto max-w-[85%] bg-navy text-white'
+            : 'border border-hairline bg-white text-ink shadow-card'
         }`}
       >
         <div
@@ -53,8 +55,8 @@ function ChatMessageEntry(props) {
                   {item.itemName}
                 </div>
                 <div className="mt-0.5 font-mono text-xs tabular-nums text-slate">
-                  {item.mode === 'Donate' ? '₹0 FREE' : formatCurrency(item.price)} · {item.sellerYear} Yr{' '}
-                  {item.sellerBranch}
+                  {item.mode === 'Donate' ? '₹0 FREE' : formatCurrency(item.price)} ·{' '}
+                  {item.sellerYear} Yr {item.sellerBranch}
                 </div>
                 {item.advisorReason && (
                   <p className="mt-0.5 truncate text-xs text-teal">{item.advisorReason}</p>
@@ -62,7 +64,11 @@ function ChatMessageEntry(props) {
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <Badge status={item.status} />
-                <ArrowRight className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                <ArrowRight
+                  className="h-3.5 w-3.5 text-teal"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
               </div>
             </Link>
           ))}

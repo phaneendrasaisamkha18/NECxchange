@@ -44,7 +44,11 @@ function WelcomeHeaderNav() {
         to="/admin"
         className="inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg border border-rule-strong bg-paper px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal sm:px-3"
       >
-        <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-navy" strokeWidth={1.75} aria-hidden="true" />
+        <ShieldCheck
+          className="h-3.5 w-3.5 shrink-0 text-navy"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span className="hidden sm:inline">Faculty / Anti-Ragging Portal</span>
         <span className="sm:hidden">Admin</span>
       </Link>
@@ -120,7 +124,10 @@ function WelcomeStepsGrid() {
       {STEP_CARDS.map((step) => {
         const Icon = step.icon;
         return (
-          <div key={step.number} className="card-surface space-y-3 border-t-[3px] border-t-navy p-5">
+          <div
+            key={step.number}
+            className="card-surface space-y-3 border-t-[3px] border-t-navy p-5"
+          >
             <div className="flex items-center justify-between">
               <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium tabular-nums text-navy">
                 STEP {step.number}
@@ -159,11 +166,17 @@ export function WelcomeScreen() {
         <WelcomeStepsGrid />
         <footer className="card-stone flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-3 text-sm font-medium text-slate">
           <span>Gender-Separated Portals</span>
-          <span className="text-slate-muted" aria-hidden="true">·</span>
+          <span className="text-slate-muted" aria-hidden="true">
+            ·
+          </span>
           <span>1st-Year Month-1 Reg&apos;d ID Access</span>
-          <span className="text-slate-muted" aria-hidden="true">·</span>
+          <span className="text-slate-muted" aria-hidden="true">
+            ·
+          </span>
           <span>4-Digit OTP Verification</span>
-          <span className="text-slate-muted" aria-hidden="true">·</span>
+          <span className="text-slate-muted" aria-hidden="true">
+            ·
+          </span>
           <span>Faculty Anti-Ragging Oversight</span>
         </footer>
       </div>

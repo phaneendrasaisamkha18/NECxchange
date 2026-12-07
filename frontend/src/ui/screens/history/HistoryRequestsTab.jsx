@@ -32,25 +32,41 @@ function CompletedPurchasesSection(props) {
       </h2>
       {purchases.map(({ request, listing, sellerReportInfo }) => {
         const reported = reportedKeys.has(`${listing.id}:${sellerReportInfo.id}`);
-        const priceLabel = listing.mode === 'Donate' ? '₹0 DONATION' : formatCurrency(listing.price);
+        const priceLabel =
+          listing.mode === 'Donate' ? '₹0 DONATION' : formatCurrency(listing.price);
         return (
-          <div key={request.id} className="card-surface space-y-3 border-l-[3px] border-l-emerald p-4">
+          <div
+            key={request.id}
+            className="card-surface space-y-3 border-l-[3px] border-l-emerald p-4"
+          >
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 text-emerald" strokeWidth={1.75} aria-hidden="true" />
-                  <Link to={`/item/${listing.id}`} className="font-serif text-lg font-semibold text-ink hover:text-teal hover:underline">
+                  <CheckCircle2
+                    className="h-4 w-4 text-emerald"
+                    strokeWidth={1.75}
+                    aria-hidden="true"
+                  />
+                  <Link
+                    to={`/item/${listing.id}`}
+                    className="font-serif text-lg font-semibold text-ink hover:text-teal hover:underline"
+                  >
                     {listing.itemName}
                   </Link>
                 </div>
                 <div className="font-mono text-xs tabular-nums text-slate">
-                  FROM {listing.sellerName} · {priceLabel} · VERIFIED {formatDateTime(listing.completedAt)}
+                  FROM {listing.sellerName} · {priceLabel} · VERIFIED{' '}
+                  {formatDateTime(listing.completedAt)}
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 <Badge status={listing.status} />
                 {!reported && (
-                  <Button variant="danger-plain" size="sm" onClick={() => onReport({ user: sellerReportInfo, listing })}>
+                  <Button
+                    variant="danger-plain"
+                    size="sm"
+                    onClick={() => onReport({ user: sellerReportInfo, listing })}
+                  >
                     Report Issue
                   </Button>
                 )}
