@@ -27,6 +27,7 @@ const TEXT_EXTENSIONS = new Set([
   '.html',
   '.css',
   '.svg',
+  '.example',
 ]);
 
 function walkFiles(dirPath, files) {
@@ -47,7 +48,7 @@ function checkSecretFile(filePath, findings) {
   const baseName = path.basename(filePath);
   const relPath = path.relative(ROOT_DIR, filePath).replace(/\\/g, '/');
 
-  if (baseName === '.env' || (baseName.startsWith('.env.') && baseName !== '.env.example')) {
+  if (baseName === '.env' || baseName.startsWith('.env.')) {
     return;
   }
 
