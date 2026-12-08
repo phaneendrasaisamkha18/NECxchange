@@ -262,5 +262,17 @@ describe('NECxchange Governance & Workflow Rules', () => {
 
     const relogin = await services.login({ regId: '22NEC0000501', passkey: 'newpass99' });
     expect(relogin.ok).toBe(true);
+
+    const guide = await services.askAssistant('usr_m_buyer1', {
+      query: 'How does OTP handover work?',
+    });
+    expect(guide.ok).toBe(true);
+    expect(guide.data.reply).toContain('Queue & OTP rules');
+
+    const wrongOtp = await services.verifyOtp('usr_m_seller', {
+      listingId: 'lst_m_1',
+      otp: '9999',
+    });
+    expect(wrongOtp.ok).toBe(false);
   });
 });

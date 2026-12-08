@@ -284,4 +284,24 @@ describe('NECxchange REST API security & governance flows', () => {
     expect(devHealth.status).toBe(200);
     expect(devHealth.headers['access-control-allow-origin']).toBe('http://localhost:5173');
   });
+
+  it('handles seller no-show release promoting #2 and buyer queue cancellation cleanly', async () => {
+    const { app } = await spawnTestApp();
+    const seller = await loginAs(app, '22NEC0000501');
+    const buyer2 = await loginAs(app, '23NEC0000412');
+
+    const noShowRes = await request(app)
+      .post('/api/listings/lst_m_1/requests/req_m_1/reject-noshow')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .send({});
+    expect(noShowRes.status).toBe(200);
+    expect(noShowRes.body.data.listing.status).toBe('Fixed/Locked');
+
+    const cancelRes = await request(app)
+      .post('/api/listings/lst_m_1/requests/req_m_2/cancel')
+      .set('Authorization', `Bearer ${buyer2.token}`)
+      .send({});
+    expect(cancelRes.status).toBe(200);
+    expect(cancelRes.body.data.listing.status).toBe('Available');
+  });
 });
