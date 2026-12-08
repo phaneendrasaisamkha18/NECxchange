@@ -4,10 +4,14 @@
  * @module @necxchange/backend/tests/unit/securityAndCache
  */
 
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import { LOCK_TIMEOUT_MS, sanitizeCsvCell } from '@necxchange/shared';
 import { describe, expect, it } from 'vitest';
 import { createLruTtlCache } from '../../src/cache/lruTtlCache.js';
 import { loadEnv } from '../../src/config/env.js';
+import { createTestJunctionInside, resolveInside } from '../../src/db/fileStore.js';
 import { createMinHeap } from '../../src/scheduler/minHeap.js';
 import { createClock } from '../../src/utils/clock.js';
 import { validateImageDataUrl } from '../../src/utils/imageSignature.js';
@@ -102,5 +106,38 @@ describe('Backend security & efficiency primitives', () => {
     expect(heap.pop().id).toBe('a');
     expect(heap.pop().id).toBe('c');
     expect(heap.pop().id).toBe('b');
+  });
+
+  async function assertSymlinkEscapeRejected(tmpBase, outsideDir) {
+    try {
+      await createTestJunctionInside(outsideDir, tmpBase, 'escape-link');
+      expect(() => resolveInside(tmpBase, 'escape-link/secret.txt')).toThrow(
+        /Symlink escapes base directory/i
+      );
+    } catch (err) {
+      if (!['EPERM', 'EACCES'].includes(err.code)) {
+        throw err;
+      }
+    }
+  }
+
+  it('rejects directory traversal, absolute paths, null bytes, and symlink escapes in fileStore', async () => {
+    const tmpBase = await fs.mkdtemp(path.join(os.tmpdir(), 'necxchange-filestore-'));
+    const outsideDir = await fs.mkdtemp(path.join(os.tmpdir(), 'necxchange-outside-'));
+    try {
+      expect(resolveInside(tmpBase, 'nested/store.json')).toBe(
+        path.join(tmpBase, 'nested', 'store.json')
+      );
+      expect(() => resolveInside(tmpBase, '../escape.json')).toThrow(/escapes base directory/i);
+      expect(() => resolveInside(tmpBase, '/etc/passwd')).toThrow(/Absolute path disallowed/i);
+      expect(() => resolveInside(tmpBase, 'C:\\Windows\\win.ini')).toThrow(
+        /Absolute path disallowed/i
+      );
+      expect(() => resolveInside(tmpBase, 'bad\0file.txt')).toThrow(/null byte/i);
+      await assertSymlinkEscapeRejected(tmpBase, outsideDir);
+    } finally {
+      await fs.rm(tmpBase, { recursive: true, force: true });
+      await fs.rm(outsideDir, { recursive: true, force: true });
+    }
   });
 });

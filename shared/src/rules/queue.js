@@ -82,6 +82,13 @@ function mismatchIdPrompt(actor) {
   return `Verification ID must match ${expected}`;
 }
 
+function matchesActorVerificationId(actor, cleanVerId) {
+  if (cleanVerId === actor.regId) {
+    return true;
+  }
+  return Boolean(actor.hallTicketNo) && cleanVerId === actor.hallTicketNo;
+}
+
 function validateVerificationIdForYear(actor, verificationId) {
   const cleanVerId = normalizeHallTicket(verificationId);
   if (!cleanVerId) {
@@ -93,9 +100,7 @@ function validateVerificationIdForYear(actor, verificationId) {
       cleanVerId,
     };
   }
-  const matchesReg = cleanVerId === actor.regId;
-  const matchesHt = Boolean(actor.hallTicketNo) && cleanVerId === actor.hallTicketNo;
-  if (!matchesReg && !matchesHt) {
+  if (!matchesActorVerificationId(actor, cleanVerId)) {
     return { error: mismatchIdPrompt(actor), cleanVerId };
   }
   return { error: null, cleanVerId };
@@ -175,11 +180,16 @@ export function sortAndRenumberQueue(requests, listingId) {
   return active;
 }
 
+function isActivelyLockedListing(listing) {
+  return Boolean(listing && listing.status === 'Fixed/Locked' && listing.lockedRequestId);
+}
+
 function resolveLockAnchorTimestamp(listing, lockedReq) {
-  if (!listing || listing.status !== 'Fixed/Locked' || !listing.lockedRequestId) {
+  if (!isActivelyLockedListing(listing)) {
     return null;
   }
-  return listing.lockedAt || lockedReq?.updatedAt || listing.createdAt || null;
+  const reqFallback = lockedReq ? lockedReq.updatedAt : null;
+  return listing.lockedAt || reqFallback || listing.createdAt || null;
 }
 
 /**

@@ -61,6 +61,14 @@ export async function verifyResetOtp(params) {
   return { ok: true, data: { verified: true }, error: null };
 }
 
+function hasValidResetOtp(otpMap, cleanId, rawOtp) {
+  const entry = Reflect.get(otpMap, cleanId);
+  if (!entry || new Date(entry.expiresAt).getTime() <= Date.now()) {
+    return false;
+  }
+  return entry.verified || String(rawOtp || '').trim() === entry.otp;
+}
+
 /**
  * Persist a new SHA-256 passkey once OTP verification succeeds.
  *
@@ -74,10 +82,7 @@ export async function resetPasskey(params) {
     return { ok: false, data: null, error: passErr };
   }
   const otpMap = readResetOtpMap();
-  const entry = Reflect.get(otpMap, cleanId);
-  const otpValid =
-    Boolean(entry) && (entry.verified || String(params.otp || '').trim() === entry.otp);
-  if (!otpValid || new Date(entry.expiresAt).getTime() <= Date.now()) {
+  if (!hasValidResetOtp(otpMap, cleanId, params.otp)) {
     return {
       ok: false,
       data: null,

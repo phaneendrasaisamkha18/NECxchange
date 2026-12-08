@@ -8,14 +8,8 @@ import { ADMIN_DEMO_PIN } from '../../lib/constants';
 import { readAdminToken, writeAdminToken, writeApiToken, writeSessionUserId } from '../storage';
 import { apiRequest } from './httpClient';
 
-/**
- * Register a new student over HTTP and persist JWT bearer token.
- *
- * @param {object} payload - Sign-up fields.
- * @returns {Promise<object>} Signup response envelope.
- */
-export async function signUpApi(payload) {
-  const res = await apiRequest('/auth/signup', { method: 'POST', body: payload });
+async function postWithSessionSync(path, body) {
+  const res = await apiRequest(path, { method: 'POST', body });
   if (res.ok && res.data?.token) {
     writeApiToken(res.data.token);
     writeSessionUserId(res.data.user?.id || null);
@@ -24,18 +18,23 @@ export async function signUpApi(payload) {
 }
 
 /**
+ * Register a new student over HTTP and persist JWT bearer token.
+ *
+ * @param {object} payload - Sign-up fields.
+ * @returns {Promise<object>} Signup response envelope.
+ */
+export function signUpApi(payload) {
+  return postWithSessionSync('/auth/signup', payload);
+}
+
+/**
  * Log in student over HTTP and persist returned JWT token.
  *
  * @param {{ regId: string, passkey: string }} creds - Login credentials.
  * @returns {Promise<object>} Auth response envelope.
  */
-export async function loginApi(creds) {
-  const res = await apiRequest('/auth/login', { method: 'POST', body: creds });
-  if (res.ok && res.data?.token) {
-    writeApiToken(res.data.token);
-    writeSessionUserId(res.data.user?.id || null);
-  }
-  return res;
+export function loginApi(creds) {
+  return postWithSessionSync('/auth/login', creds);
 }
 
 /**
@@ -55,13 +54,8 @@ export async function logoutApi() {
  * @param {string} userId - Demo account ID.
  * @returns {Promise<object>} Session switch envelope.
  */
-export async function quickSwitchApi(userId) {
-  const res = await apiRequest('/auth/demo-switch', { method: 'POST', body: { userId } });
-  if (res.ok && res.data?.token) {
-    writeApiToken(res.data.token);
-    writeSessionUserId(res.data.user?.id || null);
-  }
-  return res;
+export function quickSwitchApi(userId) {
+  return postWithSessionSync('/auth/demo-switch', { userId });
 }
 
 /**
@@ -147,17 +141,11 @@ export function createListingApi(payload) {
  */
 export function getListingsApi(filters = {}, signal = undefined) {
   const params = new URLSearchParams();
-  if (filters.branch) {
-    params.set('branch', filters.branch);
-  }
-  if (filters.category) {
-    params.set('category', filters.category);
-  }
-  if (filters.mode) {
-    params.set('mode', filters.mode);
-  }
-  if (filters.search) {
-    params.set('search', filters.search);
+  for (const key of ['branch', 'category', 'mode', 'search']) {
+    const val = Reflect.get(filters, key);
+    if (val) {
+      params.set(key, val);
+    }
   }
   const qs = params.toString();
   return apiRequest(`/listings${qs ? `?${qs}` : ''}`, { signal });

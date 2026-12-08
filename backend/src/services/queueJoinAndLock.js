@@ -26,7 +26,7 @@ function assertRequestEligibility(ctx) {
   return check;
 }
 
-function buildQueueRequestRecord(freshActor, listing, check, nowIso) {
+function buildQueueRequestRecord({ freshActor, listing, check, nowIso }) {
   return {
     id: generateEntityId('req'),
     listingId: listing.id,
@@ -70,6 +70,7 @@ function recordJoinNotices({ state, listing, freshActor, newReq, nowIso }) {
  *
  * @param {object} ctx - Repository mutation context and caller inputs.
  * @returns {{ request: object, listing: object }} Created request and viewer-sanitized listing.
+ * @throws {ForbiddenError|ValidationError} When buyer eligibility rules reject the request.
  */
 export function handleJoinQueueMutation(ctx) {
   const { state, indexes, actor, listingId, verificationId, clock } = ctx;
@@ -83,7 +84,7 @@ export function handleJoinQueueMutation(ctx) {
     verificationId,
     nowMs: clock.nowMs(),
   });
-  const newReq = buildQueueRequestRecord(freshActor, listing, check, nowIso);
+  const newReq = buildQueueRequestRecord({ freshActor, listing, check, nowIso });
   state.requests.push(newReq);
   sortAndRenumberQueue(state.requests, listing.id);
   recordJoinNotices({ state, listing, freshActor, newReq, nowIso });
@@ -110,6 +111,7 @@ function assertListingIsLockable(listing, actor) {
  * @param {object} actor - Authenticated seller account.
  * @param {{ listingId: string, requestId: string }} params - Target IDs.
  * @returns {{ listing: object, targetReq: object }} Verified entities ready to lock.
+ * @throws {NotFoundError|ForbiddenError|ValidationError|ConflictError} When ownership or FIFO order fails.
  */
 export function assertAcceptPreconditions(state, indexes, actor, params) {
   const listing = indexes.listingsById.get(params.listingId);

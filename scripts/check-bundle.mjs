@@ -4,37 +4,35 @@
  * @module @necxchange/scripts/check-bundle
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { listFilesSyncInside, readFileSyncInside } from '../backend/src/db/fileStore.js';
 
 const KB_DIVISOR = 1024;
 const MAX_ENTRY_GZIP_KB = 200;
 const MAX_CHUNK_GZIP_KB = 80;
-const DIST_ASSETS = path.resolve(process.cwd(), 'frontend', 'dist', 'assets');
+const DIST_ASSETS_REL = 'frontend/dist/assets';
+const JS_EXTENSION_SET = new Set(['.js']);
 
-function measureFileGzipKb(filePath) {
-  const raw = fs.readFileSync(filePath);
+function measureAssetGzipKb(relPath) {
+  const raw = readFileSyncInside(process.cwd(), relPath, 'buffer');
   return zlib.gzipSync(raw).length / KB_DIVISOR;
 }
 
-function collectJsAssets(assetsDir) {
-  if (!fs.existsSync(assetsDir)) {
-    throw new Error(`Missing build directory: ${assetsDir}. Run "npm run build" first.`);
+function collectJsAssets() {
+  const relFiles = listFilesSyncInside(process.cwd(), DIST_ASSETS_REL, {
+    extensions: JS_EXTENSION_SET,
+  });
+  if (relFiles.length === 0) {
+    throw new Error(`No JS assets found under ${DIST_ASSETS_REL}. Run "npm run build" first.`);
   }
-  return fs
-    .readdirSync(assetsDir)
-    .filter((name) => name.endsWith('.js'))
-    .map((name) => ({ name, gzipKb: measureFileGzipKb(path.join(assetsDir, name)) }))
+  return relFiles
+    .map((relPath) => ({ name: path.basename(relPath), gzipKb: measureAssetGzipKb(relPath) }))
     .sort((first, second) => second.gzipKb - first.gzipKb);
 }
 
 function verifyBundleBudgets() {
-  const assets = collectJsAssets(DIST_ASSETS);
-  if (assets.length === 0) {
-    throw new Error('No JavaScript bundles found in frontend/dist/assets.');
-  }
-
+  const assets = collectJsAssets();
   const violations = [];
   for (const asset of assets) {
     const isEntry = asset.name.startsWith('index-');

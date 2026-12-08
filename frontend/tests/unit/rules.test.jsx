@@ -221,4 +221,46 @@ describe('NECxchange Governance & Workflow Rules', () => {
     expect(caseFile.data.timeline.length).toBeGreaterThan(0);
     expect(caseFile.data.report.evidenceSnapshot.meetUpSpot).toBe('Library');
   });
+
+  it('characterizes passkey reset OTP request, verification, validation errors, and login after reset', async () => {
+    const unknown = await services.requestOtpForReset({
+      regId: '24NEC0009999',
+      phone: '9999999999',
+    });
+    expect(unknown.ok).toBe(false);
+    expect(unknown.error).toMatch(/No student record matched/i);
+
+    const otpReq = await services.requestOtpForReset({
+      regId: '22NEC0000501',
+      phone: '9848011001',
+    });
+    expect(otpReq.ok).toBe(true);
+
+    const wrongVerify = await services.verifyResetOtp({ regId: '22NEC0000501', otp: '0000' });
+    expect(wrongVerify.ok).toBe(false);
+    expect(wrongVerify.error).toMatch(/Incorrect 4-digit reset OTP/i);
+
+    const okVerify = await services.verifyResetOtp({
+      regId: '22NEC0000501',
+      otp: otpReq.data.demoOtp,
+    });
+    expect(okVerify.ok).toBe(true);
+
+    const shortPass = await services.resetPasskey({
+      regId: '22NEC0000501',
+      otp: otpReq.data.demoOtp,
+      newPasskey: '12',
+    });
+    expect(shortPass.ok).toBe(false);
+
+    const doneReset = await services.resetPasskey({
+      regId: '22NEC0000501',
+      otp: otpReq.data.demoOtp,
+      newPasskey: 'newpass99',
+    });
+    expect(doneReset.ok).toBe(true);
+
+    const relogin = await services.login({ regId: '22NEC0000501', passkey: 'newpass99' });
+    expect(relogin.ok).toBe(true);
+  });
 });

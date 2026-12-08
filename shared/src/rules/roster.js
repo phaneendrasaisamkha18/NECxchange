@@ -64,17 +64,18 @@ export function parseCsvLine(line) {
   return cells;
 }
 
+const GENDER_ALIASES = new Map([
+  ['male', 'Male'],
+  ['m', 'Male'],
+  ['female', 'Female'],
+  ['f', 'Female'],
+]);
+
 function normalizeGender(value) {
   const clean = String(value || '')
     .trim()
     .toLowerCase();
-  if (clean === 'male' || clean === 'm') {
-    return 'Male';
-  }
-  if (clean === 'female' || clean === 'f') {
-    return 'Female';
-  }
-  return GENDERS.find((item) => item.toLowerCase() === clean) || null;
+  return GENDER_ALIASES.get(clean) || GENDERS.find((item) => item.toLowerCase() === clean) || null;
 }
 
 function normalizeBranch(value) {
@@ -143,6 +144,24 @@ function collectRosterRows(lines) {
   return { entries: Array.from(deduped.values()), errors };
 }
 
+function splitAndValidateCsvLines(csvText) {
+  const raw = String(csvText || '').replace(/^\uFEFF/, '');
+  if (raw.length > MAX_CSV_BYTES) {
+    return { lines: [], error: 'CSV file exceeds the 1 MB size limit.' };
+  }
+  const lines = raw
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (lines.length === 0) {
+    return { lines: [], error: 'CSV content is empty.' };
+  }
+  if (lines.length > MAX_ROSTER_ROWS + 1) {
+    return { lines: [], error: `CSV exceeds ${MAX_ROSTER_ROWS} rows.` };
+  }
+  return { lines, error: null };
+}
+
 /**
  * Parse and validate an uploaded faculty roster CSV payload.
  *
@@ -150,24 +169,11 @@ function collectRosterRows(lines) {
  * @returns {{ ok: boolean, entries: Array<object>, errors: string[], error: string|null }} Validation summary.
  */
 export function parseRosterCsvText(csvText) {
-  const raw = String(csvText || '').replace(/^\uFEFF/, '');
-  if (raw.length > MAX_CSV_BYTES) {
-    return { ok: false, entries: [], errors: [], error: 'CSV file exceeds the 1 MB size limit.' };
+  const bounded = splitAndValidateCsvLines(csvText);
+  if (bounded.error) {
+    return { ok: false, entries: [], errors: [], error: bounded.error };
   }
-
-  const lines = raw
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter(Boolean);
-
-  if (lines.length === 0) {
-    return { ok: false, entries: [], errors: [], error: 'CSV content is empty.' };
-  }
-  if (lines.length > MAX_ROSTER_ROWS + 1) {
-    return { ok: false, entries: [], errors: [], error: `CSV exceeds ${MAX_ROSTER_ROWS} rows.` };
-  }
-
-  const { entries, errors } = collectRosterRows(lines);
+  const { entries, errors } = collectRosterRows(bounded.lines);
   if (entries.length === 0) {
     return {
       ok: false,
@@ -176,6 +182,5 @@ export function parseRosterCsvText(csvText) {
       error: errors[0] || 'No valid roster entries found in CSV.',
     };
   }
-
   return { ok: true, entries, errors, error: null };
 }

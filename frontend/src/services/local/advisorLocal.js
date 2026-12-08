@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/services/local/advisorLocal
  */
 
-import { classifyReportUrgency as sharedClassify, runReuseAdvisor } from '@necxchange/shared';
+import { runReuseAdvisor } from '@necxchange/shared';
 import { readDb } from '../storage';
 import { sanitizeListingForViewer } from './queueHelpers';
 
@@ -15,16 +15,6 @@ const SUGGESTED_CHIPS = Object.freeze([
   'Scientific calculator',
   'How does OTP handover work?',
 ]);
-
-/**
- * Expose shared urgency classifier in async `{ ok, data, error }` envelope.
- *
- * @param {object} [params={}] - Report classification inputs (`reason`, `details`, `isNeedHelp`).
- * @returns {Promise<{ ok: true, data: object, error: null }>} Urgency analysis.
- */
-export async function classifyReportUrgency(params = {}) {
-  return { ok: true, data: sharedClassify(params), error: null };
-}
 
 function buildGuidanceResponse(result) {
   return {

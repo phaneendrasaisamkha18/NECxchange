@@ -4,8 +4,8 @@
  * @module @necxchange/scripts/check-secrets
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
+import { listFilesSyncInside, readFileSyncInside } from '../backend/src/db/fileStore.js';
 
 const ROOT_DIR = process.cwd();
 const SKIP_DIRS = new Set(['node_modules', 'dist', 'coverage', '.git', 'data', 'logs']);
@@ -30,33 +30,12 @@ const TEXT_EXTENSIONS = new Set([
   '.example',
 ]);
 
-function walkFiles(dirPath, files) {
-  for (const entry of fs.readdirSync(dirPath, { withFileTypes: true })) {
-    if (SKIP_DIRS.has(entry.name)) {
-      continue;
-    }
-    const fullPath = path.join(dirPath, entry.name);
-    if (entry.isDirectory()) {
-      walkFiles(fullPath, files);
-    } else if (entry.isFile()) {
-      files.push(fullPath);
-    }
-  }
-}
-
-function checkSecretFile(filePath, findings) {
-  const baseName = path.basename(filePath);
-  const relPath = path.relative(ROOT_DIR, filePath).replace(/\\/g, '/');
-
+function checkSecretFile(relPath, findings) {
+  const baseName = path.basename(relPath);
   if (baseName === '.env' || baseName.startsWith('.env.')) {
     return;
   }
-
-  if (!TEXT_EXTENSIONS.has(path.extname(filePath))) {
-    return;
-  }
-
-  const lines = fs.readFileSync(filePath, 'utf8').split(/\r?\n/);
+  const lines = String(readFileSyncInside(ROOT_DIR, relPath, 'utf8')).split(/\r?\n/);
   lines.forEach((line, idx) => {
     for (const pat of SECRET_LINE_PATTERNS) {
       if (pat.regex.test(line)) {
@@ -67,12 +46,13 @@ function checkSecretFile(filePath, findings) {
 }
 
 function main() {
-  const files = [];
-  walkFiles(ROOT_DIR, files);
+  const relFiles = listFilesSyncInside(ROOT_DIR, '.', {
+    extensions: TEXT_EXTENSIONS,
+    skipDirs: SKIP_DIRS,
+  });
   const findings = [];
-
-  for (const filePath of files) {
-    checkSecretFile(filePath, findings);
+  for (const relPath of relFiles) {
+    checkSecretFile(relPath, findings);
   }
 
   if (findings.length > 0) {
@@ -84,7 +64,7 @@ function main() {
     return;
   }
 
-  console.log(`check-secrets passed across ${files.length} repository file(s).`);
+  console.log(`check-secrets passed across ${relFiles.length} repository file(s).`);
 }
 
 main();

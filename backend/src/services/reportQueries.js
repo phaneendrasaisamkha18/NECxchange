@@ -54,6 +54,20 @@ function projectCaseReportHeader(rep, reportedUser, nowMs) {
   };
 }
 
+function byCreatedAsc(first, second) {
+  return new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime();
+}
+
+function byCreatedDesc(first, second) {
+  return new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
+}
+
+function sortPriorFlagsDesc(flags) {
+  return [...flags].sort(
+    (first, second) => new Date(second.flaggedAt).getTime() - new Date(first.flaggedAt).getTime()
+  );
+}
+
 /**
  * Load a complete faculty case file with timeline, prior flags, prior reports, and frozen evidence.
  *
@@ -61,6 +75,7 @@ function projectCaseReportHeader(rep, reportedUser, nowMs) {
  * @param {object} clock - Injected clock.
  * @param {string} reportId - Report identifier.
  * @returns {object} Complete case file bundle.
+ * @throws {NotFoundError} When report ID does not exist.
  */
 export function fetchCaseFileDetails(repo, clock, reportId) {
   const { indexes } = repo.snapshot();
@@ -69,23 +84,18 @@ export function fetchCaseFileDetails(repo, clock, reportId) {
     throw new NotFoundError('Case file not found.');
   }
   const reportedUser = indexes.usersById.get(rep.reportedUserId) || null;
-  const byTimeAsc = (first, second) =>
-    new Date(first.createdAt).getTime() - new Date(second.createdAt).getTime();
-  const byTimeDesc = (first, second) =>
-    new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime();
+  const priorReports = (indexes.reportsByReportedUser.get(rep.reportedUserId) || []).filter(
+    (item) => item.id !== rep.id
+  );
 
   return {
     report: projectCaseReportHeader(rep, reportedUser, clock.nowMs()),
     reportedUser: sanitizeUser(reportedUser),
     reporterUser: sanitizeUser(indexes.usersById.get(rep.reporterId) || null),
     listing: indexes.listingsById.get(rep.listingId) || null,
-    timeline: [...(indexes.auditByListing.get(rep.listingId) || [])].sort(byTimeAsc),
-    priorReports: [...(indexes.reportsByReportedUser.get(rep.reportedUserId) || [])]
-      .filter((item) => item.id !== rep.id)
-      .sort(byTimeDesc),
-    priorFlags: [...(indexes.flagsByBuyer.get(rep.reportedUserId) || [])].sort(
-      (first, second) => new Date(second.flaggedAt).getTime() - new Date(first.flaggedAt).getTime()
-    ),
+    timeline: [...(indexes.auditByListing.get(rep.listingId) || [])].sort(byCreatedAsc),
+    priorReports: [...priorReports].sort(byCreatedDesc),
+    priorFlags: sortPriorFlagsDesc(indexes.flagsByBuyer.get(rep.reportedUserId) || []),
   };
 }
 

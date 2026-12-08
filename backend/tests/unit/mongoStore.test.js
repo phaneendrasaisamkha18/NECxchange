@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../src/config/env.js';
+import { fileExistsSyncInside } from '../../src/db/fileStore.js';
 import { createRepository } from '../../src/db/repository.js';
 import { createClock } from '../../src/utils/clock.js';
 
@@ -118,8 +119,7 @@ describe('MongoDB repository adapter & seamless JSON fallback', () => {
       isTest: true,
     });
     expect(repo.mode).toBe('json');
-    const diskStat = await fs.stat(path.join(tmpDir, 'necxchange-db.json'));
-    expect(diskStat.isFile()).toBe(true);
+    expect(fileExistsSyncInside(tmpDir, 'necxchange-db.json')).toBe(true);
     await repo.close();
     await fs.rm(tmpDir, { recursive: true, force: true });
   });

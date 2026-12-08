@@ -40,6 +40,7 @@ function assertLockedParticipant(listing, actor) {
  *
  * @param {{ state: object, indexes: object, actor: object, listingId: string, nowIso: string }} ctx - Transaction context.
  * @returns {object} Updated listing and readiness status.
+ * @throws {NotFoundError|ConflictError|ForbiddenError} When item is missing, unlocked, or caller uninvolved.
  */
 export function handleInspectionMutation(ctx) {
   const { state, indexes, actor, listingId, nowIso } = ctx;

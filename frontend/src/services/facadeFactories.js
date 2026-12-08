@@ -1,17 +1,13 @@
 /**
- * @file Compact bridge factories linking HTTP REST API calls with localStorage offline fallbacks.
- * @description Keeps `services/index.js` modular and concise under function and file line limits.
+ * @file Compact bridge factories linking HTTP REST API calls with lazy-loaded localStorage offline fallbacks.
+ * @description Keeps initial JS bundle lean while preserving identical `{ ok, data, error }` service contracts.
  * @module @necxchange/frontend/services/facadeFactories
  */
 
-import * as advisorLocal from './local/advisorLocal';
-import * as authLocal from './local/authLocal';
-import * as historyLocal from './local/historyLocal';
-import * as listingLocal from './local/listingLocal';
-import * as queueLocal from './local/queueLocal';
-import * as reportLocal from './local/reportLocal';
+import { classifyReportUrgency as sharedClassifyUrgency } from '@necxchange/shared';
 import * as apiMods from './api/apiClientModules';
 import { apiRequest, withBackendOrFallback } from './api/httpClient';
+import * as authLocal from './local/authLocal';
 
 const bridge =
   (apiFn, localFn) =>
@@ -26,6 +22,12 @@ const callApi = (path, body, localFn) =>
     () => apiRequest(path, body === undefined ? undefined : { method: 'POST', body }),
     localFn
   );
+
+const listingSubPath = (listingId, suffix) =>
+  `/listings/${encodeURIComponent(listingId)}/${suffix}`;
+
+const reqSubPath = (params, action) =>
+  listingSubPath(params.listingId, `requests/${encodeURIComponent(params.requestId)}/${action}`);
 
 /**
  * Create authentication, roster, and passkey recovery service methods.
@@ -63,23 +65,23 @@ function buildInspectionAndOtpMethods() {
     submitInspection: (actorId, params) => {
       const checks = params.checks || params;
       return callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/inspection`,
+        listingSubPath(params.listingId, 'inspection'),
         { matchesPhoto: checks.matchesPhoto, working: checks.working, noDamage: checks.noDamage },
-        () => queueLocal.submitInspection(actorId, params)
+        async () => (await import('./local/queueLocal')).submitInspection(actorId, params)
       );
     },
     sendOtp: (actorId, params) =>
-      callApi(`/listings/${encodeURIComponent(params.listingId)}/otp/send`, {}, () =>
-        queueLocal.sendOtp(actorId, params)
+      callApi(listingSubPath(params.listingId, 'otp/send'), {}, async () =>
+        (await import('./local/queueLocal')).sendOtp(actorId, params)
       ),
     verifyOtp: (actorId, params) =>
-      callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/otp/verify`,
-        { otp: params.otp },
-        () => queueLocal.verifyOtp(actorId, params)
+      callApi(listingSubPath(params.listingId, 'otp/verify'), { otp: params.otp }, async () =>
+        (await import('./local/queueLocal')).verifyOtp(actorId, params)
       ),
     runLockTimeoutSweep: (params = {}) =>
-      callApi('/admin/sweep-locks', params, () => queueLocal.runLockTimeoutSweep(params)),
+      callApi('/admin/sweep-locks', params, async () =>
+        (await import('./local/queueLocal')).runLockTimeoutSweep(params)
+      ),
   };
 }
 
@@ -87,27 +89,38 @@ function buildQueueBridgeMethods() {
   return {
     requestItem: (actorId, params) =>
       callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/request`,
+        listingSubPath(params.listingId, 'request'),
         { verificationId: params.verificationId },
-        () => queueLocal.requestItem(actorId, params)
+        async () => (await import('./local/queueLocal')).requestItem(actorId, params)
       ),
     cancelRequest: (actorId, params) =>
-      callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/requests/${encodeURIComponent(params.requestId)}/cancel`,
-        {},
-        () => queueLocal.cancelRequest(actorId, params)
+      callApi(reqSubPath(params, 'cancel'), {}, async () =>
+        (await import('./local/queueLocal')).cancelRequest(actorId, params)
       ),
     acceptRequest: (actorId, params) =>
-      callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/requests/${encodeURIComponent(params.requestId)}/accept`,
-        {},
-        () => queueLocal.acceptRequest(actorId, params)
+      callApi(reqSubPath(params, 'accept'), {}, async () =>
+        (await import('./local/queueLocal')).acceptRequest(actorId, params)
       ),
     rejectNoShow: (actorId, params) =>
-      callApi(
-        `/listings/${encodeURIComponent(params.listingId)}/requests/${encodeURIComponent(params.requestId)}/reject-noshow`,
-        {},
-        () => queueLocal.rejectNoShow(actorId, params)
+      callApi(reqSubPath(params, 'reject-noshow'), {}, async () =>
+        (await import('./local/queueLocal')).rejectNoShow(actorId, params)
+      ),
+  };
+}
+
+function buildHistoryFacadeMethods() {
+  return {
+    getMyHistory: (actorId) =>
+      callApi('/history', undefined, async () =>
+        (await import('./local/historyLocal')).getMyHistory(actorId)
+      ),
+    getNotifications: (actorId) =>
+      callApi('/notifications', undefined, async () =>
+        (await import('./local/historyLocal')).getNotifications(actorId)
+      ),
+    markNotificationRead: (actorId, notifId) =>
+      callApi(`/notifications/${encodeURIComponent(notifId)}/read`, {}, async () =>
+        (await import('./local/historyLocal')).markNotificationRead(actorId, notifId)
       ),
   };
 }
@@ -122,25 +135,18 @@ export function buildMarketFacade() {
     createListing: (actorId, payload) =>
       withBackendOrFallback(
         () => apiMods.createListingApi(payload),
-        () => listingLocal.createListing(actorId, payload)
+        async () => (await import('./local/listingLocal')).createListing(actorId, payload)
       ),
     getListings: (actorId, filters, opts = {}) =>
       withBackendOrFallback(
         () => apiMods.getListingsApi(filters, opts.signal),
-        () => listingLocal.getListings(actorId, filters)
+        async () => (await import('./local/listingLocal')).getListings(actorId, filters)
       ),
     getListingById: (actorId, listingId) =>
-      callApi(`/listings/${encodeURIComponent(listingId)}`, undefined, () =>
-        listingLocal.getListingById(actorId, listingId)
+      callApi(`/listings/${encodeURIComponent(listingId)}`, undefined, async () =>
+        (await import('./local/listingLocal')).getListingById(actorId, listingId)
       ),
-    getMyHistory: (actorId) =>
-      callApi('/history', undefined, () => historyLocal.getMyHistory(actorId)),
-    getNotifications: (actorId) =>
-      callApi('/notifications', undefined, () => historyLocal.getNotifications(actorId)),
-    markNotificationRead: (actorId, notifId) =>
-      callApi(`/notifications/${encodeURIComponent(notifId)}/read`, {}, () =>
-        historyLocal.markNotificationRead(actorId, notifId)
-      ),
+    ...buildHistoryFacadeMethods(),
     ...buildQueueBridgeMethods(),
     ...buildInspectionAndOtpMethods(),
   };
@@ -148,22 +154,29 @@ export function buildMarketFacade() {
 
 function buildAdminReportFacadeMethods() {
   return {
-    getReports: (opts) => callApi('/admin/reports', undefined, () => reportLocal.getReports(opts)),
+    getReports: (opts) =>
+      callApi('/admin/reports', undefined, async () =>
+        (await import('./local/reportLocal')).getReports(opts)
+      ),
     getReportCaseFile: (opts) =>
-      callApi(`/admin/cases/${encodeURIComponent(opts.reportId)}`, undefined, () =>
-        reportLocal.getReportCaseFile(opts)
+      callApi(`/admin/cases/${encodeURIComponent(opts.reportId)}`, undefined, async () =>
+        (await import('./local/reportLocal')).getReportCaseFile(opts)
       ),
     getWrongOtpFlags: (opts) =>
-      callApi('/admin/flags', undefined, () => reportLocal.getWrongOtpFlags(opts)),
+      callApi('/admin/flags', undefined, async () =>
+        (await import('./local/reportLocal')).getWrongOtpFlags(opts)
+      ),
     getAuditEvents: (opts) =>
-      callApi('/admin/audit', undefined, () => reportLocal.getAuditEvents(opts)),
-    getStats: () => callApi('/stats', undefined, () => reportLocal.getStats()),
+      callApi('/admin/audit', undefined, async () =>
+        (await import('./local/reportLocal')).getAuditEvents(opts)
+      ),
+    getStats: () =>
+      callApi('/stats', undefined, async () => (await import('./local/reportLocal')).getStats()),
     askAssistant: (actorId, params) =>
       withBackendOrFallback(
         () => apiMods.askAssistantApi(params),
-        () => advisorLocal.askAssistant(actorId, params)
+        async () => (await import('./local/advisorLocal')).askAssistant(actorId, params)
       ),
-    classifyReportUrgency: (params) => advisorLocal.classifyReportUrgency(params),
   };
 }
 
@@ -175,23 +188,30 @@ function buildAdminReportFacadeMethods() {
 export function buildGovernanceFacade() {
   return {
     submitReport: (actorId, params) =>
-      callApi('/reports', params, () => reportLocal.submitReport(actorId, params)),
+      callApi('/reports', params, async () =>
+        (await import('./local/reportLocal')).submitReport(actorId, params)
+      ),
     requestHelpOnLockedMeetup: (actorId, params) =>
-      callApi('/reports/need-help', params, () =>
-        reportLocal.requestHelpOnLockedMeetup(actorId, params)
+      callApi('/reports/need-help', params, async () =>
+        (await import('./local/reportLocal')).requestHelpOnLockedMeetup(actorId, params)
       ),
     suspendUser: (params) =>
       callApi(
         `/admin/users/${encodeURIComponent(params.userId)}/suspend`,
         { reportId: params.reportId, note: params.note },
-        () => reportLocal.suspendUser(params)
+        async () => (await import('./local/reportLocal')).suspendUser(params)
       ),
     resolveReport: (params) =>
       callApi(
         `/admin/cases/${encodeURIComponent(params.reportId)}/resolve`,
         { note: params.note },
-        () => reportLocal.resolveReport(params)
+        async () => (await import('./local/reportLocal')).resolveReport(params)
       ),
+    classifyReportUrgency: async (params = {}) => ({
+      ok: true,
+      data: sharedClassifyUrgency(params),
+      error: null,
+    }),
     ...buildAdminReportFacadeMethods(),
   };
 }

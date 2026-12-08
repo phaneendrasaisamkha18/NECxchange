@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_IDS,
   LOCK_TIMEOUT_MS,
+  buildEvidenceSnapshot,
+  classifyReportUrgency,
   computeImpactStats,
   createListingSchema,
   evaluateOtpAttempt,
@@ -184,5 +186,93 @@ describe('@necxchange/shared pure rules', () => {
     expect(stats.totalReused).toBe(2);
     expect(stats.itemsDonated).toBe(1);
     expect(stats.estimatedMoneySaved).toBe(1200);
+  });
+
+  it('characterizes roster normalization bounds, queue eligibility edge cases, and urgency snapshots', () => {
+    expect(parseRosterCsvText('')).toEqual({
+      ok: false,
+      entries: [],
+      errors: [],
+      error: 'CSV content is empty.',
+    });
+    const shortAliases = parseRosterCsvText('23NEC0000801,m,2,mech\n23NEC0000802,f,3rd,ece');
+    expect(shortAliases.ok).toBe(true);
+    expect(shortAliases.entries).toEqual([
+      { regId: '23NEC0000801', gender: 'Male', year: '2nd', branch: 'Mechanical' },
+      { regId: '23NEC0000802', gender: 'Female', year: '3rd', branch: 'ECE' },
+    ]);
+
+    const firstYr = {
+      id: 'b_first',
+      regId: '24NEC0000901',
+      hallTicketNo: 'HT901',
+      gender: 'Male',
+      year: '1st',
+    };
+    const openListing = {
+      id: 'l_open',
+      sellerId: 's_1',
+      sellerGender: 'Male',
+      status: 'Available',
+    };
+    const firstYrErr = validateRequestEligibility({
+      actor: firstYr,
+      listing: openListing,
+      requests: [],
+      verificationId: 'HT901',
+    });
+    expect(firstYrErr.ok).toBe(false);
+    expect(firstYrErr.error).toContain('1st-year buyers must verify with their Registration ID');
+
+    const senior = {
+      id: 'b_sen',
+      regId: '22NEC0000902',
+      hallTicketNo: '22711A0902',
+      gender: 'Male',
+      year: '3rd',
+    };
+    const seniorOk = validateRequestEligibility({
+      actor: senior,
+      listing: openListing,
+      requests: [],
+      verificationId: '22711A0902',
+    });
+    expect(seniorOk.ok).toBe(true);
+
+    const medUrg = classifyReportUrgency({
+      reason: 'No-show without notice',
+      details: 'Buyer waited 15 mins',
+    });
+    expect(medUrg.urgency).toBe('Medium');
+    expect(medUrg.urgencyReasons[0].code).toBe('STANDARD_CONDUCT');
+
+    const highUrg = classifyReportUrgency({
+      reason: 'Harassment or ragging behaviour',
+      details: 'Threatened outside canteen',
+      isNeedHelp: true,
+    });
+    expect(highUrg.urgency).toBe('High');
+    expect(highUrg.urgencyReasons.map((item) => item.code)).toEqual([
+      'NEED_HELP_ESCALATION',
+      'HIGH_SEVERITY_KEYWORD',
+      'ANTI_RAGGING_REASON',
+    ]);
+
+    const snap = buildEvidenceSnapshot({
+      listing: {
+        id: 'l_snap',
+        itemName: 'Casio',
+        mode: 'Sell',
+        price: 300,
+        status: 'Fixed/Locked',
+      },
+      requests: [],
+      sellerUser: { hallTicketNo: '22711A0501' },
+      lockedBuyerUser: { regId: '24NEC0004201' },
+      capturedAt: '2026-12-08T00:00:00.000Z',
+    });
+    expect(snap.sellerHallTicket).toBe('22711A0501');
+    expect(snap.lockedBuyerRegId).toBe('24NEC0004201');
+    expect(isLockExpired({ status: 'Available' }, null, Date.now())).toBe(false);
   });
 });

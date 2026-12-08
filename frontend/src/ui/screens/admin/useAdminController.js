@@ -18,19 +18,21 @@ import { useAdminHandlers } from './useAdminHandlers.js';
 
 export { useAdminHandlers };
 
-function applyAdminPayloads(responses, setters) {
+function applyAdminPayloads(responses, setError, setCollections) {
   const [statsRes, reportsRes, flagsRes, auditRes, rosterRes] = responses;
   const failed = [statsRes, reportsRes, flagsRes, auditRes, rosterRes].find((item) => !item.ok);
   if (failed) {
-    setters.setError(failed.error || 'Failed to load admin data.');
+    setError(failed.error || 'Failed to load admin data.');
     return;
   }
-  setters.setError('');
-  setters.setStats(statsRes.data.stats || statsRes.data);
-  setters.setReports(reportsRes.data.reports);
-  setters.setFlags(flagsRes.data.flags);
-  setters.setAuditEvents(auditRes.data.events);
-  setters.setRoster(rosterRes.data.roster);
+  setError('');
+  setCollections({
+    stats: statsRes.data.stats || statsRes.data,
+    reports: reportsRes.data.reports,
+    flags: flagsRes.data.flags,
+    auditEvents: auditRes.data.events,
+    roster: rosterRes.data.roster,
+  });
 }
 
 function useAdminSessionSync({
@@ -62,26 +64,6 @@ function useAdminSessionSync({
   }, [loadDashboard, loadCaseFile, reportId, setCheckingAuth, setUnlocked]);
 }
 
-function useAdminCollectionsState() {
-  const [stats, setStats] = useState(null);
-  const [reports, setReports] = useState([]);
-  const [flags, setFlags] = useState([]);
-  const [auditEvents, setAuditEvents] = useState([]);
-  const [roster, setRoster] = useState([]);
-  return {
-    stats,
-    setStats,
-    reports,
-    setReports,
-    flags,
-    setFlags,
-    auditEvents,
-    setAuditEvents,
-    roster,
-    setRoster,
-  };
-}
-
 /**
  * Fetches dashboard stats, reports, Wrong-OTP flags, audit trail, roster, and active case file.
  * @param {string | undefined} reportId - Optional case file id from route params.
@@ -93,7 +75,13 @@ export function useAdminDataState(reportId) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [caseState, setCaseState] = useState({ loading: false, error: '', data: null });
-  const cols = useAdminCollectionsState();
+  const [collections, setCollections] = useState({
+    stats: null,
+    reports: [],
+    flags: [],
+    auditEvents: [],
+    roster: [],
+  });
 
   const loadDashboard = useCallback(async () => {
     setLoading(true);
@@ -105,8 +93,7 @@ export function useAdminDataState(reportId) {
       services.getRoster({ adminVerified: true }),
     ]);
     setLoading(false);
-    applyAdminPayloads(responses, { ...cols, setError });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    applyAdminPayloads(responses, setError, setCollections);
   }, []);
 
   const loadCaseFile = useCallback(async (targetId) => {
@@ -129,7 +116,7 @@ export function useAdminDataState(reportId) {
     checkingAuth,
     loading,
     error,
-    ...cols,
+    ...collections,
     caseState,
     loadDashboard,
     loadCaseFile,

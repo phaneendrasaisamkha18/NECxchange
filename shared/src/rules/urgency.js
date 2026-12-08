@@ -7,29 +7,33 @@
 import { HIGH_URGENCY_KEYWORDS } from '../constants.js';
 import { emptyInspection } from './queue.js';
 
+function buildReasonEntry(code, rule, severity = 'High') {
+  return { code, rule, severity };
+}
+
 function collectHighReasons({ reason, matchedKeywords, isNeedHelp }) {
   const reasons = [];
   if (isNeedHelp) {
-    reasons.push({
-      code: 'NEED_HELP_ESCALATION',
-      rule: 'Escalated immediately via locked meet-up "Need help" trigger',
-      severity: 'High',
-    });
+    reasons.push(
+      buildReasonEntry(
+        'NEED_HELP_ESCALATION',
+        'Escalated immediately via locked meet-up "Need help" trigger'
+      )
+    );
   }
   if (matchedKeywords.length > 0) {
-    reasons.push({
-      code: 'HIGH_SEVERITY_KEYWORD',
-      rule: `Matched safety keywords: ${matchedKeywords.join(', ')}`,
-      severity: 'High',
-    });
+    reasons.push(
+      buildReasonEntry(
+        'HIGH_SEVERITY_KEYWORD',
+        `Matched safety keywords: ${matchedKeywords.join(', ')}`
+      )
+    );
   }
   const loweredReason = reason.toLowerCase();
   if (loweredReason.includes('ragging') || loweredReason.includes('harassment')) {
-    reasons.push({
-      code: 'ANTI_RAGGING_REASON',
-      rule: `Submitted under "${reason}" priority category`,
-      severity: 'High',
-    });
+    reasons.push(
+      buildReasonEntry('ANTI_RAGGING_REASON', `Submitted under "${reason}" priority category`)
+    );
   }
   return reasons;
 }
@@ -78,6 +82,10 @@ function snapshotQueueEntries(requests, listingId) {
     }));
 }
 
+function cloneInspectionState(inspection) {
+  return inspection ? JSON.parse(JSON.stringify(inspection)) : emptyInspection();
+}
+
 /**
  * Capture an immutable snapshot of listing, handover state, and FIFO queue when a report is filed.
  *
@@ -101,13 +109,11 @@ export function buildEvidenceSnapshot({
     meetUpSpot: listing.meetUpSpot,
     meetUpTime: listing.meetUpTime,
     sellerRegId: listing.sellerRegId,
-    sellerHallTicket: sellerUser?.hallTicketNo || '',
-    lockedBuyerRegId: lockedBuyerUser?.regId || null,
+    sellerHallTicket: sellerUser ? sellerUser.hallTicketNo || '' : '',
+    lockedBuyerRegId: lockedBuyerUser ? lockedBuyerUser.regId || null : null,
     otpPending: Boolean(listing.otpCode),
     otpAttempts: listing.otpAttempts || 0,
-    inspection: listing.inspection
-      ? JSON.parse(JSON.stringify(listing.inspection))
-      : emptyInspection(),
+    inspection: cloneInspectionState(listing.inspection),
     queueSnapshot: snapshotQueueEntries(requests, listing.id),
   };
 }

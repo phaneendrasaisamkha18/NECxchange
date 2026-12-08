@@ -50,7 +50,7 @@ function countQueryHits(haystack, queryTokens) {
   return hits;
 }
 
-function buildOneLineReason(listing, effectivePrice, actorBranch, demandCount) {
+function buildOneLineReason({ listing, effectivePrice, actorBranch, demandCount }) {
   const priceTag =
     effectivePrice === 0
       ? 'Zero-rupee senior donation'
@@ -65,7 +65,7 @@ function buildOneLineReason(listing, effectivePrice, actorBranch, demandCount) {
   return `${priceTag} ${branchNote}, ready at ${listing.meetUpSpot}.`;
 }
 
-function scoreAndExplainListing(listing, actorBranch, queryTokens, demandCount) {
+function scoreAndExplainListing({ listing, actorBranch, queryTokens, demandCount }) {
   const category = resolveCategoryTag(listing.category, listing.itemName, listing.description);
   const haystack =
     `${listing.itemName} ${listing.description} ${category} ${listing.sellerBranch}`.toLowerCase();
@@ -77,7 +77,7 @@ function scoreAndExplainListing(listing, actorBranch, queryTokens, demandCount) 
     effectivePrice,
     matchHits: countQueryHits(haystack, queryTokens),
     branchBonus: listing.sellerBranch === actorBranch ? 1 : 0,
-    reason: buildOneLineReason(listing, effectivePrice, actorBranch, demandCount),
+    reason: buildOneLineReason({ listing, effectivePrice, actorBranch, demandCount }),
   };
 }
 
@@ -89,12 +89,10 @@ function incrementCounter(map, key) {
   map.set(key, (map.get(key) || 0) + 1);
 }
 
-function tallyActiveDemand(requests, listingMap, branch, counters) {
+function tallyActiveDemand({ requests, listingMap, branch, counters }) {
   for (const req of requests) {
-    if (req.status !== 'pending' && req.status !== 'locked') {
-      continue;
-    }
-    const parent = listingMap.get(req.listingId);
+    const isActive = req.status === 'pending' || req.status === 'locked';
+    const parent = isActive ? listingMap.get(req.listingId) : null;
     if (!parent) {
       continue;
     }
@@ -123,7 +121,7 @@ function tallyPortalSupplyAndDemand(portalListings, requests, branch) {
     }
   }
 
-  tallyActiveDemand(requests, listingMap, branch, counters);
+  tallyActiveDemand({ requests, listingMap, branch, counters });
   return counters;
 }
 
@@ -159,11 +157,9 @@ export function computeCampusShortages({ listings, requests, gender, branch = ''
 }
 
 function isListingMatchCandidate(item, actor, maxPrice) {
-  if (
-    item.sellerGender !== actor.gender ||
-    item.status !== 'Available' ||
-    item.sellerId === actor.id
-  ) {
+  const isPortalOpen =
+    item.sellerGender === actor.gender && item.status === 'Available' && item.sellerId !== actor.id;
+  if (!isPortalOpen) {
     return false;
   }
   const price = item.mode === 'Donate' ? 0 : Number(item.price || 0);
@@ -192,7 +188,7 @@ function buildPassItOnPrompt(actor, topShortage) {
   return `Pass it on: ${getCategoryLabel(topShortage.category)} currently has ${topShortage.queuedDemand} waiting request(s) in your ${actor.gender} portal.`;
 }
 
-function buildAdvisorSummary(scored, actor, maxPrice, urgentShortage) {
+function buildAdvisorSummary({ scored, actor, maxPrice, urgentShortage }) {
   if (scored.length === 0) {
     const budgetText = maxPrice !== null ? ` under ${formatCurrency(maxPrice)}` : '';
     const gapHint = urgentShortage
@@ -202,6 +198,23 @@ function buildAdvisorSummary(scored, actor, maxPrice, urgentShortage) {
   }
   const freeCount = scored.filter((item) => item.effectivePrice === 0).length;
   return `Found ${scored.length} ${actor.gender} portal match(es) (${freeCount} zero-rupee donation${freeCount === 1 ? '' : 's'} prioritized first, then lowest resale).`;
+}
+
+function rankPortalRecommendations({ actor, listings, queryTokens, maxPrice, demandLookup }) {
+  return listings
+    .filter((item) => isListingMatchCandidate(item, actor, maxPrice))
+    .map((item) => {
+      const cat = resolveCategoryTag(item.category, item.itemName, item.description);
+      return scoreAndExplainListing({
+        listing: item,
+        actorBranch: actor.branch,
+        queryTokens,
+        demandCount: demandLookup.get(cat) || 0,
+      });
+    })
+    .filter((entry) => queryTokens.length === 0 || entry.matchHits > 0)
+    .sort(compareAdvisorMatches)
+    .slice(0, ADVISOR_RECOMMENDATION_LIMIT);
 }
 
 /**
@@ -221,20 +234,16 @@ export function runReuseAdvisor({ actor, query, listings, requests }) {
     branch: actor.branch,
   });
   const demandLookup = new Map(shortages.map((entry) => [entry.category, entry.queuedDemand]));
-
-  const scored = listings
-    .filter((item) => isListingMatchCandidate(item, actor, maxPrice))
-    .map((item) => {
-      const cat = resolveCategoryTag(item.category, item.itemName, item.description);
-      return scoreAndExplainListing(item, actor.branch, queryTokens, demandLookup.get(cat) || 0);
-    })
-    .filter((entry) => queryTokens.length === 0 || entry.matchHits > 0)
-    .sort(compareAdvisorMatches)
-    .slice(0, ADVISOR_RECOMMENDATION_LIMIT);
-
+  const scored = rankPortalRecommendations({
+    actor,
+    listings,
+    queryTokens,
+    maxPrice,
+    demandLookup,
+  });
   const urgentShortage = shortages[0];
   return {
-    summary: buildAdvisorSummary(scored, actor, maxPrice, urgentShortage),
+    summary: buildAdvisorSummary({ scored, actor, maxPrice, urgentShortage }),
     recommendations: scored,
     shortages: shortages.slice(0, SHORTAGE_DISPLAY_LIMIT),
     passItOnPrompt: buildPassItOnPrompt(actor, urgentShortage),

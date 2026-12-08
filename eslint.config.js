@@ -251,6 +251,12 @@ export default [
     },
   },
   {
+    files: ['backend/src/db/fileStore.js'],
+    rules: {
+      'security/detect-non-literal-fs-filename': 'off',
+    },
+  },
+  {
     files: ['**/tests/**/*.{js,jsx,mjs}', 'e2e/**/*.{js,jsx,mjs}', '**/*.config.{js,mjs}'],
     rules: {
       'max-lines-per-function': 'off',

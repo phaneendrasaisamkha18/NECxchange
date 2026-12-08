@@ -22,7 +22,7 @@ function initCategoryAccumulator() {
   return map;
 }
 
-function accumulateCategoryMetric(categoryTotals, category, isDonation, itemSaved) {
+function accumulateCategoryMetric(categoryTotals, { category, isDonation, itemSaved }) {
   const bucket = categoryTotals.get(category) || categoryTotals.get('other');
   if (!bucket) {
     return;
@@ -46,7 +46,11 @@ function summarizeCompletedSavings(completedListings) {
     const itemSaved = Math.max(0, baseValue - paid);
 
     moneySaved += itemSaved;
-    accumulateCategoryMetric(categoryTotals, category, item.mode === 'Donate', itemSaved);
+    accumulateCategoryMetric(categoryTotals, {
+      category,
+      isDonation: item.mode === 'Donate',
+      itemSaved,
+    });
   }
 
   return { moneySaved, reusedByCategory: Array.from(categoryTotals.values()) };

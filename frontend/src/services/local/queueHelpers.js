@@ -14,19 +14,21 @@ import { generateId } from '../cryptoService';
 
 const LOCKED_OR_COMPLETED = new Set(['Fixed/Locked', 'Sold', 'Donated']);
 
+const HIDDEN_PRIVATE_FIELDS = Object.freeze({
+  sellerBlock: null,
+  sellerClassNo: null,
+  sellerSection: null,
+  sellerPhone: null,
+  meetUpSpot: null,
+  meetUpTime: null,
+  lockedAt: null,
+  inspection: null,
+  otpExpiresAt: null,
+});
+
 function projectListingPrivateFields(listing, canSeePrivate) {
   if (!canSeePrivate) {
-    return {
-      sellerBlock: null,
-      sellerClassNo: null,
-      sellerSection: null,
-      sellerPhone: null,
-      meetUpSpot: null,
-      meetUpTime: null,
-      lockedAt: null,
-      inspection: null,
-      otpExpiresAt: null,
-    };
+    return HIDDEN_PRIVATE_FIELDS;
   }
   return {
     sellerBlock: listing.sellerBlock,

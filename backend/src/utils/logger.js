@@ -4,9 +4,10 @@
  * @module @necxchange/backend/utils/logger
  */
 
-import fs from 'node:fs';
-import path from 'node:path';
 import { LOG_LEVEL_WEIGHTS, LOG_MAX_BYTES, LOG_ROTATION_COUNT } from '../config/constants.js';
+import { appendRotatingLogInside } from '../db/fileStore.js';
+
+const LOG_FILE_NAME = 'necxchange.log';
 
 const REDACTED_MASK = '[REDACTED]';
 const SENSITIVE_KEYS = new Set([
@@ -41,25 +42,13 @@ export function redactLogFields(payload) {
   return Object.fromEntries(cleanEntries);
 }
 
-function rotateLogFilesIfNeeded(logFilePath) {
-  if (!fs.existsSync(logFilePath) || fs.statSync(logFilePath).size < LOG_MAX_BYTES) {
-    return;
-  }
-  for (let idx = LOG_ROTATION_COUNT - 1; idx >= 1; idx -= 1) {
-    const src = `${logFilePath}.${idx}`;
-    const dst = `${logFilePath}.${idx + 1}`;
-    if (fs.existsSync(src)) {
-      fs.renameSync(src, dst);
-    }
-  }
-  fs.renameSync(logFilePath, `${logFilePath}.1`);
-}
-
-function appendLogLine(logFilePath, line) {
+function appendLogLine(logDir, line) {
   try {
-    fs.mkdirSync(path.dirname(logFilePath), { recursive: true });
-    rotateLogFilesIfNeeded(logFilePath);
-    fs.appendFileSync(logFilePath, `${line}\n`, 'utf8');
+    appendRotatingLogInside(logDir, LOG_FILE_NAME, {
+      line,
+      maxBytes: LOG_MAX_BYTES,
+      maxBackups: LOG_ROTATION_COUNT,
+    });
   } catch {
     // Non-fatal file logging fallback
   }
@@ -81,8 +70,8 @@ function emitStructuredLog(config, msgLevel, message, meta) {
     const stream = msgLevel === 'error' ? console.error : console.log;
     stream(line);
   }
-  if (config.logFilePath) {
-    appendLogLine(config.logFilePath, line);
+  if (config.logDir) {
+    appendLogLine(config.logDir, line);
   }
 }
 
@@ -97,8 +86,7 @@ export function createLogger(options = {}) {
   const infoWeight = LOG_LEVEL_WEIGHTS.get('info');
   const config = {
     minWeight: LOG_LEVEL_WEIGHTS.get(level) || infoWeight,
-    logFilePath:
-      options.enableFile && options.logDir ? path.join(options.logDir, 'necxchange.log') : null,
+    logDir: options.enableFile && options.logDir ? options.logDir : null,
     silent: Boolean(options.silent),
   };
 

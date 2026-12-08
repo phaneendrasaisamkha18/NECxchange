@@ -16,7 +16,7 @@
     "build": "npm --workspace=shared run build && npm --workspace=frontend run build",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "quality:unused": "knip",
     "quality:cycles": "npx madge --circular --extensions js,jsx,mjs shared/src frontend/src backend/src scripts",
     "check:style": "node scripts/check-style.mjs",
