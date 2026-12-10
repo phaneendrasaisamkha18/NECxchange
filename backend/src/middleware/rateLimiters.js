@@ -9,7 +9,10 @@ import { HEALTH_RATE_LIMIT_MAX } from '../config/constants.js';
 
 const DEFAULT_AUTH_MAX = 40;
 const DEFAULT_OTP_MAX = 25;
+const ROSTER_LOOKUP_MAX = 20;
 const TEST_PASS_MULTIPLIER = 100;
+const HTTP_TOO_MANY = 429;
+const MS_IN_SEC = 1000;
 
 function makeLimiter({ windowMs, max, message, skipInTests }) {
   return rateLimit({
@@ -17,6 +20,11 @@ function makeLimiter({ windowMs, max, message, skipInTests }) {
     max: skipInTests ? max * TEST_PASS_MULTIPLIER : max,
     standardHeaders: true,
     legacyHeaders: false,
+    handler: (_req, res, _next, options) => {
+      const retrySec = Math.max(1, Math.ceil((options.windowMs || windowMs) / MS_IN_SEC));
+      res.set('Retry-After', String(retrySec));
+      res.status(HTTP_TOO_MANY).json(options.message);
+    },
     message: {
       ok: false,
       data: null,
@@ -34,31 +42,26 @@ function makeLimiter({ windowMs, max, message, skipInTests }) {
  */
 export function createRateLimiters({ env, forceEnable = false }) {
   const skipInTests = env.NODE_ENV === 'test' && !forceEnable;
+  const build = (max, message) =>
+    makeLimiter({ windowMs: env.RATE_LIMIT_WINDOW_MS, max, message, skipInTests });
 
   return {
-    authLimiter: makeLimiter({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: DEFAULT_AUTH_MAX,
-      message: 'Too many authentication attempts. Wait a few minutes and try again.',
-      skipInTests,
-    }),
-    otpLimiter: makeLimiter({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: DEFAULT_OTP_MAX,
-      message: 'Too many OTP verification requests. Please wait before retrying.',
-      skipInTests,
-    }),
-    writeLimiter: makeLimiter({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: env.RATE_LIMIT_MAX_REQUESTS,
-      message: 'Rate limit exceeded. Slow down and retry shortly.',
-      skipInTests,
-    }),
-    healthLimiter: makeLimiter({
-      windowMs: env.RATE_LIMIT_WINDOW_MS,
-      max: HEALTH_RATE_LIMIT_MAX,
-      message: 'Health check rate limit exceeded.',
-      skipInTests,
-    }),
+    authLimiter: build(
+      DEFAULT_AUTH_MAX,
+      'Too many authentication attempts. Wait a few minutes and try again.'
+    ),
+    otpLimiter: build(
+      DEFAULT_OTP_MAX,
+      'Too many OTP verification requests. Please wait before retrying.'
+    ),
+    writeLimiter: build(
+      env.RATE_LIMIT_MAX_REQUESTS,
+      'Rate limit exceeded. Slow down and retry shortly.'
+    ),
+    healthLimiter: build(HEALTH_RATE_LIMIT_MAX, 'Health check rate limit exceeded.'),
+    rosterLookupLimiter: build(
+      ROSTER_LOOKUP_MAX,
+      'Too many roster lookup requests. Wait a few minutes before retrying.'
+    ),
   };
 }

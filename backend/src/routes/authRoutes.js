@@ -49,7 +49,12 @@ function mountResetRoutes(router, controller, limiters) {
 }
 
 function mountRecoveryAndAdminRoutes(router, controller, { adminGuard, limiters }) {
-  router.get('/auth/roster/:regId', validateParams(regIdParamSchema), controller.lookupRoster);
+  router.get(
+    '/auth/roster/:regId',
+    limiters.rosterLookupLimiter,
+    validateParams(regIdParamSchema),
+    controller.lookupRoster
+  );
   router.get('/auth/roster', adminGuard.requireAdmin, controller.getRoster);
   router.post(
     '/auth/roster',

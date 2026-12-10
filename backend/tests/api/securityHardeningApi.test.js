@@ -407,4 +407,31 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
     expect(admDetail.status).toBe(200);
     expect(admImg.status).toBe(200);
   });
+
+  it('S2: rate limits GET /api/auth/roster/:regId to 20 per window with Retry-After and Cache-Control no-store', async () => {
+    const bundle = await createApp({
+      rawEnv: {
+        NODE_ENV: 'test',
+        DATA_DIR: ':memory:',
+        ADMIN_PIN,
+        JWT_SECRET: 'test-only-32-character-jwt-secret-key!',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+      },
+      silentLogger: true,
+      startSweeper: false,
+      forceRateLimits: true,
+    });
+    apps.push(bundle);
+
+    for (let i = 0; i < 20; i += 1) {
+      const res = await request(bundle.app).get('/api/auth/roster/22NEC0000501');
+      expect(res.status).toBe(200);
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
+
+    const throttled = await request(bundle.app).get('/api/auth/roster/22NEC0000501');
+    expect(throttled.status).toBe(429);
+    expect(Number(throttled.headers['retry-after'])).toBeGreaterThanOrEqual(1);
+    expect(throttled.body.code).toBe('ERR_RATE_LIMIT');
+  });
 });
