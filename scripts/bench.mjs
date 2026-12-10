@@ -4,13 +4,12 @@
  * @module @necxchange/scripts/bench
  */
 
-import fs from 'node:fs/promises';
-import os from 'node:os';
-import path from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { createRepository } from '../backend/src/db/repository.js';
 import { createExpirySweeper } from '../backend/src/scheduler/expirySweeper.js';
 import { createListingService } from '../backend/src/services/listingService.js';
+import { createQueueService } from '../backend/src/services/queueService.js';
+import { measureWriteBenchmarks } from './benchWrites.mjs';
 
 const BENCH_USERS = 5000;
 const BENCH_LISTINGS = 10000;
@@ -103,13 +102,15 @@ function seedLargeState(state, nowIso) {
 async function measureBrowseP95(listingSvc) {
   const timings = [];
   const actor = { id: 'usr_bench_0', gender: 'Male', year: '2nd', branch: 'CSE' };
+  const query = {
+    actor,
+    filters: { branch: 'CSE', mode: 'Donate', category: 'drafter' },
+    adminVerified: false,
+  };
+  await listingSvc.getListings(query);
   for (let run = 0; run < BENCH_ITERATIONS; run += 1) {
     const start = performance.now();
-    listingSvc.getListings({
-      actor,
-      filters: { branch: 'CSE', mode: 'Donate', category: 'drafter' },
-      adminVerified: false,
-    });
+    await listingSvc.getListings(query);
     timings.push(performance.now() - start);
   }
   timings.sort((first, second) => first - second);
@@ -118,23 +119,23 @@ async function measureBrowseP95(listingSvc) {
 }
 
 async function runBenchmarks() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'necxchange-bench-'));
   const baseMs = new Date('2026-12-07T08:00:00.000Z').getTime();
   const clock = { nowMs: () => baseMs, nowIso: () => new Date(baseMs).toISOString() };
-  const repo = await createRepository({ dataDir: dir, clock, isTest: true });
+  const repo = await createRepository({ dataDir: ':memory:', clock, isTest: true });
   await repo.mutate(({ state }) => seedLargeState(state, clock.nowIso()));
 
   const listingSvc = createListingService({ repo, cache: null, clock });
   const sweeper = createExpirySweeper({ repo, clock });
+  const queueSvc = createQueueService({ repo, clock, sweeper });
   const browseP95Ms = await measureBrowseP95(listingSvc);
+  const writes = await measureWriteBenchmarks({ repo, listingSvc, queueSvc, clock });
 
   const sweepStart = performance.now();
   await sweeper.runSweep(baseMs + ONE_DAY_MS);
   const sweepMs = performance.now() - sweepStart;
 
-  await fs.rm(dir, { recursive: true, force: true });
   process.stdout.write(
-    `bench: 10,000 listings / 5,000 users -> browse p95=${browseP95Ms.toFixed(2)}ms, sweep=${sweepMs.toFixed(2)}ms\n`
+    `bench: 10,000 listings / 5,000 users -> browse p95=${browseP95Ms.toFixed(2)}ms, sweep=${sweepMs.toFixed(2)}ms | writes p95(ms): create=${writes.createP95.toFixed(2)}, join=${writes.joinP95.toFixed(2)}, accept=${writes.acceptP95.toFixed(2)}, cancel=${writes.cancelP95.toFixed(2)}, verifyOtp=${writes.verifyOtpP95.toFixed(2)}\n`
   );
   if (browseP95Ms > MAX_BROWSE_P95_MS || sweepMs > MAX_SWEEP_MS) {
     throw new Error('Performance benchmark threshold exceeded.');

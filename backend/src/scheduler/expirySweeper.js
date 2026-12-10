@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import { isLockExpired, LOCK_TIMEOUT_MS, MAX_SWEEP_BATCH } from '@necxchange/shared';
 import { SWEEP_INTERVAL_MS, SWEEP_JITTER_MAX_MS } from '../config/constants.js';
+import { createListingDeltaPatcher } from '../db/incrementalIndexes.js';
 import { expireSingleListingLock } from './expiryLockRelease.js';
 import { createMinHeap } from './minHeap.js';
 
@@ -91,7 +92,8 @@ async function runSweepBatch({ heap, repo, candidateIds, nowMs }) {
     async (atomic, holder) => {
       await atomic.bulkExpireListings(updates, nowIso);
       await atomic.reconcileCounters(holder.state.users, holder.state.requests);
-    }
+    },
+    createListingDeltaPatcher(candidateIds)
   );
   return { released: updates.length };
 }

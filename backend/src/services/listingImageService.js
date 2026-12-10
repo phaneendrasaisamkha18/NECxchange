@@ -212,3 +212,25 @@ export function matchesListingFilters(item, filters) {
   }
   return matchesPriceAndSearch(item, filters.maxPrice, filters.searchTerm);
 }
+
+function compareCreatedAtIsoDesc(first, second) {
+  if (second.createdAt === first.createdAt) {
+    return 0;
+  }
+  return second.createdAt > first.createdAt ? 1 : -1;
+}
+
+/**
+ * Filter and sort matching listing IDs newest-first using zero-allocation ISO timestamp order.
+ *
+ * @param {Array<object>} pool - Portal candidate listings.
+ * @param {object} filters - Normalized query filters.
+ * @param {string} searchTerm - Lowercase search string.
+ * @returns {Array<string>} Sorted listing IDs.
+ */
+export function sortMatchedListingIds(pool, filters, searchTerm) {
+  const filterOpts = { ...filters, searchTerm };
+  const matched = pool.filter((item) => matchesListingFilters(item, filterOpts));
+  matched.sort(compareCreatedAtIsoDesc);
+  return matched.map((entry) => entry.id);
+}

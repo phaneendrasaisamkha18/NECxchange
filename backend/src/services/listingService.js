@@ -6,6 +6,7 @@
 
 import { emptyInspection, inferCategoryTag, MAX_PRICE } from '@necxchange/shared';
 import { CACHE_LISTINGS_TTL_MS } from '../config/constants.js';
+import { patchListingCreateIndexes } from '../db/incrementalIndexes.js';
 import { AuthError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { validateImageDataUrl } from '../utils/imageSignature.js';
 import { sanitizeListingTextFields } from '../utils/sanitize.js';
@@ -13,11 +14,11 @@ import { generateEntityId } from '../utils/timingSafe.js';
 import {
   canOpenPortalListing,
   fetchListingImagePayload,
-  matchesListingFilters,
   offloadHeavyImagesIfOversized,
   projectNotificationForActor,
   reconcileExpiredInSlice,
   sliceCursorPage,
+  sortMatchedListingIds,
 } from './listingImageService.js';
 import {
   buildListingDetailProjection,
@@ -99,7 +100,9 @@ async function createListingEntry(deps, actor, payload) {
         createdAt: created.createdAt,
       });
     },
-    ['listings', 'stats']
+    ['listings', 'stats'],
+    null,
+    patchListingCreateIndexes
   );
   return { listing: sanitizeListingForViewer(created, actor.id), user: updatedUser };
 }
@@ -172,15 +175,7 @@ function resolveMatchingIds(deps, opts, scope) {
   let ids = deps.cache ? deps.cache.get(scope.cacheKey) : null;
   if (!ids) {
     const pool = resolveMatchingPool(state, indexes, opts.filters, scope);
-    ids = pool
-      .filter((item) =>
-        matchesListingFilters(item, { ...opts.filters, searchTerm: scope.searchTerm })
-      )
-      .sort(
-        (first, second) =>
-          new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
-      )
-      .map((item) => item.id);
+    ids = sortMatchedListingIds(pool, opts.filters, scope.searchTerm);
     if (deps.cache) {
       deps.cache.set(scope.cacheKey, ids, { ttlMs: CACHE_LISTINGS_TTL_MS, tags: ['listings'] });
     }

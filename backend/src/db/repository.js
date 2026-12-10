@@ -4,6 +4,7 @@
  * @module @necxchange/backend/db/repository
  */
 
+import { captureStateWatermarks } from './incrementalIndexes.js';
 import { buildIndexes } from './indexes.js';
 import { createMongoStore } from './mongoStore.js';
 import { createBackendSeedData, createEmptyBackendState } from './seed.js';
@@ -19,8 +20,13 @@ function invalidateCacheTags(cache, tags) {
 }
 
 async function runSerializedMutation(holder, store, cache, params) {
+  const beforeLens = params.patchIndexes ? captureStateWatermarks(holder.state) : null;
   const outcome = await params.mutatorFn(holder);
-  Object.assign(holder, { indexes: buildIndexes(holder.state) });
+  if (typeof params.patchIndexes === 'function') {
+    params.patchIndexes({ state: holder.state, indexes: holder.indexes, outcome, beforeLens });
+  } else {
+    Object.assign(holder, { indexes: buildIndexes(holder.state) });
+  }
   await store.persist(holder.state);
   if (store.atomic && typeof params.afterMongoPersist === 'function') {
     await params.afterMongoPersist(store.atomic, holder);
@@ -90,12 +96,13 @@ export async function createRepository(options) {
     ping: async () => (typeof store.ping === 'function' ? store.ping() : true),
     close: () => store.close(),
     snapshot: () => holder,
-    mutate: (mutatorFn, tags = [], afterMongoPersist = null) =>
+    mutate: (mutatorFn, tags = [], afterMongoPersist = null, patchIndexes = null) =>
       store.enqueue(() =>
         runSerializedMutation(holder, store, options.cache, {
           mutatorFn,
           tags,
           afterMongoPersist,
+          patchIndexes,
         })
       ),
     resetToSeed: buildResetHandler({ holder, store, seedFn, cache: options.cache }),

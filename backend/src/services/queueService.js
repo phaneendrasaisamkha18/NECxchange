@@ -6,6 +6,7 @@
 
 import { isLockExpired, MAX_ACTIVE_REQUESTS, sortAndRenumberQueue } from '@necxchange/shared';
 import { OTP_LOCKOUT_THRESHOLD } from '../config/constants.js';
+import { createListingDeltaPatcher, patchRequestJoinIndexes } from '../db/incrementalIndexes.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
 import { generateSecureOtp } from '../utils/timingSafe.js';
 import { assertNotLockedOut, clearAuthFailures, recordAuthFailure } from './authLockoutService.js';
@@ -122,7 +123,8 @@ async function executeVerifyWithLockout(deps, actor, params, clientIp = 'unknown
     const res = await repo.mutate(
       (ctx) => handleVerifyOtpMutation({ ...ctx, actor, ...params, clock, sweeper }),
       ['listings', 'stats'],
-      syncAtomicCounters
+      syncAtomicCounters,
+      createListingDeltaPatcher([params.listingId])
     );
     if (res?.outcome === 'retry_error') {
       throw new ValidationError(res.message, res.details);
@@ -144,11 +146,21 @@ function buildHandoverMethods(deps) {
   return {
     submitInspection: async (actor, { listingId }) => {
       await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
-      return repo.mutate((ctx) => runInspect(ctx, actor, listingId), ['listings']);
+      return repo.mutate(
+        (ctx) => runInspect(ctx, actor, listingId),
+        ['listings'],
+        null,
+        createListingDeltaPatcher([listingId])
+      );
     },
     sendOtp: async (actor, { listingId }) => {
       await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
-      return repo.mutate((ctx) => runSend(ctx, actor, listingId), ['listings']);
+      return repo.mutate(
+        (ctx) => runSend(ctx, actor, listingId),
+        ['listings'],
+        null,
+        createListingDeltaPatcher([listingId])
+      );
     },
     verifyOtp: (actor, params, clientIp) => executeVerifyWithLockout(deps, actor, params, clientIp),
   };
@@ -169,7 +181,8 @@ async function executeJoinWithAtomicSlot(deps, actor, args) {
     return await repo.mutate(
       (ctx) => handleJoinQueueMutation({ ...ctx, actor, ...args, clock }),
       ['listings', 'stats'],
-      syncAtomicCounters
+      syncAtomicCounters,
+      patchRequestJoinIndexes
     );
   } catch (err) {
     if (repo.atomic) {
@@ -192,7 +205,8 @@ function runLockedMutation(deps, mutatorFn) {
     return deps.repo.mutate(
       (ctx) => mutatorFn(ctx, actor, params),
       ['listings', 'stats'],
-      syncAtomicCounters
+      syncAtomicCounters,
+      createListingDeltaPatcher([params.listingId])
     );
   };
 }
