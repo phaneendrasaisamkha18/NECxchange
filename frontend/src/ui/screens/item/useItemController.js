@@ -183,18 +183,21 @@ export function useItemActions(id, user, core) {
 
   const handleRequestItem = async (event) => {
     event.preventDefault();
-    const res = await core.runAction(
-      () =>
-        services.requestItem(user.id, {
-          listingId: id,
-          verificationId,
-          idempotencyKey: reqIdemKeyRef.current,
-        }),
-      'Added to FIFO queue. You will be notified when the seller responds.'
-    );
-    if (res.ok) {
+    try {
+      const res = await core.runAction(
+        () =>
+          services.requestItem(user.id, {
+            listingId: id,
+            verificationId,
+            idempotencyKey: reqIdemKeyRef.current,
+          }),
+        'Added to FIFO queue. You will be notified when the seller responds.'
+      );
+      if (res.ok) {
+        setVerificationId('');
+      }
+    } finally {
       reqIdemKeyRef.current = generateUuid();
-      setVerificationId('');
     }
   };
 

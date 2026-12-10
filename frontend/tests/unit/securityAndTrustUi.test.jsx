@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom';
 import rootVercel from '../../../vercel.json' with { type: 'json' };
 import frontendVercel from '../../vercel.json' with { type: 'json' };
+import { API_TIMEOUT_MS } from '../../src/lib/constants';
 import { clearFormDraft, readFormDraft, writeFormDraft } from '../../src/lib/drafts';
 import { usePolitePolling } from '../../src/lib/usePolitePolling';
 import { OfflineBanner } from '../../src/ui/components/OfflineBanner';
@@ -140,5 +141,67 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
     await vi.advanceTimersByTimeAsync(15000);
     expect(pollFn).toHaveBeenCalledTimes(1);
     unmount();
+  });
+
+  it('uses 65s timeout, suppresses waking banner on silent /health fail, auto-clears waking state on recovery, and rotates Idempotency-Key per submission', async () => {
+    expect(API_TIMEOUT_MS).toBe(65000);
+    vi.stubEnv('VITE_API_BASE_URL', 'https://necxchange-api.onrender.com');
+    vi.resetModules();
+
+    const sentIdemKeys = [];
+    const scriptedResponses = [
+      () => Promise.reject(new Error('silent wake-up timeout')),
+      () => Promise.resolve({ ok: false, status: 503, json: async () => ({}) }),
+      () =>
+        Promise.resolve({
+          ok: true,
+          status: 201,
+          json: async () => ({ ok: true, data: { listing: { id: 'lst_1' } }, error: null }),
+        }),
+      () => Promise.reject(new Error('network down 1')),
+      () => Promise.reject(new Error('network down 2')),
+      () => Promise.reject(new Error('network down 3')),
+      () =>
+        Promise.resolve({
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true, data: { items: [] }, error: null }),
+        }),
+    ];
+    const fetchMock = vi.fn().mockImplementation(async (_url, init) => {
+      const idemHeader = init?.headers?.['Idempotency-Key'];
+      if (idemHeader) {
+        sentIdemKeys.push(idemHeader);
+      }
+      return scriptedResponses.shift()();
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const httpClient = await import('../../src/services/api/httpClient');
+    httpClient.triggerSilentBackendWakeup();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(httpClient.getServiceStatus().isOfflineFallback).toBe(false);
+
+    const fixedKey = '11111111-1111-4111-8111-111111111111';
+    const postRes = await httpClient.apiRequest('/listings', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': fixedKey },
+      body: { itemName: 'Casio Calculator' },
+    });
+    expect(postRes.ok).toBe(true);
+    expect(sentIdemKeys).toEqual([fixedKey, fixedKey]);
+
+    const secondPost = await httpClient.apiRequest('/listings', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': fixedKey },
+      body: { itemName: 'Omega Drafter' },
+    });
+    expect(secondPost.ok).toBe(false);
+    expect(sentIdemKeys[2]).not.toBe(fixedKey);
+    expect(httpClient.getServiceStatus().isOfflineFallback).toBe(true);
+
+    const recoveryRes = await httpClient.apiRequest('/listings');
+    expect(recoveryRes.ok).toBe(true);
+    expect(httpClient.getServiceStatus().isOfflineFallback).toBe(false);
   });
 });

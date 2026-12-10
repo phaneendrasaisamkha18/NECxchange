@@ -89,6 +89,21 @@ function useSellPhotoUpload(updateField) {
   return { photoInfo, setPhotoInfo, photoError, setPhotoError, handleFileUpload };
 }
 
+async function submitSellForm(event, ctx) {
+  event.preventDefault();
+  const validationErrors = validateListingForm(ctx.form);
+  if (Object.keys(validationErrors).length > 0) {
+    ctx.setErrors(validationErrors);
+    ctx.setServerError('Please review highlighted fields below.');
+    return ctx.focusErrors();
+  }
+  try {
+    return await publishListing({ ...ctx, idempotencyKey: ctx.idemKeyRef.current });
+  } finally {
+    Object.assign(ctx.idemKeyRef, { current: generateUuid() });
+  }
+}
+
 /**
  * Encapsulates Sell form state, photo compression, auto-category tag, and publishing action.
  * @param {object} errorBoxRef - Ref for focusing validation errors cleanly.
@@ -115,22 +130,16 @@ function useSellController(errorBoxRef) {
   };
   const photoCtrl = useSellPhotoUpload(updateField);
   const handleModeSwitch = (mode) => {
+    idemKeyRef.current = generateUuid();
     setForm((prev) => ({ ...prev, mode, price: mode === 'Donate' ? '0' : prev.price }));
     setErrors((prev) => omitErrorKey(prev, 'price'));
   };
-  const handleSubmit = async (event) => {
-    event.preventDefault();
-    const validationErrors = validateListingForm(form);
-    if (Object.keys(validationErrors).length > 0) {
-      setErrors(validationErrors);
-      setServerError('Please review highlighted fields below.');
-      return focusErrors();
-    }
-    return publishListing({
+  const handleSubmit = (event) =>
+    submitSellForm(event, {
       user,
       form,
       inferredCategory,
-      idempotencyKey: idemKeyRef.current,
+      idemKeyRef,
       setSubmitting,
       setServerError,
       setErrors,
@@ -138,7 +147,6 @@ function useSellController(errorBoxRef) {
       refreshSession,
       navigate,
     });
-  };
   return {
     user,
     form,

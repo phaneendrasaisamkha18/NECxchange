@@ -161,15 +161,18 @@ function useReportModalController({ open, listing, loading, error, onSubmit, onC
       return;
     }
     setLocalError('');
-    await onSubmit({
-      listingId: listing.id,
-      reportedUserId: listing.targetUserId,
-      reason,
-      details: details.trim(),
-      idempotencyKey: idemKeyRef.current,
-    });
-    if (draftKey) {
-      clearFormDraft(draftKey);
+    try {
+      await onSubmit({
+        listingId: listing.id,
+        reportedUserId: listing.targetUserId,
+        reason,
+        details: details.trim(),
+        idempotencyKey: idemKeyRef.current,
+      });
+      if (draftKey) {
+        clearFormDraft(draftKey);
+      }
+    } finally {
       idemKeyRef.current = generateUuid();
     }
   };
