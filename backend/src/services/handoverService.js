@@ -134,7 +134,7 @@ export function handleSendOtpMutation(ctx) {
   return { sent: true, expiresAt, listing: sanitizeListingForViewer(listing, actor.id) };
 }
 
-function throwWrongOtpRetryError(state, listing, outcome, ctx) {
+function buildWrongOtpRetryOutcome(state, listing, outcome, ctx) {
   Object.assign(listing, { otpAttempts: outcome.nextAttempts });
   appendAuditEvent(state, {
     eventType: 'OTP_WRONG_ATTEMPT',
@@ -146,10 +146,11 @@ function throwWrongOtpRetryError(state, listing, outcome, ctx) {
     createdAt: ctx.nowIso,
   });
   const suffix = outcome.remaining === 1 ? '' : 's';
-  throw new ValidationError(
-    `Incorrect OTP. ${outcome.remaining} attempt${suffix} remaining before buyer lock and queue advance.`,
-    { attemptsRemaining: outcome.remaining, otpAttempts: outcome.nextAttempts }
-  );
+  return {
+    outcome: 'retry_error',
+    message: `Incorrect OTP. ${outcome.remaining} attempt${suffix} remaining before buyer lock and queue advance.`,
+    details: { attemptsRemaining: outcome.remaining, otpAttempts: outcome.nextAttempts },
+  };
 }
 
 function finishBlockedVerify(ctx, { listing, lockedReq, buyer, outcome, nowIso }) {
@@ -206,7 +207,7 @@ export function handleVerifyOtpMutation(ctx) {
     return finalizeSuccessVerify({ state, listing, lockedReq, actor, buyer, ...outcome, nowIso });
   }
   if (outcome.outcome === 'retry') {
-    throwWrongOtpRetryError(state, listing, outcome, { actor, buyer, nowIso });
+    return buildWrongOtpRetryOutcome(state, listing, outcome, { actor, buyer, nowIso });
   }
   return finishBlockedVerify(ctx, { listing, lockedReq, buyer, outcome, nowIso });
 }

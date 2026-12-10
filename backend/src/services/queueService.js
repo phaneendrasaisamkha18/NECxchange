@@ -6,7 +6,7 @@
 
 import { isLockExpired, MAX_ACTIVE_REQUESTS, sortAndRenumberQueue } from '@necxchange/shared';
 import { OTP_LOCKOUT_THRESHOLD } from '../config/constants.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
 import { generateSecureOtp } from '../utils/timingSafe.js';
 import { assertNotLockedOut, clearAuthFailures, recordAuthFailure } from './authLockoutService.js';
 import {
@@ -124,6 +124,9 @@ async function executeVerifyWithLockout(deps, actor, params, clientIp = 'unknown
       ['listings', 'stats'],
       syncAtomicCounters
     );
+    if (res?.outcome === 'retry_error') {
+      throw new ValidationError(res.message, res.details);
+    }
     await clearAuthFailures(deps, lockKey);
     return res;
   } catch (err) {

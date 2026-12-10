@@ -215,4 +215,91 @@ describe('Concurrency serialization & O(1) index scale guarantees', () => {
     expect(succeeded).toHaveLength(2);
     expect(outcomes.length - succeeded.length).toBe(18);
   });
+
+  it('S4a: caps 25 parallel wrong OTP submits at 3 strikes and applies 7-day block + flag once', async () => {
+    const clock = createClock(new Date('2026-12-07T08:00:00.000Z').getTime());
+    const bundle = await spawnBundle(clock);
+    await bundle.repo.mutate(({ indexes }) => {
+      const target = indexes.listingsById.get('lst_m_1');
+      target.inspection = {
+        seller: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: clock.nowIso() },
+        buyer: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: clock.nowIso() },
+      };
+      target.otpCode = '4829';
+      target.otpExpiresAt = new Date(clock.nowMs() + 10 * 60 * 1000).toISOString();
+      target.otpAttempts = 0;
+    });
+
+    const sellerLogin = await request(bundle.app)
+      .post('/api/auth/login')
+      .send({ regId: '22NEC0000501', passkey: 'nec123' });
+    const sellerToken = sellerLogin.body.data.token;
+
+    const initialFlags = bundle.repo.snapshot().state.wrongOtpFlags.length;
+    const storm = Array.from({ length: 25 }, () =>
+      request(bundle.app)
+        .post('/api/listings/lst_m_1/otp/verify')
+        .set('Authorization', `Bearer ${sellerToken}`)
+        .send({ otp: '0000' })
+    );
+    const results = await Promise.all(storm);
+    const blockedCount = results.filter(
+      (res) => res.status === 200 && res.body?.data?.outcome === 'blocked_and_reassigned'
+    ).length;
+
+    expect(blockedCount).toBe(1);
+    const snap = bundle.repo.snapshot();
+    const buyer = snap.indexes.usersById.get('usr_m_buyer1');
+    expect(buyer.requestBlockedUntil).toBeTruthy();
+    expect(snap.state.wrongOtpFlags.length).toBe(initialFlags + 1);
+    const otpFailAudits = snap.state.auditEvents.filter(
+      (ev) => ev.listingId === 'lst_m_1' && ev.eventType === 'OTP_WRONG_ATTEMPT'
+    );
+    expect(otpFailAudits.length).toBeLessThanOrEqual(2);
+  });
+
+  it('S4b-c: completes parallel valid OTP handover exactly once and rejects OTP reuse', async () => {
+    const clock = createClock(new Date('2026-12-07T08:00:00.000Z').getTime());
+    const bundle = await spawnBundle(clock);
+    await bundle.repo.mutate(({ indexes }) => {
+      const target = indexes.listingsById.get('lst_m_1');
+      target.inspection = {
+        seller: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: clock.nowIso() },
+        buyer: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: clock.nowIso() },
+      };
+      target.otpCode = '4829';
+      target.otpExpiresAt = new Date(clock.nowMs() + 10 * 60 * 1000).toISOString();
+      target.otpAttempts = 0;
+    });
+
+    const sellerLogin = await request(bundle.app)
+      .post('/api/auth/login')
+      .send({ regId: '22NEC0000501', passkey: 'nec123' });
+    const sellerToken = sellerLogin.body.data.token;
+
+    const parallelVerify = Array.from({ length: 12 }, () =>
+      request(bundle.app)
+        .post('/api/listings/lst_m_1/otp/verify')
+        .set('Authorization', `Bearer ${sellerToken}`)
+        .send({ otp: '4829' })
+    );
+    const results = await Promise.all(parallelVerify);
+    const completed = results.filter(
+      (res) => res.status === 200 && res.body?.data?.outcome === 'completed'
+    );
+    expect(completed).toHaveLength(1);
+    expect(results.filter((res) => res.status >= 400).length).toBe(11);
+
+    const listing = bundle.repo.snapshot().indexes.listingsById.get('lst_m_1');
+    expect(listing.status).toBe('Sold');
+    expect(listing.otpCode).toBeNull();
+
+    // Advance beyond auth lockout cooldown to verify pure domain OTP-reuse rejection returns 400
+    clock.advanceMs(20 * 60 * 1000);
+    const reuseRes = await request(bundle.app)
+      .post('/api/listings/lst_m_1/otp/verify')
+      .set('Authorization', `Bearer ${sellerToken}`)
+      .send({ otp: '4829' });
+    expect(reuseRes.status).toBe(400);
+  });
 });
