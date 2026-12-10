@@ -5,10 +5,27 @@
  */
 
 import express from 'express';
-import { createListingSchema, listingQuerySchema } from '@necxchange/shared';
-import { validateBody, validateQuery } from '../middleware/validate.js';
+import {
+  createListingSchema,
+  idParamSchema,
+  listingQuerySchema,
+  queueActionParamsSchema,
+} from '@necxchange/shared';
+import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 
-function mountCatalogRoutes(router, controller, { authMiddleware, limiters, idempotency }) {
+function mountHistoryAndAlertRoutes(router, controller, authMiddleware) {
+  router.get('/history', authMiddleware.requireAuth, controller.history);
+  router.get('/notifications', authMiddleware.requireAuth, controller.notifications);
+  router.post(
+    '/notifications/:id/read',
+    validateParams(idParamSchema),
+    authMiddleware.requireAuth,
+    controller.markRead
+  );
+}
+
+function mountCatalogRoutes(router, controller, deps) {
+  const { authMiddleware, limiters, idempotency } = deps;
   router.get(
     '/listings',
     authMiddleware.optionalAuth,
@@ -23,23 +40,38 @@ function mountCatalogRoutes(router, controller, { authMiddleware, limiters, idem
     validateBody(createListingSchema),
     controller.create
   );
-  router.get('/listings/:id', authMiddleware.optionalAuth, controller.getById);
-  router.get('/listings/:id/image', authMiddleware.optionalAuth, controller.getImage);
-  router.get('/history', authMiddleware.requireAuth, controller.history);
-  router.get('/notifications', authMiddleware.requireAuth, controller.notifications);
-  router.post('/notifications/:id/read', authMiddleware.requireAuth, controller.markRead);
+  router.get(
+    '/listings/:id',
+    validateParams(idParamSchema),
+    authMiddleware.optionalAuth,
+    controller.getById
+  );
+  router.get(
+    '/listings/:id/image',
+    validateParams(idParamSchema),
+    authMiddleware.optionalAuth,
+    controller.getImage
+  );
+  mountHistoryAndAlertRoutes(router, controller, authMiddleware);
 }
 
 function mountOtpRoutes(router, controller, { authMiddleware, limiters }) {
-  router.post('/listings/:id/inspection', authMiddleware.requireAuth, controller.submitInspection);
+  router.post(
+    '/listings/:id/inspection',
+    validateParams(idParamSchema),
+    authMiddleware.requireAuth,
+    controller.submitInspection
+  );
   router.post(
     '/listings/:id/otp/send',
+    validateParams(idParamSchema),
     authMiddleware.requireAuth,
     limiters.otpLimiter,
     controller.sendOtp
   );
   router.post(
     '/listings/:id/otp/verify',
+    validateParams(idParamSchema),
     authMiddleware.requireAuth,
     limiters.otpLimiter,
     controller.verifyOtp
@@ -50,6 +82,7 @@ function mountQueueRoutes(router, controller, deps) {
   const { authMiddleware, limiters, idempotency } = deps;
   router.post(
     '/listings/:id/request',
+    validateParams(idParamSchema),
     authMiddleware.requireAuth,
     limiters.writeLimiter,
     idempotency,
@@ -57,16 +90,19 @@ function mountQueueRoutes(router, controller, deps) {
   );
   router.post(
     '/listings/:id/requests/:reqId/cancel',
+    validateParams(queueActionParamsSchema),
     authMiddleware.requireAuth,
     controller.cancelRequest
   );
   router.post(
     '/listings/:id/requests/:reqId/accept',
+    validateParams(queueActionParamsSchema),
     authMiddleware.requireAuth,
     controller.acceptRequest
   );
   router.post(
     '/listings/:id/requests/:reqId/reject-noshow',
+    validateParams(queueActionParamsSchema),
     authMiddleware.requireAuth,
     controller.rejectNoShow
   );

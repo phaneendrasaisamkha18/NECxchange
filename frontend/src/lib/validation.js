@@ -7,6 +7,9 @@
 import {
   ACADEMIC_YEARS,
   BRANCHES,
+  CONTACT_EMAIL_LEAK_PATTERN,
+  CONTACT_PHONE_LEAK_PATTERN,
+  CONTACT_URL_LEAK_PATTERN,
   GENDERS,
   HALL_TICKET_MIN_LENGTH,
   PASSKEY_MIN_LENGTH,
@@ -181,6 +184,30 @@ function collectListingSellerErrors(form, errors) {
   collectSellerRoomFields(form, errors);
 }
 
+function hasContactDetailsLeak(text) {
+  const value = String(text || '');
+  return (
+    CONTACT_PHONE_LEAK_PATTERN.test(value) ||
+    CONTACT_EMAIL_LEAK_PATTERN.test(value) ||
+    CONTACT_URL_LEAK_PATTERN.test(value)
+  );
+}
+
+function collectItemTextErrors(form, errors) {
+  if (!String(form.itemName || '').trim()) {
+    Object.assign(errors, { itemName: 'Item name is required.' });
+  } else if (hasContactDetailsLeak(form.itemName)) {
+    Object.assign(errors, {
+      itemName: 'Remove phone numbers, emails, or URLs; details unlock only for #1 buyer.',
+    });
+  }
+  if (hasContactDetailsLeak(form.description)) {
+    Object.assign(errors, {
+      description: 'Remove phone numbers, emails, or URLs; details unlock only for #1 buyer.',
+    });
+  }
+}
+
 /**
  * Validate unrestricted Sell/Donate gear form without requiring a locked category dropdown.
  *
@@ -189,9 +216,7 @@ function collectListingSellerErrors(form, errors) {
  */
 export function validateListingForm(form) {
   const errors = {};
-  if (!String(form.itemName || '').trim()) {
-    Object.assign(errors, { itemName: 'Item name is required.' });
-  }
+  collectItemTextErrors(form, errors);
   if (!form.usage) {
     Object.assign(errors, { usage: 'Usage duration is required.' });
   }

@@ -4,13 +4,16 @@
  * @module @necxchange/frontend/ui/components/ReportModal
  */
 
-import { useEffect, useState } from 'react';
-import { ShieldAlert, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ShieldAlert, ShieldCheck, X } from 'lucide-react';
+import { generateUuid } from '../../lib/clock.js';
 import {
   REPORT_DETAILS_MIN_LEN,
   REPORT_REASONS,
   REPORT_TEXTAREA_ROWS,
 } from '../../lib/constants.js';
+import { clearFormDraft, readFormDraft, writeFormDraft } from '../../lib/drafts.js';
+import { maskIdentityCode } from '../../lib/format.js';
 import { Button } from './Button.jsx';
 import { FormField, SelectInput, TextAreaInput } from './FormField.jsx';
 
@@ -32,7 +35,7 @@ function ReportModalHeader(props) {
           </h2>
           <p className="text-xs text-slate">
             Anti-Ragging &amp; Integrity Review · Reg ID{' '}
-            <span className="font-mono font-medium text-ink">{regId}</span>
+            <span className="font-mono font-medium text-ink">{maskIdentityCode(regId)}</span>
           </p>
         </div>
       </div>
@@ -98,6 +101,14 @@ function ReportModalForm(props) {
         />
       </FormField>
 
+      <div className="flex items-start gap-2 rounded-lg border border-teal/30 bg-paper p-2.5 text-xs text-ink-2">
+        <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-teal" aria-hidden="true" />
+        <span>
+          <strong>Confidential Zero-Ragging Guarantee:</strong> Reported students are never notified
+          that a report exists or who filed it.
+        </span>
+      </div>
+
       <div className="flex flex-wrap justify-end gap-2 border-t border-hairline pt-3">
         <Button variant="secondary" disabled={loading} onClick={onClose}>
           Cancel
@@ -110,16 +121,12 @@ function ReportModalForm(props) {
   );
 }
 
-/**
- * Renders a modal dialog for submitting a campus safety/misconduct report.
- * @param {object} props - Modal state, target user, listing, loading/error state, and callbacks.
- * @returns {JSX.Element | null} Accessible modal dialog or null when closed.
- */
-export function ReportModal(props) {
-  const { open, targetUser, listing, loading, error, onSubmit, onClose } = props;
-  const [reason, setReason] = useState(REPORT_REASONS[0]);
-  const [details, setDetails] = useState('');
-  const [localError, setLocalError] = useState('');
+function useReportModalEffects({ open, loading, onClose, draftKey, reason, details }) {
+  useEffect(() => {
+    if (draftKey && (details || reason !== REPORT_REASONS[0])) {
+      writeFormDraft(draftKey, { reason, details });
+    }
+  }, [draftKey, reason, details]);
 
   useEffect(() => {
     if (!open) {
@@ -133,10 +140,17 @@ export function ReportModal(props) {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [open, loading, onClose]);
+}
 
-  if (!open || !targetUser || !listing) {
-    return null;
-  }
+function useReportModalController({ open, listing, loading, error, onSubmit, onClose }) {
+  const draftKey = listing ? `report:${listing.id}` : '';
+  const initialDraft = draftKey ? readFormDraft(draftKey) : null;
+  const [reason, setReason] = useState(initialDraft?.reason || REPORT_REASONS[0]);
+  const [details, setDetails] = useState(initialDraft?.details || '');
+  const [localError, setLocalError] = useState('');
+  const idemKeyRef = useRef(generateUuid());
+
+  useReportModalEffects({ open, loading, onClose, draftKey, reason, details });
 
   const handleFormSubmit = async (event) => {
     event.preventDefault();
@@ -149,11 +163,46 @@ export function ReportModal(props) {
     setLocalError('');
     await onSubmit({
       listingId: listing.id,
-      reportedUserId: targetUser.id,
+      reportedUserId: listing.targetUserId,
       reason,
       details: details.trim(),
+      idempotencyKey: idemKeyRef.current,
     });
+    if (draftKey) {
+      clearFormDraft(draftKey);
+      idemKeyRef.current = generateUuid();
+    }
   };
+
+  return {
+    reason,
+    setReason,
+    details,
+    setDetails,
+    displayError: localError || error,
+    handleFormSubmit,
+  };
+}
+
+/**
+ * Renders a modal dialog for submitting a campus safety/misconduct report.
+ * @param {object} props - Modal state, target user, listing, loading/error state, and callbacks.
+ * @returns {JSX.Element | null} Accessible modal dialog or null when closed.
+ */
+export function ReportModal(props) {
+  const { open, targetUser, listing, loading, error, onSubmit, onClose } = props;
+  const ctrl = useReportModalController({
+    open,
+    listing: listing ? { ...listing, targetUserId: targetUser?.id } : null,
+    loading,
+    error,
+    onSubmit,
+    onClose,
+  });
+
+  if (!open || !targetUser || !listing) {
+    return null;
+  }
 
   return (
     <div
@@ -165,13 +214,13 @@ export function ReportModal(props) {
       <div className="w-full max-w-lg rounded-xl border border-rule-strong bg-white p-5 shadow-lg sm:p-6">
         <ReportModalHeader regId={targetUser.regId} onClose={onClose} />
         <ReportModalForm
-          reason={reason}
-          details={details}
-          displayError={localError || error}
+          reason={ctrl.reason}
+          details={ctrl.details}
+          displayError={ctrl.displayError}
           loading={loading}
-          onReasonChange={setReason}
-          onDetailsChange={setDetails}
-          onSubmit={handleFormSubmit}
+          onReasonChange={ctrl.setReason}
+          onDetailsChange={ctrl.setDetails}
+          onSubmit={ctrl.handleFormSubmit}
           onClose={onClose}
         />
       </div>

@@ -18,6 +18,9 @@ const BASE_UNIQUE_COLLECTIONS = Object.freeze([
   ['notifications', 'id'],
   ['auditEvents', 'id'],
   ['resetOtps', 'regId'],
+  ['authLockouts', 'key'],
+  ['tokenRevocations', 'jti'],
+  ['handoverOtps', 'listingId'],
 ]);
 
 /** @type {ReadonlyArray<[string, Record<string, 1|-1>]>} */
@@ -35,6 +38,31 @@ const COMPOUND_INDEX_SPECS = Object.freeze([
   ['auditEvents', { listingId: 1, createdAt: -1 }],
 ]);
 
+const TTL_COLLECTIONS = Object.freeze([
+  'idempotencyKeys',
+  'resetOtps',
+  'authLockouts',
+  'tokenRevocations',
+  'handoverOtps',
+]);
+
+/**
+ * Build TTL index creation tasks cleanly across bounded ephemeral collections.
+ *
+ * @param {import('mongodb').Db} db - MongoDB database handle.
+ * @returns {Array<Promise<string>>} Index creation promises.
+ */
+function buildTtlIndexTasks(db) {
+  return [
+    db
+      .collection('idempotencyKeys')
+      .createIndex({ userId: 1, route: 1, key: 1 }, { unique: true, background: true }),
+    ...TTL_COLLECTIONS.map((col) =>
+      db.collection(col).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, background: true })
+    ),
+  ];
+}
+
 /**
  * Create all unique, compound, and TTL indexes idempotently across MongoDB collections.
  *
@@ -50,18 +78,7 @@ export async function ensureAllMongoIndexes(db) {
   const queryTasks = COMPOUND_INDEX_SPECS.map(([col, keys]) =>
     db.collection(col).createIndex(keys, { background: true })
   );
-  const ttlTasks = [
-    db
-      .collection('idempotencyKeys')
-      .createIndex({ userId: 1, route: 1, key: 1 }, { unique: true, background: true }),
-    db
-      .collection('idempotencyKeys')
-      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, background: true }),
-    db
-      .collection('resetOtps')
-      .createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, background: true }),
-  ];
-  await Promise.allSettled([...uniqueTasks, ...queryTasks, ...ttlTasks]);
+  await Promise.allSettled([...uniqueTasks, ...queryTasks, ...buildTtlIndexTasks(db)]);
 }
 
 /**

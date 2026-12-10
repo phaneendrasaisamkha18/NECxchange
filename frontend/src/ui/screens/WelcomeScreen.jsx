@@ -6,7 +6,9 @@
 
 import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, KeyRound, ListOrdered, LogIn, ShieldCheck, UserCheck } from 'lucide-react';
+import { useApp } from '../../state/AppContext.jsx';
 import { BrandLogo } from '../components/BrandLogo.jsx';
+import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
 import { PublicShell } from '../components/PublicShell.jsx';
 
 const STEP_CARDS = [
@@ -155,6 +157,7 @@ function WelcomeStepsGrid() {
  */
 export function WelcomeScreen() {
   const navigate = useNavigate();
+  const { serviceStatus } = useApp();
 
   return (
     <PublicShell maxWidth="max-w-6xl" headerRight={<WelcomeHeaderNav />}>
@@ -162,6 +165,7 @@ export function WelcomeScreen() {
         <div className="flex justify-center">
           <BrandLogo variant="hero" slogan="By students for students" />
         </div>
+        <PortalTrustStrip serviceStatus={serviceStatus} />
         <WelcomeHeroSection onNavigate={navigate} />
         <WelcomeStepsGrid />
         <footer className="card-stone flex flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-4 py-3 text-sm font-medium text-slate">

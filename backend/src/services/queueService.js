@@ -5,8 +5,10 @@
  */
 
 import { isLockExpired, MAX_ACTIVE_REQUESTS, sortAndRenumberQueue } from '@necxchange/shared';
+import { OTP_LOCKOUT_THRESHOLD } from '../config/constants.js';
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { generateSecureOtp } from '../utils/timingSafe.js';
+import { assertNotLockedOut, clearAuthFailures, recordAuthFailure } from './authLockoutService.js';
 import {
   handleInspectionMutation,
   handleSendOtpMutation,
@@ -111,14 +113,31 @@ async function syncAtomicCounters(atomic, holder) {
   await atomic.reconcileCounters(holder.state.users, holder.state.requests);
 }
 
+async function executeVerifyWithLockout(deps, actor, params, clientIp = 'unknown') {
+  const { repo, clock, sweeper } = deps;
+  const lockKey = `otp:${params.listingId}:${actor.id}:${clientIp}`;
+  assertNotLockedOut(deps, lockKey);
+  await reconcileExpiredIfDue({ repo, clock, sweeper, listingId: params.listingId });
+  try {
+    const res = await repo.mutate(
+      (ctx) => handleVerifyOtpMutation({ ...ctx, actor, ...params, clock, sweeper }),
+      ['listings', 'stats'],
+      syncAtomicCounters
+    );
+    await clearAuthFailures(deps, lockKey);
+    return res;
+  } catch (err) {
+    await recordAuthFailure(deps, { key: lockKey, threshold: OTP_LOCKOUT_THRESHOLD });
+    throw err;
+  }
+}
+
 function buildHandoverMethods(deps) {
   const { repo, clock, sweeper } = deps;
   const runInspect = (ctx, actor, id) =>
     handleInspectionMutation({ ...ctx, actor, listingId: id, nowIso: clock.nowIso() });
   const runSend = (ctx, actor, id) =>
     handleSendOtpMutation({ ...ctx, actor, listingId: id, otp: generateSecureOtp(), clock });
-  const runVerify = (ctx, actor, args) =>
-    handleVerifyOtpMutation({ ...ctx, actor, ...args, clock, sweeper });
   return {
     submitInspection: async (actor, { listingId }) => {
       await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
@@ -128,14 +147,7 @@ function buildHandoverMethods(deps) {
       await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
       return repo.mutate((ctx) => runSend(ctx, actor, listingId), ['listings']);
     },
-    verifyOtp: async (actor, params) => {
-      await reconcileExpiredIfDue({ repo, clock, sweeper, listingId: params.listingId });
-      return repo.mutate(
-        (ctx) => runVerify(ctx, actor, params),
-        ['listings', 'stats'],
-        syncAtomicCounters
-      );
-    },
+    verifyOtp: (actor, params, clientIp) => executeVerifyWithLockout(deps, actor, params, clientIp),
   };
 }
 

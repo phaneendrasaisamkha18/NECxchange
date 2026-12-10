@@ -113,3 +113,78 @@ export function fetchListingImagePayload(deps, { listingId, actor, adminVerified
     .slice(0, ETAG_DIGEST_CHARS);
   return { photoDataUrl: listing.photoDataUrl, etag: `"${digest}"` };
 }
+
+function hasActiveBuyerOtp(listing, actorId, nowMs) {
+  if (!listing || listing.status !== 'Fixed/Locked' || listing.lockedBuyerId !== actorId) {
+    return false;
+  }
+  return Boolean(listing.otpExpiresAt && new Date(listing.otpExpiresAt).getTime() > nowMs);
+}
+
+function resolveNotificationText(item, listing, otpActive) {
+  const label = listing ? listing.itemName : 'item';
+  if (item.type === 'otp' && !otpActive) {
+    return `Handover OTP notice for ${label} (no longer active).`;
+  }
+  return item.message;
+}
+
+/**
+ * Project a student notification safely, hiding inactive/expired handover OTP codes.
+ *
+ * @param {object} item - Stored notification record.
+ * @param {object} indexes - Repository secondary indexes.
+ * @param {{ actorId: string, nowMs: number }} ctx - Viewer ID and epoch clock.
+ * @returns {object} Notification projection safe for delivery.
+ */
+export function projectNotificationForActor(item, indexes, { actorId, nowMs }) {
+  const listing = item.listingId ? indexes.listingsById.get(item.listingId) : null;
+  const otpActive = hasActiveBuyerOtp(listing, actorId, nowMs);
+  return {
+    id: item.id,
+    userId: item.userId,
+    type: item.type,
+    title: item.title,
+    message: resolveNotificationText(item, listing, otpActive),
+    listingId: item.listingId || null,
+    otpCode: otpActive ? item.otpCode : null,
+    read: Boolean(item.read),
+    createdAt: item.createdAt,
+  };
+}
+
+function matchesPriceAndSearch(item, maxPrice, searchTerm) {
+  if (Number(maxPrice) > 0 && item.mode === 'Sell' && item.price > Number(maxPrice)) {
+    return false;
+  }
+  if (!searchTerm) {
+    return true;
+  }
+  const hay =
+    `${item.itemName} ${item.description} ${item.sellerName} ${item.sellerBranch} ${item.category}`.toLowerCase();
+  return hay.includes(searchTerm);
+}
+
+function matchesOption(actualValue, requestedValue) {
+  if (!requestedValue || requestedValue === 'ALL' || requestedValue === 'all') {
+    return true;
+  }
+  return actualValue === requestedValue;
+}
+
+/**
+ * Filter listing records against portal branch, category, mode, status ceiling, and search term.
+ *
+ * @param {object} item - Candidate listing entity.
+ * @param {object} filters - Normalized query filter criteria.
+ * @returns {boolean} True when listing matches all criteria.
+ */
+export function matchesListingFilters(item, filters) {
+  if (item.status === 'Removed') {
+    return false;
+  }
+  if (!matchesOption(item.category, filters.category) || !matchesOption(item.mode, filters.mode)) {
+    return false;
+  }
+  return matchesPriceAndSearch(item, filters.maxPrice, filters.searchTerm);
+}

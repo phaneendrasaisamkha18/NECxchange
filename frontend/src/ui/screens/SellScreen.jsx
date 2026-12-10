@@ -7,9 +7,9 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ShieldAlert } from 'lucide-react';
-import { MEETUP_SPOTS, MEETUP_TIMES, USAGE_OPTIONS } from '../../lib/constants.js';
+import { generateUuid } from '../../lib/clock.js';
 import { inferCategoryTag } from '../../lib/format.js';
-import { compressImageFile, getSampleGearPhoto } from '../../lib/image.js';
+import { compressImageFile } from '../../lib/image.js';
 import { validateListingForm } from '../../lib/validation.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
@@ -17,41 +17,10 @@ import { AppShell } from '../components/AppShell.jsx';
 import { Button } from '../components/Button.jsx';
 import { EmptyState } from '../components/EmptyState.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
+import { buildInitialSellForm, clearFormDraft, useSellDraftSync } from './sell/sellDraftHelpers.js';
 import { SellModeDetailsSection, SellPhotoSection } from './sell/SellDetailsAndPhotoSections.jsx';
 import { SellPreviewAside } from './sell/SellPreviewAside.jsx';
 import { SellMeetupVerificationSection } from './sell/SellVerificationSection.jsx';
-
-function buildSellerDefaults(userObj) {
-  return {
-    sellerName: userObj.fullName || '',
-    sellerRegId: userObj.regId || '',
-    hallTicketNo: userObj.hallTicketNo || '',
-    sellerPhone: userObj.phone || '',
-    sellerBlock: userObj.block || 'A-Block',
-    sellerClassNo: userObj.classNo || '',
-    sellerSection: userObj.section || '',
-  };
-}
-
-/**
- * Builds initial form state pre-filled cleanly from signed-in senior profile details.
- * @param {object | null} rawUser - Signed-in student record.
- * @returns {object} Initial SellScreen form state object.
- */
-function createInitialSellForm(rawUser) {
-  return {
-    mode: 'Sell',
-    itemName: '',
-    usage: USAGE_OPTIONS[1],
-    price: '',
-    originalPrice: '',
-    description: '',
-    photoDataUrl: getSampleGearPhoto('drafter'),
-    meetUpSpot: MEETUP_SPOTS[0],
-    meetUpTime: MEETUP_TIMES[0],
-    ...buildSellerDefaults(rawUser || {}),
-  };
-}
 
 /**
  * Deletes a single error key immutably from a validation error map.
@@ -75,6 +44,7 @@ async function publishListing(params) {
     user,
     form,
     inferredCategory,
+    idempotencyKey,
     setSubmitting,
     setServerError,
     setErrors,
@@ -84,13 +54,18 @@ async function publishListing(params) {
   } = params;
   setSubmitting(true);
   setServerError('');
-  const res = await services.createListing(user.id, { ...form, category: inferredCategory });
+  const res = await services.createListing(user.id, {
+    ...form,
+    category: inferredCategory,
+    idempotencyKey,
+  });
   setSubmitting(false);
   if (!res.ok) {
     setErrors(res.data?.errors || {});
     setServerError(res.error);
     return focusErrors();
   }
+  clearFormDraft('sell');
   await refreshSession({ silent: true });
   return navigate(`/item/${res.data.listing.id}`);
 }
@@ -122,16 +97,19 @@ function useSellPhotoUpload(updateField) {
 function useSellController(errorBoxRef) {
   const { user, refreshSession } = useApp();
   const navigate = useNavigate();
-  const [form, setForm] = useState(() => createInitialSellForm(user));
+  const [form, setForm] = useState(() => buildInitialSellForm(user));
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const idemKeyRef = useRef(generateUuid());
   const inferredCategory = useMemo(
     () => inferCategoryTag(form.itemName, form.description),
     [form.itemName, form.description]
   );
+  useSellDraftSync(form);
   const focusErrors = () => window.setTimeout(() => errorBoxRef.current?.focus(), 0);
   const updateField = (key, value) => {
+    idemKeyRef.current = generateUuid();
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => omitErrorKey(prev, key));
   };
@@ -152,6 +130,7 @@ function useSellController(errorBoxRef) {
       user,
       form,
       inferredCategory,
+      idempotencyKey: idemKeyRef.current,
       setSubmitting,
       setServerError,
       setErrors,

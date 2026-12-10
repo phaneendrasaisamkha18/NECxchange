@@ -1,13 +1,20 @@
 /**
- * @file JWT bearer authentication and suspension-enforcement middleware.
- * @description Verifies signed HS256 tokens, looks up users in O(1), and enforces 2-month suspension blocks.
+ * @file Hardened JWT bearer authentication with pinned HS256 claims and jti revocation denylist.
+ * @description Verifies HS256 tokens, checks `jti` revocations and suspensions, and revokes on logout.
  * @module @necxchange/backend/middleware/auth
  */
 
+import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
+import { JWT_AUDIENCE, JWT_ISSUER, JWT_STUDENT_TTL } from '../config/constants.js';
 import { AuthError, ForbiddenError } from '../utils/errors.js';
 
 const BEARER_PREFIX = 'Bearer ';
+const JWT_VERIFY_OPTS = {
+  algorithms: ['HS256'],
+  issuer: JWT_ISSUER,
+  audience: JWT_AUDIENCE,
+};
 
 function extractBearerToken(req) {
   const header = req.headers.authorization;
@@ -17,9 +24,18 @@ function extractBearerToken(req) {
   return header.slice(BEARER_PREFIX.length).trim();
 }
 
+function isTokenRevoked(repo, jti, nowMs) {
+  if (!jti) {
+    return false;
+  }
+  const revocations = repo.snapshot().state.tokenRevocations || [];
+  return revocations.some(
+    (item) => item.jti === jti && new Date(item.expiresAt || 0).getTime() > nowMs
+  );
+}
+
 function loadActiveUser(repo, clock, userId) {
-  const { indexes } = repo.snapshot();
-  const user = indexes.usersById.get(userId);
+  const user = repo.snapshot().indexes.usersById.get(userId);
   if (!user) {
     throw new AuthError('Session user no longer exists. Please sign in again.');
   }
@@ -33,9 +49,12 @@ function loadActiveUser(repo, clock, userId) {
 
 function decodeJwtUser(token, deps) {
   try {
-    const payload = jwt.verify(token, deps.env.JWT_SECRET);
+    const payload = jwt.verify(token, deps.env.JWT_SECRET, JWT_VERIFY_OPTS);
     if (!payload || typeof payload !== 'object' || typeof payload.sub !== 'string') {
       throw new AuthError('Invalid authentication token.');
+    }
+    if (isTokenRevoked(deps.repo, payload.jti, deps.clock.nowMs())) {
+      throw new AuthError('Session revoked. Sign in again.');
     }
     return loadActiveUser(deps.repo, deps.clock, payload.sub);
   } catch (err) {
@@ -46,39 +65,86 @@ function decodeJwtUser(token, deps) {
   }
 }
 
+async function revokeJwtEntry(repo, clock, jti, expSeconds) {
+  if (!jti) {
+    return;
+  }
+  const MS_IN_SEC = 1000;
+  const expiresAt = expSeconds ? new Date(expSeconds * MS_IN_SEC).toISOString() : clock.nowIso();
+  const nowMs = clock.nowMs();
+  await repo.mutate(({ state }) => {
+    const active = (state.tokenRevocations || []).filter(
+      (entry) => new Date(entry.expiresAt || 0).getTime() > nowMs && entry.jti !== jti
+    );
+    active.push({ jti, expiresAt });
+    Object.assign(state, { tokenRevocations: active });
+  });
+}
+
+function signStudentJwt(user, secret) {
+  return jwt.sign({ sub: user.id, regId: user.regId, role: 'student' }, secret, {
+    algorithm: 'HS256',
+    issuer: JWT_ISSUER,
+    audience: JWT_AUDIENCE,
+    jwtid: crypto.randomUUID(),
+    expiresIn: JWT_STUDENT_TTL,
+  });
+}
+
+async function revokeBearerToken(req, deps) {
+  const token = extractBearerToken(req);
+  if (!token) {
+    return;
+  }
+  try {
+    const decoded = jwt.verify(token, deps.env.JWT_SECRET, JWT_VERIFY_OPTS);
+    if (decoded && typeof decoded === 'object') {
+      await revokeJwtEntry(deps.repo, deps.clock, decoded.jti, decoded.exp);
+    }
+  } catch {
+    // Already expired or invalid token needs no revocation
+  }
+}
+
+function buildRequireAuth(deps) {
+  return (req, _res, next) => {
+    const token = extractBearerToken(req);
+    if (!token) {
+      next(new AuthError('Sign in required.'));
+      return;
+    }
+    try {
+      req.user = decodeJwtUser(token, deps);
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+
+function buildOptionalAuth(deps) {
+  return (req, _res, next) => {
+    const token = extractBearerToken(req);
+    try {
+      req.user = token ? decodeJwtUser(token, deps) : null;
+    } catch {
+      req.user = null;
+    }
+    next();
+  };
+}
+
 /**
- * Create required and optional JWT authentication middleware bound to `env`, `repo`, and `clock`.
+ * Create pinned JWT auth middleware, token signer, and `jti` revocation handler.
  *
- * @param {{ env: object, repo: object, clock: { nowMs: () => number } }} deps - Auth dependencies.
- * @returns {{ requireAuth: Function, optionalAuth: Function, signStudentToken: (user: object) => string }} Middleware helpers.
+ * @param {{ env: object, repo: object, clock: { nowMs: () => number, nowIso: () => string } }} deps - Auth dependencies.
+ * @returns {{ requireAuth: Function, optionalAuth: Function, signStudentToken: Function, revokeRequestToken: Function }} Middleware bundle.
  */
 export function createAuthMiddleware(deps) {
   return {
-    signStudentToken: (user) =>
-      jwt.sign({ sub: user.id, regId: user.regId, role: 'student' }, deps.env.JWT_SECRET, {
-        expiresIn: '7d',
-      }),
-    requireAuth(req, _res, next) {
-      const token = extractBearerToken(req);
-      if (!token) {
-        next(new AuthError('Sign in required.'));
-        return;
-      }
-      try {
-        req.user = decodeJwtUser(token, deps);
-        next();
-      } catch (err) {
-        next(err);
-      }
-    },
-    optionalAuth(req, _res, next) {
-      const token = extractBearerToken(req);
-      try {
-        req.user = token ? decodeJwtUser(token, deps) : null;
-      } catch {
-        req.user = null;
-      }
-      next();
-    },
+    signStudentToken: (user) => signStudentJwt(user, deps.env.JWT_SECRET),
+    revokeRequestToken: (req) => revokeBearerToken(req, deps),
+    requireAuth: buildRequireAuth(deps),
+    optionalAuth: buildOptionalAuth(deps),
   };
 }

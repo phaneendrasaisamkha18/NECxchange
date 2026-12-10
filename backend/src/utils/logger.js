@@ -1,6 +1,6 @@
 /**
- * @file Structured JSON logger with automatic field redaction and 5 MB x3 log file rotation.
- * @description Prevents PII/credential leaks (passkey, OTP, JWT, PIN) across console and log files.
+ * @file Structured JSON logger with recursive segment/pattern redaction and 5 MB x3 log rotation.
+ * @description Redacts credentials, tokens, OTPs, PINs, URIs, Error objects, and circular references safely.
  * @module @necxchange/backend/utils/logger
  */
 
@@ -8,38 +8,98 @@ import { LOG_LEVEL_WEIGHTS, LOG_MAX_BYTES, LOG_ROTATION_COUNT } from '../config/
 import { appendRotatingLogInside } from '../db/fileStore.js';
 
 const LOG_FILE_NAME = 'necxchange.log';
-
+const MAX_REDACT_DEPTH = 8;
 const REDACTED_MASK = '[REDACTED]';
-const SENSITIVE_KEYS = new Set([
-  'passkey',
-  'passkeyHash',
-  'newPasskey',
-  'otp',
-  'otpCode',
-  'token',
-  'authorization',
+const REDACTED_JWT = '[REDACTED_JWT]';
+
+const SENSITIVE_SEGMENTS = new Set([
   'pin',
-  'jwtSecret',
+  'otp',
+  'passkey',
+  'password',
+  'token',
+  'secret',
+  'authorization',
+  'cookie',
+  'uri',
+  'apikey',
+  'hash',
 ]);
 
+function splitKeySegments(rawKey) {
+  return String(rawKey || '')
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+}
+
+function isSensitiveKeyName(rawKey) {
+  const segments = splitKeySegments(rawKey);
+  if (segments.some((seg) => SENSITIVE_SEGMENTS.has(seg))) {
+    return true;
+  }
+  return segments.some((seg, idx) => seg === 'api' && segments.at(idx + 1) === 'key');
+}
+
+function redactStringPatterns(text) {
+  return String(text)
+    .replace(/mongodb(?:\+srv)?:\/\/[^\s"'<>]+/gi, 'mongodb://[REDACTED]')
+    .replace(/\bBearer\s+[A-Za-z0-9\-._~+/]+=*/gi, 'Bearer [REDACTED]')
+    .replace(/\beyJ[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}\.[A-Za-z0-9_-]{4,}/g, REDACTED_JWT);
+}
+
+function redactErrorObject(err, depth, seen) {
+  return redactObject(
+    {
+      name: err.name || 'Error',
+      message: redactStringPatterns(err.message || ''),
+      code: err.code || undefined,
+    },
+    depth + 1,
+    seen
+  );
+}
+
+function redactObject(obj, depth, seen) {
+  if (seen.has(obj)) {
+    return '[Circular]';
+  }
+  seen.add(obj);
+  const cleanEntries = Object.entries(obj).map(([key, val]) => [
+    key,
+    isSensitiveKeyName(key) ? REDACTED_MASK : redactRecursive(val, depth + 1, seen),
+  ]);
+  return Object.fromEntries(cleanEntries);
+}
+
+function redactRecursive(value, depth, seen) {
+  if (typeof value === 'string') {
+    return redactStringPatterns(value);
+  }
+  if (!value || typeof value !== 'object') {
+    return value;
+  }
+  if (depth > MAX_REDACT_DEPTH) {
+    return '[MaxDepth]';
+  }
+  if (value instanceof Error) {
+    return redactErrorObject(value, depth, seen);
+  }
+  if (Array.isArray(value)) {
+    return value.map((item) => redactRecursive(item, depth + 1, seen));
+  }
+  return redactObject(value, depth, seen);
+}
+
 /**
- * Deeply clone an object while masking sensitive keys (`passkey`, `otp`, `token`, `pin`, etc.).
+ * Deeply clone any log payload while redacting sensitive key segments and credential strings.
  *
- * @param {unknown} payload - Log metadata value.
+ * @param {unknown} payload - Log metadata value or Error instance.
  * @returns {unknown} Redacted copy safe for stdout or disk logs.
  */
 export function redactLogFields(payload) {
-  if (!payload || typeof payload !== 'object') {
-    return payload;
-  }
-  if (Array.isArray(payload)) {
-    return payload.map((item) => redactLogFields(item));
-  }
-  const cleanEntries = Object.entries(payload).map(([key, val]) => [
-    key,
-    SENSITIVE_KEYS.has(key) ? REDACTED_MASK : redactLogFields(val),
-  ]);
-  return Object.fromEntries(cleanEntries);
+  return redactRecursive(payload, 0, new WeakSet());
 }
 
 function appendLogLine(logDir, line) {
@@ -63,7 +123,7 @@ function emitStructuredLog(config, msgLevel, message, meta) {
   const line = JSON.stringify({
     ts: new Date().toISOString(),
     level: msgLevel,
-    message,
+    message: redactStringPatterns(message),
     ...redactLogFields(meta || {}),
   });
   if (!config.silent) {

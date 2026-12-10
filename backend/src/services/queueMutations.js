@@ -94,6 +94,7 @@ export function advanceQueueOrReopenListing(state, listing, nowIso) {
     otpAttempts: 0,
     inspection: emptyInspection(),
   });
+  clearHandoverOtpRecord(state, listing.id);
   if (nextPending) {
     return lockNextPendingBuyer(state, listing, nextPending, nowIso);
   }
@@ -209,6 +210,40 @@ export function applyThreeStrikeOtpBlock(params) {
     createdAt: nowIso,
   });
   return promoted;
+}
+
+/**
+ * Upsert active OTP expiry record cleanly in `state.handoverOtps` (self-deleted via Mongo TTL).
+ *
+ * @param {object} state - Repository state.
+ * @param {{ listingId: string, buyerId: string, expiresAt: string }} record - OTP metadata without raw OTP code.
+ * @returns {void}
+ */
+export function saveHandoverOtpRecord(state, record) {
+  const existing = Array.isArray(state.handoverOtps) ? state.handoverOtps : [];
+  const next = existing.filter((item) => item.listingId !== record.listingId);
+  next.push({
+    listingId: record.listingId,
+    buyerId: record.buyerId,
+    expiresAt: record.expiresAt,
+  });
+  Object.assign(state, { handoverOtps: next });
+}
+
+/**
+ * Remove OTP tracking record on completion, expiry, or queue fallback.
+ *
+ * @param {object} state - Repository state.
+ * @param {string} listingId - Listing ID.
+ * @returns {void}
+ */
+export function clearHandoverOtpRecord(state, listingId) {
+  if (!Array.isArray(state.handoverOtps)) {
+    return;
+  }
+  Object.assign(state, {
+    handoverOtps: state.handoverOtps.filter((item) => item.listingId !== listingId),
+  });
 }
 
 export { isBothInspectionsComplete };

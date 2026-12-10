@@ -18,6 +18,7 @@
     "shared/src/clock.js",
     "shared/src/constants.js",
     "frontend/src/lib/clock.js",
+    "frontend/src/lib/drafts.js",
     "backend/src/db/mongoIndexes.js",
     "backend/src/db/mongoAtomic.js"
   ]

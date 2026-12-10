@@ -9,12 +9,13 @@ import {
   CATEGORY_LABEL_MAP,
   CSV_FORMULA_PREFIX_PATTERN,
   DEFAULT_ESTIMATED_SAVING,
+  MASK_VISIBLE_TAIL_CHARS,
   MS_PER_DAY,
   MS_PER_MINUTE,
   MS_PER_SECOND,
   SECONDS_PER_MINUTE,
 } from './constants.js';
-import { IST_TIMEZONE } from './clock.js';
+import { getSystemNowMs, IST_TIMEZONE } from './clock.js';
 
 /**
  * Normalize a NEC Registration ID by trimming, collapsing spaces, and uppercasing.
@@ -108,13 +109,30 @@ export function addMonthsIso(isoString, months) {
 }
 
 /**
+ * Mask a sensitive Registration ID or Hall Ticket to only its trailing 4 characters (`****0501`).
+ *
+ * @param {string|null|undefined} value - Raw identity string.
+ * @returns {string} Masked display string or empty fallback.
+ */
+export function maskIdentityCode(value) {
+  const clean = String(value || '').trim();
+  if (!clean) {
+    return '';
+  }
+  if (clean.length <= MASK_VISIBLE_TAIL_CHARS) {
+    return '****';
+  }
+  return `****${clean.slice(-MASK_VISIBLE_TAIL_CHARS)}`;
+}
+
+/**
  * Format a remaining millisecond window into `MMm SSs`.
  *
  * @param {string} expiresIso - Expiration ISO timestamp.
- * @param {number} [nowMs=Date.now()] - Current epoch milliseconds.
+ * @param {number} [nowMs=getSystemNowMs()] - Current epoch milliseconds.
  * @returns {string} Remaining countdown string.
  */
-export function formatCountdown(expiresIso, nowMs = Date.now()) {
+export function formatCountdown(expiresIso, nowMs = getSystemNowMs()) {
   if (!expiresIso) {
     return '00m 00s';
   }
@@ -129,10 +147,10 @@ export function formatCountdown(expiresIso, nowMs = Date.now()) {
  * Calculate minutes elapsed since a timestamp, defaulting to zero if invalid.
  *
  * @param {string} isoString - ISO timestamp.
- * @param {number} [nowMs=Date.now()] - Current epoch milliseconds.
+ * @param {number} [nowMs=getSystemNowMs()] - Current epoch milliseconds.
  * @returns {number} Elapsed whole minutes.
  */
-export function elapsedMinutesSince(isoString, nowMs = Date.now()) {
+export function elapsedMinutesSince(isoString, nowMs = getSystemNowMs()) {
   if (!isoString) {
     return 0;
   }

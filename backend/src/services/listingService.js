@@ -13,7 +13,9 @@ import { generateEntityId } from '../utils/timingSafe.js';
 import {
   canOpenPortalListing,
   fetchListingImagePayload,
+  matchesListingFilters,
   offloadHeavyImagesIfOversized,
+  projectNotificationForActor,
   reconcileExpiredInSlice,
   sliceCursorPage,
 } from './listingImageService.js';
@@ -22,35 +24,6 @@ import {
   buildStudentHistoryProjection,
 } from './listingProjections.js';
 import { sanitizeListingForViewer, sanitizeUser } from './serializers.js';
-
-function matchesPriceAndSearch(item, maxPrice, searchTerm) {
-  if (Number(maxPrice) > 0 && item.mode === 'Sell' && item.price > Number(maxPrice)) {
-    return false;
-  }
-  if (!searchTerm) {
-    return true;
-  }
-  const hay =
-    `${item.itemName} ${item.description} ${item.sellerName} ${item.sellerBranch} ${item.category}`.toLowerCase();
-  return hay.includes(searchTerm);
-}
-
-function matchesOption(actualValue, requestedValue) {
-  if (!requestedValue || requestedValue === 'ALL' || requestedValue === 'all') {
-    return true;
-  }
-  return actualValue === requestedValue;
-}
-
-function matchesListingFilters(item, filters) {
-  if (item.status === 'Removed') {
-    return false;
-  }
-  if (!matchesOption(item.category, filters.category) || !matchesOption(item.mode, filters.mode)) {
-    return false;
-  }
-  return matchesPriceAndSearch(item, filters.maxPrice, filters.searchTerm);
-}
 
 function buildSellerMeta(actor) {
   return {
@@ -138,9 +111,11 @@ function resolveBranchKey(filters) {
   return filters.branch;
 }
 
-function buildScopeCacheKey(portalKey, filters, searchTerm) {
+function buildScopeCacheKey({ portalKey, filters, searchTerm, audienceKey, version }) {
   const parts = [
     portalKey,
+    audienceKey,
+    `v${version}`,
     filters.category || 'ALL',
     filters.mode || 'ALL',
     filters.status || 'all',
@@ -150,19 +125,28 @@ function buildScopeCacheKey(portalKey, filters, searchTerm) {
   return `listingIds:${parts.join(':')}`;
 }
 
-function resolvePortalScope({ actor, filters, adminVerified }) {
+function resolveAudienceKey(actor, adminVerified) {
+  if (adminVerified) {
+    return 'faculty';
+  }
+  return actor ? actor.id : 'anon';
+}
+
+function resolvePortalScope(deps, { actor, filters, adminVerified }) {
   const includeAll = Boolean(filters.includeAllGenders && adminVerified);
   const portalKey = includeAll
     ? 'ADMIN_ALL'
-    : `${actor?.gender || 'Male'}:${resolveBranchKey(filters)}`;
+    : `${actor ? actor.gender : 'Male'}:${resolveBranchKey(filters)}`;
   const searchTerm = String(filters.search || '')
     .trim()
     .toLowerCase();
+  const audienceKey = resolveAudienceKey(actor, adminVerified);
+  const version = deps.cache ? deps.cache.version() : 0;
   return {
     includeAll,
     portalKey,
     searchTerm,
-    cacheKey: buildScopeCacheKey(portalKey, filters, searchTerm),
+    cacheKey: buildScopeCacheKey({ portalKey, filters, searchTerm, audienceKey, version }),
   };
 }
 
@@ -190,7 +174,7 @@ function resolveMatchingIds(deps, opts, scope) {
 }
 
 async function queryCachedListings(deps, opts) {
-  const scope = resolvePortalScope(opts);
+  const scope = resolvePortalScope(deps, opts);
   const ids = resolveMatchingIds(deps, opts, scope);
   const page = sliceCursorPage(ids, opts.filters);
   const { indexes } = deps.repo.snapshot();
@@ -235,11 +219,16 @@ async function fetchStudentHistory(deps, actor) {
 }
 
 function fetchUserNotifications(deps, actor) {
-  const items = [...(deps.repo.snapshot().indexes.notificationsByUser.get(actor.id) || [])];
+  const { indexes } = deps.repo.snapshot();
+  const nowMs = deps.clock.nowMs();
+  const items = [...(indexes.notificationsByUser.get(actor.id) || [])];
   return {
-    notifications: items.sort(
-      (first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
-    ),
+    notifications: items
+      .sort(
+        (first, second) =>
+          new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
+      )
+      .map((item) => projectNotificationForActor(item, indexes, { actorId: actor.id, nowMs })),
   };
 }
 

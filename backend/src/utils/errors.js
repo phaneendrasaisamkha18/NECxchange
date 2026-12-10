@@ -10,6 +10,7 @@ import {
   HTTP_FORBIDDEN,
   HTTP_INTERNAL,
   HTTP_NOT_FOUND,
+  HTTP_TOO_MANY_REQUESTS,
   HTTP_UNAUTHORIZED,
 } from '../config/constants.js';
 
@@ -91,5 +92,19 @@ export class ConflictError extends AppError {
    */
   constructor(message) {
     super(message, HTTP_CONFLICT, 'ERR_CONFLICT');
+  }
+}
+
+/** Progressive brute-force cooldown or rate limit error (429). */
+export class RateLimitError extends AppError {
+  /**
+   * Construct rate-limit error carrying Retry-After seconds.
+   *
+   * @param {string} message - Cooldown error message.
+   * @param {number} retryAfterSeconds - Delay seconds for Retry-After header.
+   */
+  constructor(message, retryAfterSeconds) {
+    super(message, HTTP_TOO_MANY_REQUESTS, 'ERR_LOCKED_OUT', { retryAfterSeconds });
+    this.retryAfterSeconds = Math.max(1, Math.ceil(retryAfterSeconds));
   }
 }

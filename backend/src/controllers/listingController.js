@@ -4,12 +4,24 @@
  * @module @necxchange/backend/controllers/listingController
  */
 
+import crypto from 'node:crypto';
 import { inspectionSchema, requestItemSchema, verifyOtpSchema } from '@necxchange/shared';
 import { HTTP_BAD_REQUEST, HTTP_CREATED, HTTP_NOT_FOUND, HTTP_OK } from '../config/constants.js';
 
 const HTTP_NOT_MODIFIED = 304;
+const ETAG_HASH_LEN = 24;
 const IMAGE_CACHE_HEADER = 'private, max-age=300';
+const LISTINGS_CACHE_HEADER = 'private, no-cache';
 const BASE64_IMAGE_REGEX = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
+
+function computeStrongJsonEtag(payload) {
+  const digest = crypto
+    .createHash('sha256')
+    .update(JSON.stringify(payload))
+    .digest('hex')
+    .slice(0, ETAG_HASH_LEN);
+  return `"lst-${digest}"`;
+}
 
 function okJson(res, data, status = HTTP_OK) {
   res.status(status).json({ ok: true, data, error: null });
@@ -48,18 +60,28 @@ function sendListingImage(listingService, adminGuard) {
   };
 }
 
+function sendListingsPage(listingService, adminGuard) {
+  return wrapAsync(async (req, res) => {
+    const result = await listingService.getListings({
+      actor: req.user,
+      filters: req.validatedQuery,
+      adminVerified: adminGuard.isAdminRequest(req),
+    });
+    const etag = computeStrongJsonEtag(result);
+    res.setHeader('Cache-Control', LISTINGS_CACHE_HEADER);
+    res.setHeader('Vary', 'Authorization, Origin');
+    res.setHeader('ETag', etag);
+    if (req.get('If-None-Match') === etag) {
+      res.status(HTTP_NOT_MODIFIED).end();
+      return;
+    }
+    okJson(res, result);
+  });
+}
+
 function buildListingReadHandlers(listingService, adminGuard) {
   return {
-    list: wrapAsync(async (req, res) =>
-      okJson(
-        res,
-        await listingService.getListings({
-          actor: req.user,
-          filters: req.validatedQuery,
-          adminVerified: adminGuard.isAdminRequest(req),
-        })
-      )
-    ),
+    list: sendListingsPage(listingService, adminGuard),
     getById: wrapAsync(async (req, res) =>
       okJson(
         res,
@@ -113,7 +135,7 @@ function handlePostVerifyOtp(queueService) {
       badRequest(res, parsed.error.issues[0]?.message || 'Enter the 4-digit OTP.');
       return;
     }
-    okJson(res, await queueService.verifyOtp(req.user, parsed.data));
+    okJson(res, await queueService.verifyOtp(req.user, parsed.data, req.ip));
   });
 }
 

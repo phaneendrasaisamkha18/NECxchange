@@ -11,6 +11,7 @@ import { generateEntityId } from '../utils/timingSafe.js';
 import { appendAuditEvent } from './queueMutations.js';
 import { handleSuspendUserMutation, resolveReportByNote } from './reportAdminMutations.js';
 import { fetchCaseFileDetails, fetchReportsList, fetchStatsWithCache } from './reportQueries.js';
+import { sanitizeReportForReporter } from './serializers.js';
 
 function verifyPartiesInListing(ctx) {
   const { indexes, listing, actor, reportedUser } = ctx;
@@ -119,7 +120,7 @@ function handleSubmitReportMutation(ctx) {
     note: `${created.urgency}-urgency report submitted for ${reason}.`,
     createdAt: nowIso,
   });
-  return { report: created };
+  return { report: sanitizeReportForReporter(created) };
 }
 
 function assertLockedParticipantForHelp(indexes, actor, listingId) {
@@ -172,7 +173,7 @@ function handleNeedHelpMutation(ctx) {
     (rep) => rep.listingId === listing.id && rep.reporterId === actor.id && rep.status === 'Open'
   );
   if (existing) {
-    return { report: existing, existing: true };
+    return { report: sanitizeReportForReporter(existing), existing: true };
   }
   const { reportedUser, created } = createHelpCaseRecord({
     state,
@@ -193,7 +194,7 @@ function handleNeedHelpMutation(ctx) {
     note: `Need help button triggered; High-urgency case ${created.id} opened for Faculty Desk.`,
     createdAt: nowIso,
   });
-  return { report: created, existing: false };
+  return { report: sanitizeReportForReporter(created), existing: false };
 }
 
 function buildAdminReportHandlers(deps) {

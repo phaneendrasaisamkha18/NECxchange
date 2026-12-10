@@ -5,6 +5,7 @@
  */
 
 import rateLimit from 'express-rate-limit';
+import { HEALTH_RATE_LIMIT_MAX } from '../config/constants.js';
 
 const DEFAULT_AUTH_MAX = 40;
 const DEFAULT_OTP_MAX = 25;
@@ -51,6 +52,12 @@ export function createRateLimiters({ env, forceEnable = false }) {
       windowMs: env.RATE_LIMIT_WINDOW_MS,
       max: env.RATE_LIMIT_MAX_REQUESTS,
       message: 'Rate limit exceeded. Slow down and retry shortly.',
+      skipInTests,
+    }),
+    healthLimiter: makeLimiter({
+      windowMs: env.RATE_LIMIT_WINDOW_MS,
+      max: HEALTH_RATE_LIMIT_MAX,
+      message: 'Health check rate limit exceeded.',
       skipInTests,
     }),
   };

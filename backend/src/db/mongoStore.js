@@ -32,7 +32,11 @@ const COLLECTION_SPECS = Object.freeze([
   ['wrongOtpFlags', 'id'],
   ['notifications', 'id'],
   ['auditEvents', 'id'],
+  ['authLockouts', 'key'],
+  ['tokenRevocations', 'jti'],
+  ['handoverOtps', 'listingId'],
 ]);
+const TTL_DATE_COLLECTIONS = new Set(['authLockouts', 'tokenRevocations', 'handoverOtps']);
 
 function resolveDatabaseName(mongoUri, configuredName) {
   if (configuredName) {
@@ -65,10 +69,20 @@ function buildMongoClientOptions(mongoUri) {
   return opts;
 }
 
-function stripInternalId(doc) {
+function normalizeLoadedDoc(doc) {
   const clean = { ...doc };
   Reflect.deleteProperty(clean, MONGO_INTERNAL_ID);
+  if (clean.expiresAt instanceof Date) {
+    clean.expiresAt = clean.expiresAt.toISOString();
+  }
   return clean;
+}
+
+function toMongoReplacement(collectionName, item) {
+  if (!TTL_DATE_COLLECTIONS.has(collectionName) || !item.expiresAt) {
+    return { ...item };
+  }
+  return { ...item, expiresAt: new Date(item.expiresAt) };
 }
 
 function buildItemSnapshotMap(items, keyField) {
@@ -82,7 +96,7 @@ function buildItemSnapshotMap(items, keyField) {
   return nextMap;
 }
 
-function buildBulkOperations(items, keyField, prevMap) {
+function buildBulkOperations(collectionName, items, keyField, prevMap) {
   const ops = [];
   const nextMap = new Map();
   for (const item of items) {
@@ -95,8 +109,8 @@ function buildBulkOperations(items, keyField, prevMap) {
     if (prevMap.get(String(keyVal)) !== serialized) {
       ops.push({
         replaceOne: {
-          filter: Object.fromEntries([[keyField, keyVal]]),
-          replacement: { ...item },
+          filter: Object.fromEntries([[keyField, String(keyVal)]]),
+          replacement: toMongoReplacement(collectionName, item),
           upsert: true,
         },
       });
@@ -118,7 +132,7 @@ function collectRemovedKeys(prevMap, nextMap) {
 async function syncSingleCollection(db, spec, items, prevSnapshots) {
   const [name, keyField] = spec;
   const prevMap = prevSnapshots.get(name) || new Map();
-  const { ops, nextMap } = buildBulkOperations(items, keyField, prevMap);
+  const { ops, nextMap } = buildBulkOperations(name, items, keyField, prevMap);
   const removedKeys = collectRemovedKeys(prevMap, nextMap);
   if (removedKeys.length > 0) {
     ops.push({
@@ -138,7 +152,7 @@ async function fetchAllCollections(db) {
   const entries = await Promise.all(
     COLLECTION_SPECS.map(async ([name]) => {
       const docs = await db.collection(name).find({}, { projection }).toArray();
-      return [name, docs.map(stripInternalId)];
+      return [name, docs.map(normalizeLoadedDoc)];
     })
   );
   return Object.fromEntries(entries);

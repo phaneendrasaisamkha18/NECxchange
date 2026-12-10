@@ -11,6 +11,7 @@ import helmet from 'helmet';
 import { createLruTtlCache } from './cache/lruTtlCache.js';
 import {
   COMPRESSION_THRESHOLD_BYTES,
+  HEALTH_PING_CACHE_MS,
   HTTP_OK,
   HTTP_SERVICE_UNAVAILABLE,
   JSON_BODY_LIMIT,
@@ -26,6 +27,8 @@ import { createIdempotencyMiddleware } from './middleware/idempotency.js';
 import { createRateLimiters } from './middleware/rateLimiters.js';
 import { createRequestLoggerMiddleware } from './middleware/requestId.js';
 import { createAdminGuard } from './middleware/requireAdmin.js';
+import { apiSecurityHeaders } from './middleware/securityHeaders.js';
+import { rejectUnsafePayloadMiddleware } from './middleware/validate.js';
 import { createAuthRouter } from './routes/authRoutes.js';
 import { createListingRouter } from './routes/listingRoutes.js';
 import { createReportRouter } from './routes/reportRoutes.js';
@@ -36,19 +39,25 @@ import { createListingService } from './services/listingService.js';
 import { createQueueService } from './services/queueService.js';
 import { createReportService } from './services/reportService.js';
 import { createClock } from './utils/clock.js';
+import { ForbiddenError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
 
 const API_VERSION = '2.0.0';
 const OPTIONS_SUCCESS_STATUS = 204;
 
 function createCorsOptions(allowedOrigins) {
+  const allowSet = new Set(allowedOrigins.filter((item) => item && item !== '*'));
   return {
     origin(origin, callback) {
-      if (!origin || allowedOrigins.includes(origin) || allowedOrigins.includes('*')) {
+      if (!origin) {
+        callback(null, false);
+        return;
+      }
+      if (allowSet.has(origin)) {
         callback(null, true);
         return;
       }
-      callback(new Error(`Origin ${origin} not allowed by CORS policy.`));
+      callback(new ForbiddenError('Origin not allowed by CORS policy.'));
     },
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     optionsSuccessStatus: OPTIONS_SUCCESS_STATUS,
@@ -79,7 +88,7 @@ function attachServerTimeMiddleware(app, clock) {
 function createRouteControllers(deps) {
   const { env, repo, cache, sweeper, clock } = deps;
   const authMiddleware = createAuthMiddleware({ env, repo, clock });
-  const adminGuard = createAdminGuard({ env });
+  const adminGuard = createAdminGuard({ env, repo, clock });
   const authController = createAuthController(
     createAuthService({ repo, authMiddleware, adminGuard, clock, env })
   );
@@ -88,18 +97,37 @@ function createRouteControllers(deps) {
     queueService: createQueueService({ repo, clock, sweeper }),
     adminGuard,
   });
+  const resetSeedFn = () => {
+    if (env.NODE_ENV === 'production' && !env.SEED_DEMO_DATA) {
+      throw new ForbiddenError('Demo reset is disabled in production.');
+    }
+    return repo.resetToSeed();
+  };
   const reportController = createReportController({
     reportService: createReportService({ repo, cache, clock }),
     advisorService: createAdvisorService({ repo }),
     sweeper,
-    resetSeedFn: () => repo.resetToSeed(),
+    resetSeedFn,
   });
   return { authMiddleware, adminGuard, authController, listingController, reportController };
 }
 
-function buildReadyHandler({ repo, cache, readyRef }) {
+function createCachedDbPinger(repo, clock) {
+  const pingState = { checkedAtMs: -HEALTH_PING_CACHE_MS, dbUp: false };
+  return async () => {
+    const nowMs = clock.nowMs();
+    if (nowMs - pingState.checkedAtMs < HEALTH_PING_CACHE_MS) {
+      return pingState.dbUp;
+    }
+    pingState.dbUp = await repo.ping().catch(() => false);
+    pingState.checkedAtMs = nowMs;
+    return pingState.dbUp;
+  };
+}
+
+function buildReadyHandler({ pingCached, repo, cache, readyRef }) {
   return async (_req, res) => {
-    const dbUp = readyRef.ready ? await repo.ping().catch(() => false) : false;
+    const dbUp = readyRef.ready ? await pingCached() : false;
     if (!readyRef.ready || !dbUp) {
       res.status(HTTP_SERVICE_UNAVAILABLE).json({
         ok: false,
@@ -116,24 +144,28 @@ function buildReadyHandler({ repo, cache, readyRef }) {
   };
 }
 
-function mountOperationalProbes(app, { repo, cache, readyRef }) {
-  const sendHealth = (_req, res) =>
+function mountOperationalProbes(app, { repo, cache, readyRef, clock, healthLimiter }) {
+  const pingCached = createCachedDbPinger(repo, clock);
+  const sendHealth = async (_req, res) => {
+    const dbConnected = readyRef.ready ? await pingCached() : false;
     res.json({
       ok: true,
       data: {
         status: 'ok',
         ready: readyRef.ready,
         db: repo.mode,
+        dbConnected,
         version: API_VERSION,
         uptime: process.uptime(),
       },
       error: null,
     });
-  const sendReady = buildReadyHandler({ repo, cache, readyRef });
-  app.get('/health', sendHealth);
-  app.get('/api/health', sendHealth);
-  app.get('/ready', sendReady);
-  app.get('/api/ready', sendReady);
+  };
+  const sendReady = buildReadyHandler({ pingCached, repo, cache, readyRef });
+  app.get('/health', healthLimiter, sendHealth);
+  app.get('/api/health', healthLimiter, sendHealth);
+  app.get('/ready', healthLimiter, sendReady);
+  app.get('/api/ready', healthLimiter, sendReady);
 }
 
 function mountApiRoutes(app, deps) {
@@ -141,7 +173,13 @@ function mountApiRoutes(app, deps) {
   const limiters = createRateLimiters({ env, forceEnable: forceRateLimits });
   const idempotency = createIdempotencyMiddleware({ cache, repo, clock });
   const ctrls = createRouteControllers(deps);
-  mountOperationalProbes(app, { repo, cache, readyRef });
+  mountOperationalProbes(app, {
+    repo,
+    cache,
+    readyRef,
+    clock,
+    healthLimiter: limiters.healthLimiter,
+  });
   app.use('/api', createAuthRouter({ controller: ctrls.authController, ...ctrls, limiters }));
   app.use(
     '/api',
@@ -184,14 +222,17 @@ async function initRuntimeDeps(options) {
 
 function applyBaseMiddleware(app, runtime, clock) {
   const corsMiddleware = cors(createCorsOptions(runtime.env.ALLOWED_ORIGINS));
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
   app.use(
-    helmet({ contentSecurityPolicy: true, crossOriginResourcePolicy: { policy: 'cross-origin' } })
+    helmet({ contentSecurityPolicy: false, crossOriginResourcePolicy: { policy: 'cross-origin' } })
   );
+  app.use(apiSecurityHeaders);
   app.use(compression({ threshold: COMPRESSION_THRESHOLD_BYTES }));
   app.use(corsMiddleware);
   app.options('*', corsMiddleware);
   app.use(express.json({ limit: JSON_BODY_LIMIT }));
+  app.use(rejectUnsafePayloadMiddleware);
   attachServerTimeMiddleware(app, clock);
   app.use(createRequestLoggerMiddleware(runtime.logger));
 }

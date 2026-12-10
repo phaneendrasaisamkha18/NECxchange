@@ -4,9 +4,14 @@
  * @module @necxchange/frontend/ui/screens/item/ItemBuyerPanel
  */
 
-import { Clock, Users } from 'lucide-react';
+import { Clock, ShieldCheck, Users } from 'lucide-react';
 import { REG_ID_REQUIRED_LENGTH } from '../../../lib/constants.js';
-import { formatDateTime, normalizeHallTicket, normalizeRegId } from '../../../lib/format.js';
+import {
+  formatDateTime,
+  maskIdentityCode,
+  normalizeHallTicket,
+  normalizeRegId,
+} from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { Button } from '../../components/Button.jsx';
 import { TextInput } from '../../components/FormField.jsx';
@@ -186,7 +191,13 @@ export function BuyerRequestCard(props) {
 
   return (
     <div className="card-surface space-y-4 border-t-[3px] border-t-navy p-5">
-      <h2 className="font-serif text-lg font-semibold text-ink">Request &amp; Queue Status</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="font-serif text-lg font-semibold text-ink">Request &amp; Queue Status</h2>
+        <span className="inline-flex items-center gap-1 rounded border border-teal/30 bg-paper px-2 py-0.5 font-mono text-xs text-teal">
+          <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          4-Digit OTP Handover
+        </span>
+      </div>
       {body}
     </div>
   );
@@ -242,7 +253,7 @@ export function FifoQueueCard(props) {
                   </div>
                   <div className="font-mono text-xs tabular-nums text-slate">
                     {req.buyerYear} Yr {req.buyerBranch}
-                    {req.buyerRegId ? ` · ${req.buyerRegId}` : ''}
+                    {req.buyerRegId ? ` · ${maskIdentityCode(req.buyerRegId)}` : ''}
                   </div>
                   <div className="flex items-center gap-1 font-mono text-xs text-slate-muted">
                     <Clock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />

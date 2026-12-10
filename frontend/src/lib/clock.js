@@ -65,3 +65,78 @@ export function clearTimer(handle) {
     window.clearTimeout(handle);
   }
 }
+
+/**
+ * Compute bounded jittered delay using Web Crypto bytes when available.
+ *
+ * @param {number} baseMs - Base backoff delay in milliseconds.
+ * @param {number} maxJitterMs - Maximum jitter spread in milliseconds.
+ * @returns {number} Jittered delay in milliseconds.
+ */
+export function computeJitteredDelay(baseMs, maxJitterMs) {
+  const arr = new Uint32Array(1);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(arr);
+  }
+  const MAX_UINT32 = 0xffffffff;
+  const fraction = arr[0] / (MAX_UINT32 + 1);
+  return Math.round(baseMs + fraction * maxJitterMs);
+}
+
+/**
+ * Generate a RFC-4122 UUID string for `Idempotency-Key` request headers.
+ *
+ * @returns {string} Unique request key.
+ */
+export function generateUuid() {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  const FALLBACK_RAND_MAX = 100000;
+  return `req_${Date.now()}_${computeJitteredDelay(0, FALLBACK_RAND_MAX)}`;
+}
+
+/**
+ * Wait asynchronously for `delayMs` using `scheduleTimer`.
+ *
+ * @param {number} delayMs - Wait duration in milliseconds.
+ * @returns {Promise<void>} Resolves after delay.
+ */
+export function sleepMs(delayMs) {
+  return new Promise((resolve) => {
+    scheduleTimer(resolve, delayMs);
+  });
+}
+
+/**
+ * Safely read a `sessionStorage` flag without throwing under private browsing modes.
+ *
+ * @param {string} key - Session storage key.
+ * @returns {string|null} Stored value or null.
+ */
+export function readSessionFlag(key) {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage
+      ? window.sessionStorage.getItem(key)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Safely persist a `sessionStorage` flag without throwing under restricted modes.
+ *
+ * @param {string} key - Session storage key.
+ * @param {string} value - Flag value.
+ * @returns {void}
+ */
+export function writeSessionFlag(key, value) {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.setItem(key, value);
+    }
+  } catch {
+    // Non-fatal storage error in restricted tabs
+  }
+}

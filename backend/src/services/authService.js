@@ -1,6 +1,6 @@
 /**
- * @file Authentication, roster verification, bcrypt passkey hashing, and demo-switch services.
- * @description Uses O(1) repository indexes, CSPRNG OTPs, and constant-time PIN checks.
+ * @file Authentication, roster verification, progressive brute-force lockout, and demo-switch services.
+ * @description Uses O(1) repository indexes, constant-time PIN/OTP checks, persistent TTL lockouts, and zero user enumeration.
  * @module @necxchange/backend/services/authService
  */
 
@@ -20,7 +20,17 @@ import {
   parseRosterCsvText,
   RESET_OTP_EXPIRY_MINUTES,
 } from './authHelpers.js';
+import { assertNotLockedOut, clearAuthFailures, recordAuthFailure } from './authLockoutService.js';
 import { sanitizeUser } from './serializers.js';
+
+const dummyHashes = new Map();
+
+async function getDummyBcryptHash(rounds) {
+  if (!dummyHashes.has(rounds)) {
+    dummyHashes.set(rounds, await bcrypt.hash('dummy-nonexistent-passkey', rounds));
+  }
+  return dummyHashes.get(rounds);
+}
 
 function lookupRosterEntry(repo, regId) {
   const cleanId = String(regId || '')
@@ -113,9 +123,14 @@ async function performSignUp(deps, payload, rounds) {
   return { user: sanitizeUser(user), token: deps.authMiddleware.signStudentToken(user) };
 }
 
-async function performLogin(deps, { regId, passkey }) {
+async function performLogin(deps, { regId, passkey }, rounds, clientIp = 'unknown') {
+  const lockKey = `login:${regId}:${clientIp}`;
+  assertNotLockedOut(deps, lockKey);
   const user = deps.repo.snapshot().indexes.usersByRegId.get(regId);
-  if (!user) {
+  const digest = user ? user.passkeyHash : await getDummyBcryptHash(rounds);
+  const passwordValid = await bcrypt.compare(passkey, digest);
+  if (!user || !passwordValid) {
+    await recordAuthFailure(deps, { key: lockKey });
     throw new AuthError('Invalid Registration ID or passkey.');
   }
   if (user.suspendedUntil && new Date(user.suspendedUntil).getTime() > deps.clock.nowMs()) {
@@ -123,13 +138,21 @@ async function performLogin(deps, { regId, passkey }) {
       `Account suspended until ${user.suspendedUntil}. Contact NEC Anti-Ragging Faculty Desk.`
     );
   }
-  if (!(await bcrypt.compare(passkey, user.passkeyHash))) {
-    throw new AuthError('Invalid Registration ID or passkey.');
-  }
+  await clearAuthFailures(deps, lockKey);
   return { user: sanitizeUser(user), token: deps.authMiddleware.signStudentToken(user) };
 }
 
+function performGetDemoUsers(deps) {
+  if (deps.env.NODE_ENV === 'production' && !deps.env.SEED_DEMO_DATA) {
+    return { users: [] };
+  }
+  return { users: deps.repo.snapshot().state.users.map(sanitizeUser) };
+}
+
 function performSwitchDemo(deps, userId) {
+  if (deps.env.NODE_ENV === 'production' && !deps.env.SEED_DEMO_DATA) {
+    throw new ForbiddenError('Demo quick-switch is disabled in production.');
+  }
   const user = deps.repo.snapshot().indexes.usersById.get(userId);
   if (!user) {
     throw new NotFoundError('Demo account not found.');
@@ -166,18 +189,51 @@ async function performResetRequest(deps, { regId, phone }) {
   return { sent: true, expiresAt, demoOtp: deps.env.NODE_ENV === 'production' ? null : otp };
 }
 
-async function performResetComplete(deps, { regId, otp, newPasskey }, rounds) {
-  const newHash = await bcrypt.hash(newPasskey, rounds);
-  return deps.repo.mutate(({ state, indexes }) => {
-    assertValidResetRecord(state, regId, otp, deps.clock.nowMs());
-    const user = indexes.usersByRegId.get(regId);
-    if (!user) {
-      throw new NotFoundError('Student account not found.');
-    }
-    user.passkeyHash = newHash;
-    Reflect.deleteProperty(state.resetOtps, regId);
-    return { reset: true };
-  });
+async function performResetVerify(deps, { regId, otp }, clientIp = 'unknown') {
+  const lockKey = `reset:${regId}:${clientIp}`;
+  assertNotLockedOut(deps, lockKey);
+  try {
+    assertValidResetRecord(deps.repo.snapshot().state, regId, otp, deps.clock.nowMs());
+  } catch (err) {
+    await recordAuthFailure(deps, { key: lockKey });
+    throw err;
+  }
+  await clearAuthFailures(deps, lockKey);
+  return { verified: true };
+}
+
+async function performResetComplete(deps, payload, rounds, clientIp = 'unknown') {
+  const lockKey = `reset:${payload.regId}:${clientIp}`;
+  assertNotLockedOut(deps, lockKey);
+  const newHash = await bcrypt.hash(payload.newPasskey, rounds);
+  try {
+    const result = await deps.repo.mutate(({ state, indexes }) => {
+      assertValidResetRecord(state, payload.regId, payload.otp, deps.clock.nowMs());
+      const user = indexes.usersByRegId.get(payload.regId);
+      if (!user) {
+        throw new NotFoundError('Student account not found.');
+      }
+      user.passkeyHash = newHash;
+      Reflect.deleteProperty(state.resetOtps, payload.regId);
+      return { reset: true };
+    });
+    await clearAuthFailures(deps, lockKey);
+    return result;
+  } catch (err) {
+    await recordAuthFailure(deps, { key: lockKey });
+    throw err;
+  }
+}
+
+async function performUnlockAdminPin(deps, pin, clientIp = 'unknown') {
+  const lockKey = `admin:${clientIp}`;
+  assertNotLockedOut(deps, lockKey);
+  if (!safeCompareSecrets(pin.trim(), deps.env.ADMIN_PIN)) {
+    await recordAuthFailure(deps, { key: lockKey });
+    throw new ForbiddenError('Incorrect Faculty Governance PIN.');
+  }
+  await clearAuthFailures(deps, lockKey);
+  return { verified: true, adminToken: deps.adminGuard.signAdminToken() };
 }
 
 /**
@@ -194,20 +250,15 @@ export function createAuthService(deps) {
     getRoster: () => ({ roster: [...deps.repo.snapshot().state.roster] }),
     uploadRosterCsv: (csvText) => uploadRoster(deps, csvText),
     signUp: (payload) => performSignUp(deps, payload, rounds),
-    login: (payload) => performLogin(deps, payload),
-    getDemoUsers: () => ({ users: deps.repo.snapshot().state.users.map(sanitizeUser) }),
+    login: (payload, clientIp) => performLogin(deps, payload, rounds, clientIp),
+    logoutSession: (req) => deps.authMiddleware.revokeRequestToken(req),
+    getDemoUsers: () => performGetDemoUsers(deps),
     switchDemoUser: (userId) => performSwitchDemo(deps, userId),
     requestPasswordReset: (payload) => performResetRequest(deps, payload),
-    verifyPasswordResetOtp: ({ regId, otp }) => {
-      assertValidResetRecord(deps.repo.snapshot().state, regId, otp, deps.clock.nowMs());
-      return { verified: true };
-    },
-    completePasswordReset: (payload) => performResetComplete(deps, payload, rounds),
-    unlockAdminPin(pin) {
-      if (!safeCompareSecrets(pin.trim(), deps.env.ADMIN_PIN)) {
-        throw new ForbiddenError('Incorrect Faculty Governance PIN.');
-      }
-      return { verified: true, adminToken: deps.adminGuard.signAdminToken() };
-    },
+    verifyPasswordResetOtp: (payload, clientIp) => performResetVerify(deps, payload, clientIp),
+    completePasswordReset: (payload, clientIp) =>
+      performResetComplete(deps, payload, rounds, clientIp),
+    unlockAdminPin: (pin, clientIp) => performUnlockAdminPin(deps, pin, clientIp),
+    lockAdminSession: (req) => deps.adminGuard.revokeAdminRequest(req),
   };
 }

@@ -14,7 +14,12 @@ async function loadFromDiskOrSeed(dataDir, createSeedFn) {
     const raw = await readTextInside(dataDir, DB_FILENAME);
     const parsed = JSON.parse(raw);
     if (parsed && Array.isArray(parsed.users) && Array.isArray(parsed.listings)) {
-      return parsed;
+      return {
+        authLockouts: [],
+        tokenRevocations: [],
+        handoverOtps: [],
+        ...parsed,
+      };
     }
   } catch {
     // Fallback to initial deterministic campus seed

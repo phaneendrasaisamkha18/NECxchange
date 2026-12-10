@@ -6,8 +6,6 @@
 
 import React from 'react';
 
-const OPACITY_LEVEL = 0.045;
-
 /**
  * Subtle non-interactive background architectural drafting accent anchored in page margins.
  *
@@ -17,8 +15,7 @@ export function DraftingBackdrop() {
   return (
     <div
       aria-hidden="true"
-      className="drafting-backdrop pointer-events-none fixed inset-0 z-0 select-none overflow-hidden"
-      style={{ opacity: OPACITY_LEVEL }}
+      className="drafting-backdrop pointer-events-none fixed inset-0 z-0 select-none overflow-hidden opacity-[0.045]"
     >
       <svg
         className="h-full w-full text-navy"

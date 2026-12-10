@@ -98,6 +98,7 @@ function writeCachedValue(ctx, key, value, options = {}) {
 }
 
 function invalidateByTag(ctx, tag) {
+  ctx.version += 1;
   const bucket = ctx.tagIndex.get(tag);
   if (!bucket) {
     return 0;
@@ -107,6 +108,13 @@ function invalidateByTag(ctx, tag) {
     removeEntry(ctx, key);
   }
   return keys.length;
+}
+
+function resetCacheState(ctx) {
+  ctx.store.clear();
+  ctx.tagIndex.clear();
+  ctx.totalBytes = 0;
+  ctx.version += 1;
 }
 
 /**
@@ -121,6 +129,7 @@ export function createLruTtlCache(options = {}) {
     tagIndex: new Map(),
     stats: { hits: 0, misses: 0 },
     totalBytes: 0,
+    version: 0,
     maxEntries: options.maxEntries || DEFAULT_MAX_ENTRIES,
     maxBytes: options.maxBytes || MAX_CACHE_BYTES,
     defaultTtlMs: options.defaultTtlMs || DEFAULT_TTL_MS,
@@ -131,11 +140,8 @@ export function createLruTtlCache(options = {}) {
     get: (key) => readCachedValue(ctx, key),
     set: (key, value, opts) => writeCachedValue(ctx, key, value, opts),
     invalidateTag: (tag) => invalidateByTag(ctx, tag),
-    clear: () => {
-      ctx.store.clear();
-      ctx.tagIndex.clear();
-      ctx.totalBytes = 0;
-    },
+    clear: () => resetCacheState(ctx),
+    version: () => ctx.version,
     metrics: () => ({
       size: ctx.store.size,
       maxEntries: ctx.maxEntries,

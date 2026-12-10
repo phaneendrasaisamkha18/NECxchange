@@ -42,6 +42,9 @@ export function createEmptyBackendState() {
     notifications: [],
     auditEvents: [],
     resetOtps: {},
+    authLockouts: [],
+    tokenRevocations: [],
+    handoverOtps: [],
   };
 }
 

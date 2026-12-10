@@ -9,13 +9,14 @@ import {
   adminPinSchema,
   demoSwitchSchema,
   loginSchema,
+  regIdParamSchema,
   resetPasskeySchema,
   resetRequestSchema,
   resetVerifySchema,
   rosterCsvSchema,
   signUpSchema,
 } from '@necxchange/shared';
-import { validateBody } from '../middleware/validate.js';
+import { validateBody, validateParams } from '../middleware/validate.js';
 
 function mountSessionRoutes(router, controller, { authMiddleware, limiters }) {
   router.post('/auth/signup', limiters.authLimiter, validateBody(signUpSchema), controller.signUp);
@@ -48,7 +49,7 @@ function mountResetRoutes(router, controller, limiters) {
 }
 
 function mountRecoveryAndAdminRoutes(router, controller, { adminGuard, limiters }) {
-  router.get('/auth/roster/:regId', controller.lookupRoster);
+  router.get('/auth/roster/:regId', validateParams(regIdParamSchema), controller.lookupRoster);
   router.get('/auth/roster', adminGuard.requireAdmin, controller.getRoster);
   router.post(
     '/auth/roster',

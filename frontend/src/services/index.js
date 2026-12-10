@@ -7,13 +7,15 @@
 import {
   apiRequest,
   getServiceStatus,
+  probeApiHealthNow,
   subscribeServiceStatus,
+  triggerSilentBackendWakeup,
   withBackendOrFallback,
 } from './api/httpClient';
 import { buildAuthFacade, buildGovernanceFacade, buildMarketFacade } from './facadeFactories';
 import { resetDbToSeed } from './storage';
 
-export { getServiceStatus, subscribeServiceStatus };
+export { getServiceStatus, probeApiHealthNow, subscribeServiceStatus, triggerSilentBackendWakeup };
 
 const facade = { ...buildAuthFacade(), ...buildMarketFacade(), ...buildGovernanceFacade() };
 

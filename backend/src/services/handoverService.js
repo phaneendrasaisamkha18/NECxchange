@@ -12,12 +12,15 @@ import {
 } from '@necxchange/shared';
 import { OTP_STRIKE_COUNT } from '../config/constants.js';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../utils/errors.js';
+import { safeCompareSecrets } from '../utils/timingSafe.js';
 import {
   appendAuditEvent,
   appendNotification,
   applyHandoverSuccess,
   applyThreeStrikeOtpBlock,
+  clearHandoverOtpRecord,
   isBothInspectionsComplete,
+  saveHandoverOtpRecord,
 } from './queueMutations.js';
 import { sanitizeListingForViewer } from './serializers.js';
 
@@ -121,6 +124,11 @@ export function handleSendOtpMutation(ctx) {
     otpExpiresAt: expiresAt,
     otpAttempts: expiredOrFresh ? 0 : listing.otpAttempts,
   });
+  saveHandoverOtpRecord(state, {
+    listingId: listing.id,
+    buyerId: listing.lockedBuyerId,
+    expiresAt,
+  });
   recordSentOtpEvents(state, {
     listing,
     actor,
@@ -170,6 +178,12 @@ function finishBlockedVerify(ctx, { listing, lockedReq, buyer, outcome, nowIso }
   };
 }
 
+function finalizeSuccessVerify({ state, listing, lockedReq, actor, buyer, finalStatus, nowIso }) {
+  applyHandoverSuccess({ state, listing, lockedReq, actor, buyer, finalStatus, nowIso });
+  clearHandoverOtpRecord(state, listing.id);
+  return { outcome: 'completed', listing: sanitizeListingForViewer(listing, actor.id) };
+}
+
 /**
  * Verify a buyer's OTP code, completing handover or applying 3-strike penalty + inspection reset.
  *
@@ -186,19 +200,12 @@ export function handleVerifyOtpMutation(ctx) {
   }
   const buyer = indexes.usersById.get(listing.lockedBuyerId) || null;
   const lockedReq = indexes.requestsById.get(listing.lockedRequestId) || null;
-  const outcome = evaluateOtpAttempt({ listing, cleanOtp: precheck.cleanOtp, nowIso });
+  const isOtpMatch = safeCompareSecrets(precheck.cleanOtp, listing.otpCode);
+  const cleanOtp = isOtpMatch ? listing.otpCode : precheck.cleanOtp;
+  const outcome = evaluateOtpAttempt({ listing, cleanOtp, nowIso });
 
   if (outcome.outcome === 'completed') {
-    applyHandoverSuccess({
-      state,
-      listing,
-      lockedReq,
-      actor,
-      buyer,
-      finalStatus: outcome.finalStatus,
-      nowIso,
-    });
-    return { outcome: 'completed', listing: sanitizeListingForViewer(listing, actor.id) };
+    return finalizeSuccessVerify({ state, listing, lockedReq, actor, buyer, ...outcome, nowIso });
   }
   if (outcome.outcome === 'retry') {
     throwWrongOtpRetryError(state, listing, outcome, { actor, buyer, nowIso });

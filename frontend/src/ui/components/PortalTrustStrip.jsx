@@ -1,18 +1,31 @@
 /**
- * @file Verified portal identity and campus-rule trust banner.
- * @description Displays isolated portal verification details for both public auth views and signed-in views.
+ * @file Verified portal identity, session mode indicator, masked verification ID, and safety trust strip.
+ * @description Displays honest backend vs local demo session indicators and masked Reg IDs with WCAG AA contrast.
  * @module @necxchange/frontend/ui/components/PortalTrustStrip
  */
 
 import { ShieldCheck } from 'lucide-react';
+import { maskIdentityCode } from '../../lib/format.js';
+
+function resolveSessionLabel(user, serviceStatus) {
+  if (!serviceStatus || !serviceStatus.hasBackend) {
+    return 'Demo mode (this device only)';
+  }
+  if (serviceStatus.isOfflineFallback) {
+    return 'Server waking up...';
+  }
+  return user ? 'Verified NEC student session' : 'Live NEC backend connected';
+}
 
 /**
  * Renders the campus governance trust strip for authenticated or public portal views.
- * @param {object} props - Optional signed-in user record.
+ *
+ * @param {object} props - Optional signed-in user record and serviceStatus snapshot.
  * @returns {JSX.Element} Accessible trust strip banner.
  */
 export function PortalTrustStrip(props) {
   const user = props?.user || null;
+  const sessionLabel = resolveSessionLabel(user, props?.serviceStatus);
 
   if (!user) {
     return (
@@ -28,7 +41,9 @@ export function PortalTrustStrip(props) {
             &amp; Female Portals · Roster Verified · 4-Digit OTP Handover
           </span>
         </span>
-        <span className="font-mono text-ink-2">Narayana Engineering College, Nellore</span>
+        <span className="rounded border border-hairline bg-white px-2 py-0.5 font-mono text-ink-2">
+          {sessionLabel}
+        </span>
       </div>
     );
   }
@@ -38,12 +53,11 @@ export function PortalTrustStrip(props) {
       <div className="flex items-center gap-2 font-medium text-ink-2">
         <ShieldCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
         <span>
-          <strong className="font-semibold text-navy">{user.gender} Portal</strong> — Peer items are
-          isolated to verified NEC {user.gender.toLowerCase()} students ({user.branch}, {user.year}{' '}
-          Year)
+          <strong className="font-semibold text-navy">{user.gender} Portal</strong> — {sessionLabel}{' '}
+          ({user.branch}, {user.year} Year)
         </span>
       </div>
-      <span className="font-mono text-ink-2">Reg ID: {user.regId}</span>
+      <span className="font-mono text-ink-2">ID: {maskIdentityCode(user.regId)}</span>
     </div>
   );
 }

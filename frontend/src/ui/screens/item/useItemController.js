@@ -4,50 +4,26 @@
  * @module @necxchange/frontend/ui/screens/item/useItemController
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { generateUuid } from '../../../lib/clock.js';
+import { usePolitePolling } from '../../../lib/usePolitePolling.js';
 import * as services from '../../../services';
 import { useApp } from '../../../state/AppContext.jsx';
 
-/**
- * Custom hook handling item fetching, loading/error states, and action execution.
- * @param {string} id - Listing identifier from route params.
- * @param {object | null} user - Signed-in student record.
- * @returns {object} Async item data, UI feedback state, and execution helper.
- */
-export function useItemFetchState(id, user) {
-  const { refreshNotifications, refreshSession } = useApp();
-  const navigate = useNavigate();
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [actionBusy, setActionBusy] = useState(false);
-  const [feedback, setFeedback] = useState({ type: '', message: '' });
+function applyFetchState(res, setLoading, setError, setData) {
+  setLoading(false);
+  if (!res.ok) {
+    setError(res.error);
+    return res;
+  }
+  setError('');
+  setData(res.data);
+  return res;
+}
 
-  const reloadNow = useCallback(() => {
-    if (!user) {
-      return undefined;
-    }
-    let cancelled = false;
-    services.getListingById(user.id, id).then((res) => {
-      if (cancelled) {
-        return;
-      }
-      setLoading(false);
-      if (!res.ok) {
-        return setError(res.error);
-      }
-      setError('');
-      return setData(res.data);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [user, id]);
-
-  useEffect(() => reloadNow(), [reloadNow]);
-
-  const runAction = async (fn, successMsg = '') => {
+function buildRunAction({ user, reloadNow, setActionBusy, setFeedback, refreshNotifications }) {
+  return async (fn, successMsg = '') => {
     setActionBusy(true);
     setFeedback({ type: '', message: '' });
     const res = await fn();
@@ -63,6 +39,62 @@ export function useItemFetchState(id, user) {
     await refreshNotifications(user.id);
     return res;
   };
+}
+
+/**
+ * Custom hook handling item fetching, loading/error states, and action execution.
+ * @param {string} id - Listing identifier from route params.
+ * @param {object | null} user - Signed-in student record.
+ * @returns {object} Async item data, UI feedback state, and execution helper.
+ */
+export function useItemFetchState(id, user) {
+  const { refreshNotifications, refreshSession, serviceStatus } = useApp();
+  const navigate = useNavigate();
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [actionBusy, setActionBusy] = useState(false);
+  const [feedback, setFeedback] = useState({ type: '', message: '' });
+
+  const reloadNow = useCallback(
+    (signal) => {
+      if (!user) {
+        return undefined;
+      }
+      let cancelled = false;
+      services.getListingById(user.id, id, { signal }).then((res) => {
+        if (!cancelled && !signal?.aborted) {
+          applyFetchState(res, setLoading, setError, setData);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    },
+    [user, id]
+  );
+
+  useEffect(() => reloadNow(), [reloadNow]);
+  usePolitePolling(
+    (signal) =>
+      user
+        ? services.getListingById(user.id, id, { signal }).then((res) => {
+            if (res.ok && !signal.aborted) {
+              setData(res.data);
+            }
+            return res;
+          })
+        : Promise.resolve({ ok: true }),
+    Boolean(user && serviceStatus?.hasBackend)
+  );
+
+  const runAction = buildRunAction({
+    user,
+    reloadNow,
+    setActionBusy,
+    setFeedback,
+    refreshNotifications,
+  });
 
   return {
     data,
@@ -147,14 +179,23 @@ export function useItemActions(id, user, core) {
   const [reportOpen, setReportOpen] = useState(false);
   const [reportBusy, setReportBusy] = useState(false);
   const [reportError, setReportError] = useState('');
+  const reqIdemKeyRef = useRef(generateUuid());
 
   const handleRequestItem = async (event) => {
     event.preventDefault();
-    await core.runAction(
-      () => services.requestItem(user.id, { listingId: id, verificationId }),
+    const res = await core.runAction(
+      () =>
+        services.requestItem(user.id, {
+          listingId: id,
+          verificationId,
+          idempotencyKey: reqIdemKeyRef.current,
+        }),
       'Added to FIFO queue. You will be notified when the seller responds.'
     );
-    setVerificationId('');
+    if (res.ok) {
+      reqIdemKeyRef.current = generateUuid();
+      setVerificationId('');
+    }
   };
 
   const otpHandlers = useOtpAndInspectActions({ id, user, core, otpInput, setOtpInput });

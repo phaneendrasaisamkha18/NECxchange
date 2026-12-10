@@ -15,6 +15,7 @@ import {
   ShieldCheck,
   ShoppingBag,
 } from 'lucide-react';
+import { maskIdentityCode } from '../../lib/format.js';
 import { useApp } from '../../state/AppContext.jsx';
 import { BrandLogo } from './BrandLogo.jsx';
 import { OfflineBanner } from './OfflineBanner.jsx';
@@ -113,6 +114,9 @@ function HeaderUtilityActions(props) {
             className="hidden h-8 w-8 items-center justify-center rounded-full border border-hairline bg-paper font-mono text-xs font-medium text-navy sm:inline-flex"
           >
             {initials}
+          </span>
+          <span className="hidden rounded border border-hairline bg-paper px-2 py-1 font-mono text-xs text-slate lg:inline-flex">
+            {maskIdentityCode(user.regId)}
           </span>
           <button
             type="button"

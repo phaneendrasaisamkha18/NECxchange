@@ -207,77 +207,13 @@ export const SHORTAGE_HIGH_DEMAND_THRESHOLD = 2;
 
 export const REG_ID_PATTERN = /^[0-9A-Z]{6,20}$/;
 
-export const SEED_ROSTER_ROWS = Object.freeze([
-  { regId: '22NEC0000501', gender: 'Male', year: '3rd', branch: 'CSE' },
-  { regId: '24NEC0004201', gender: 'Male', year: '1st', branch: 'AIML' },
-  { regId: '23NEC0000412', gender: 'Male', year: '2nd', branch: 'ECE' },
-  { regId: '24NEC0000518', gender: 'Male', year: '1st', branch: 'CSE' },
-  { regId: '22NEC0000314', gender: 'Male', year: '3rd', branch: 'Mechanical' },
-  { regId: '21NEC0000405', gender: 'Female', year: '4th', branch: 'ECE' },
-  { regId: '24NEC0004302', gender: 'Female', year: '1st', branch: 'AI' },
-  { regId: '23NEC0000210', gender: 'Female', year: '2nd', branch: 'EEE' },
-  { regId: '24NEC0000591', gender: 'Male', year: '1st', branch: 'CSE' },
-  { regId: '24NEC0000592', gender: 'Female', year: '1st', branch: 'ECE' },
-  { regId: '23NEC0000601', gender: 'Male', year: '2nd', branch: 'Civil' },
-  { regId: '22NEC0000705', gender: 'Female', year: '3rd', branch: 'AIML' },
-]);
-
-export const SEED_OFFSETS = Object.freeze({
-  H1: 1,
-  H3: 3,
-  H4: 4,
-  H5: 5,
-  H9: 9,
-  H10: 10,
-  H11: 11,
-  H12: 12,
-  H14: 14,
-  H15: 15,
-  H16: 16,
-  H18: 18,
-  H20: 20,
-  H26: 26,
-  H28: 28,
-  H36: 36,
-  H48: 48,
-  H50: 50,
-  H60: 60,
-  H62: 62,
-  H70: 70,
-  H72: 72,
-  H75: 75,
-  H80: 80,
-  H90: 90,
-  H96: 96,
-  H110: 110,
-  H120: 120,
-  H150: 150,
-  H160: 160,
-  H170: 170,
-  H180: 180,
-  H190: 190,
-  H200: 200,
-  H220: 220,
-  H240: 240,
-  M8: 8,
-  M9: 9,
-  D5: 5,
-  P150: 150,
-  P220: 220,
-  P250: 250,
-  P300: 300,
-  P380: 380,
-  P400: 400,
-  P450: 450,
-  P550: 550,
-  P650: 650,
-  P680: 680,
-  P700: 700,
-  P820: 820,
-  P950: 950,
-  P1250: 1250,
-});
+export { SEED_OFFSETS, SEED_ROSTER_ROWS } from './seed/seedConstants.js';
 export const PHONE_PATTERN = /^[6-9]\d{9}$/;
 export const OTP_PATTERN = /^\d{4}$/;
 export const HALL_TICKET_PATTERN = /^[0-9A-Z]{6,20}$/;
 export const CSV_FORMULA_PREFIX_PATTERN = /^[=+\-@\t\r]/;
+export const ENTITY_ID_PATTERN = /^[A-Za-z0-9_-]{2,80}$/;
+export const MASK_VISIBLE_TAIL_CHARS = 4;
+export const CONTACT_PHONE_LEAK_PATTERN = /\b[6-9]\d{9}\b/;
+export const CONTACT_EMAIL_LEAK_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i;
+export const CONTACT_URL_LEAK_PATTERN = /\bhttps?:\/\/\S+/i;

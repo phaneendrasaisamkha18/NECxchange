@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/ui/screens/item/ItemSellerPanel
  */
 
-import { AlertTriangle, CheckCircle2, KeyRound, UserX } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, KeyRound, ShieldCheck, UserX } from 'lucide-react';
 import { MAX_OTP_ATTEMPTS, OTP_DIGIT_COUNT } from '../../../lib/constants.js';
 import { formatDateTime } from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
@@ -192,9 +192,15 @@ export function SellerHandoverCard(props) {
 
   return (
     <div className="card-surface space-y-4 border-t-[3px] border-t-navy p-5">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-serif text-lg font-semibold text-ink">Seller Handover Controls</h2>
-        <Badge status={listing.status} />
+        <div className="flex items-center gap-2">
+          <span className="inline-flex items-center gap-1 rounded border border-teal/30 bg-paper px-2 py-0.5 font-mono text-xs text-teal">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+            4-Digit OTP Protected
+          </span>
+          <Badge status={listing.status} />
+        </div>
       </div>
 
       {listing.status === 'Available' && (

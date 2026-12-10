@@ -8,10 +8,12 @@ import express from 'express';
 import {
   assistantQuerySchema,
   needHelpSchema,
+  reportIdParamSchema,
   submitReportSchema,
   sweepClockSchema,
+  userIdParamSchema,
 } from '@necxchange/shared';
-import { validateBody } from '../middleware/validate.js';
+import { validateBody, validateParams } from '../middleware/validate.js';
 
 function mountStudentGovernanceRoutes(
   router,
@@ -46,9 +48,24 @@ function mountStudentGovernanceRoutes(
 
 function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
   router.get('/admin/reports', adminGuard.requireAdmin, controller.listReports);
-  router.get('/admin/cases/:reportId', adminGuard.requireAdmin, controller.getCaseFile);
-  router.post('/admin/cases/:reportId/resolve', adminGuard.requireAdmin, controller.resolveCase);
-  router.post('/admin/users/:userId/suspend', adminGuard.requireAdmin, controller.suspendUser);
+  router.get(
+    '/admin/cases/:reportId',
+    validateParams(reportIdParamSchema),
+    adminGuard.requireAdmin,
+    controller.getCaseFile
+  );
+  router.post(
+    '/admin/cases/:reportId/resolve',
+    validateParams(reportIdParamSchema),
+    adminGuard.requireAdmin,
+    controller.resolveCase
+  );
+  router.post(
+    '/admin/users/:userId/suspend',
+    validateParams(userIdParamSchema),
+    adminGuard.requireAdmin,
+    controller.suspendUser
+  );
   router.get('/admin/flags', adminGuard.requireAdmin, controller.listFlags);
   router.get('/admin/audit', adminGuard.requireAdmin, controller.listAudit);
   router.post(

@@ -13,8 +13,22 @@ export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
 export const HTTP_CONTENT_TOO_LARGE = 413;
 export const HTTP_UNPROCESSABLE = 422;
+export const HTTP_TOO_MANY_REQUESTS = 429;
 export const HTTP_INTERNAL = 500;
 export const HTTP_SERVICE_UNAVAILABLE = 503;
+
+export const JWT_ISSUER = 'necxchange-api';
+export const JWT_AUDIENCE = 'necxchange-portal';
+export const JWT_STUDENT_TTL = '2h';
+export const JWT_ADMIN_TTL = '30m';
+
+export const LOCKOUT_THRESHOLD = 3;
+export const OTP_LOCKOUT_THRESHOLD = 5;
+export const LOCKOUT_BASE_COOLDOWN_MS = 15000;
+export const LOCKOUT_MAX_COOLDOWN_MS = 900000;
+export const LOCKOUT_RECORD_TTL_MS = 1800000;
+export const HEALTH_PING_CACHE_MS = 5000;
+export const HEALTH_RATE_LIMIT_MAX = 60;
 
 export const JSON_BODY_LIMIT = '450kb';
 export const LIST_IMAGE_PAGE_CAP_BYTES = 100 * 1024;

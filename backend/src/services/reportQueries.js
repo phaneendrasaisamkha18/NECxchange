@@ -7,7 +7,7 @@
 import { computeImpactStats } from '@necxchange/shared';
 import { CACHE_STATS_TTL_MS } from '../config/constants.js';
 import { NotFoundError } from '../utils/errors.js';
-import { sanitizeUser } from './serializers.js';
+import { sanitizeListingForViewer, sanitizeReportForFaculty, sanitizeUser } from './serializers.js';
 
 function compareReportsByPriority(first, second) {
   if (first.status !== second.status) {
@@ -34,11 +34,10 @@ export function fetchReportsList(repo, clock) {
       const target = indexes.usersById.get(rep.reportedUserId);
       const suspended =
         Boolean(target?.suspendedUntil) && new Date(target.suspendedUntil).getTime() > nowMs;
-      return {
-        ...rep,
+      return sanitizeReportForFaculty(rep, {
         reportedUserName: target?.fullName || 'Unknown Student',
         reportedUserSuspendedUntil: suspended ? target.suspendedUntil : null,
-      };
+      });
     })
     .sort(compareReportsByPriority);
   return { reports };
@@ -47,11 +46,10 @@ export function fetchReportsList(repo, clock) {
 function projectCaseReportHeader(rep, reportedUser, nowMs) {
   const hasSuspension = Boolean(reportedUser && reportedUser.suspendedUntil);
   const isSuspended = hasSuspension && new Date(reportedUser.suspendedUntil).getTime() > nowMs;
-  return {
-    ...rep,
+  return sanitizeReportForFaculty(rep, {
     reportedUserName: reportedUser ? reportedUser.fullName : 'Unknown Student',
     reportedUserSuspendedUntil: isSuspended ? reportedUser.suspendedUntil : null,
-  };
+  });
 }
 
 function byCreatedAsc(first, second) {
@@ -66,6 +64,20 @@ function sortPriorFlagsDesc(flags) {
   return [...flags].sort(
     (first, second) => new Date(second.flaggedAt).getTime() - new Date(first.flaggedAt).getTime()
   );
+}
+
+function collectCaseHistoryBundles(indexes, rep) {
+  const priorReports = (indexes.reportsByReportedUser.get(rep.reportedUserId) || [])
+    .filter((item) => item.id !== rep.id)
+    .sort(byCreatedDesc)
+    .map((item) => sanitizeReportForFaculty(item));
+  const rawListing = indexes.listingsById.get(rep.listingId) || null;
+  return {
+    listing: rawListing ? sanitizeListingForViewer(rawListing, null, true) : null,
+    timeline: [...(indexes.auditByListing.get(rep.listingId) || [])].sort(byCreatedAsc),
+    priorReports,
+    priorFlags: sortPriorFlagsDesc(indexes.flagsByBuyer.get(rep.reportedUserId) || []),
+  };
 }
 
 /**
@@ -84,18 +96,13 @@ export function fetchCaseFileDetails(repo, clock, reportId) {
     throw new NotFoundError('Case file not found.');
   }
   const reportedUser = indexes.usersById.get(rep.reportedUserId) || null;
-  const priorReports = (indexes.reportsByReportedUser.get(rep.reportedUserId) || []).filter(
-    (item) => item.id !== rep.id
-  );
+  const reporterUser = indexes.usersById.get(rep.reporterId) || null;
 
   return {
     report: projectCaseReportHeader(rep, reportedUser, clock.nowMs()),
     reportedUser: sanitizeUser(reportedUser),
-    reporterUser: sanitizeUser(indexes.usersById.get(rep.reporterId) || null),
-    listing: indexes.listingsById.get(rep.listingId) || null,
-    timeline: [...(indexes.auditByListing.get(rep.listingId) || [])].sort(byCreatedAsc),
-    priorReports: [...priorReports].sort(byCreatedDesc),
-    priorFlags: sortPriorFlagsDesc(indexes.flagsByBuyer.get(rep.reportedUserId) || []),
+    reporterUser: sanitizeUser(reporterUser),
+    ...collectCaseHistoryBundles(indexes, rep),
   };
 }
 

@@ -103,6 +103,10 @@ import {
   BRANCHES,
   CLASS_NO_MAX_LEN,
   CLASS_NO_MIN_LEN,
+  CONTACT_EMAIL_LEAK_PATTERN,
+  CONTACT_PHONE_LEAK_PATTERN,
+  CONTACT_URL_LEAK_PATTERN,
+  ENTITY_ID_PATTERN,
   GENDERS,
   HALL_TICKET_MAX_LEN,
   HALL_TICKET_MIN_LEN,
@@ -110,7 +114,6 @@ import {
   LISTING_MODES,
   MAX_CSV_BYTES,
   MAX_DESCRIPTION_LEN,
-  MAX_FACULTY_NOTE_LEN,
   MAX_IMAGE_DATA_URL_LEN,
   MAX_ITEM_NAME_LEN,
   MAX_NAME_LEN,
@@ -118,21 +121,16 @@ import {
   MAX_PASSKEY_LEN,
   MAX_PRICE,
   MAX_QUERY_LEN,
-  MAX_REPORT_DETAILS_LEN,
   MEETUP_SPOTS,
   MEETUP_TIMES,
-  MIN_FACULTY_NOTE_LEN,
   MIN_ITEM_NAME_LEN,
   MIN_NAME_LEN,
   MIN_PASSKEY_LEN,
-  MIN_QUERY_LEN,
-  MIN_REPORT_DETAILS_LEN,
   OTP_PATTERN,
   PHONE_PATTERN,
   REG_ID_MAX_LEN,
   REG_ID_MIN_LEN,
   REG_ID_PATTERN,
-  REPORT_REASONS,
   SECTION_MAX_LEN,
   SECTION_MIN_LEN,
   USAGE_OPTIONS,
@@ -163,7 +161,16 @@ const passkeyField = z
   .min(MIN_PASSKEY_LEN, `Passkey must be at least ${MIN_PASSKEY_LEN} characters.`)
   .max(MAX_PASSKEY_LEN, `Passkey must be at most ${MAX_PASSKEY_LEN} characters.`);
 
-const idField = z.string().trim().min(1).max(MAX_NAME_LEN);
+const idField = z.string().trim().regex(ENTITY_ID_PATTERN, 'Invalid entity identifier format.');
+
+function containsContactLeak(value) {
+  const text = String(value || '');
+  return (
+    CONTACT_PHONE_LEAK_PATTERN.test(text) ||
+    CONTACT_EMAIL_LEAK_PATTERN.test(text) ||
+    CONTACT_URL_LEAK_PATTERN.test(text)
+  );
+}
 
 export const signUpSchema = z.strictObject({
   regId: regIdField,
@@ -264,6 +271,20 @@ export const createListingSchema = z
         message: 'Resale price must be greater than Rs. 0.',
       });
     }
+    if (containsContactLeak(val.itemName)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['itemName'],
+        message: 'Remove phone numbers, emails, or URLs; details unlock only for #1 buyer.',
+      });
+    }
+    if (containsContactLeak(val.description)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['description'],
+        message: 'Remove phone numbers, emails, or URLs; details unlock only for #1 buyer.',
+      });
+    }
   });
 
 export const listingQuerySchema = z.strictObject({
@@ -309,41 +330,16 @@ export const verifyOtpSchema = z.strictObject({
   otp: z.string().trim().regex(OTP_PATTERN, 'Enter the 4-digit OTP from the buyer.'),
 });
 
-export const submitReportSchema = z.strictObject({
-  listingId: idField,
-  reportedUserId: idField,
-  reason: z.enum(REPORT_REASONS),
-  details: z.string().trim().min(MIN_REPORT_DETAILS_LEN).max(MAX_REPORT_DETAILS_LEN),
-});
-
-export const needHelpSchema = z.strictObject({
-  listingId: idField,
-  details: z.string().trim().max(MAX_REPORT_DETAILS_LEN).optional().default(''),
-});
-
-export const adminCaseActionSchema = z.strictObject({
-  reportId: idField,
-  note: z
-    .string()
-    .trim()
-    .min(MIN_FACULTY_NOTE_LEN, 'A written faculty note is required before submitting.')
-    .max(MAX_FACULTY_NOTE_LEN),
-});
-
-export const suspendUserSchema = z.strictObject({
-  userId: idField,
-  reportId: idField.optional(),
-  note: z
-    .string()
-    .trim()
-    .min(MIN_FACULTY_NOTE_LEN, 'A written faculty note is required before submitting.')
-    .max(MAX_FACULTY_NOTE_LEN),
-});
-
-export const assistantQuerySchema = z.strictObject({
-  query: z.string().trim().min(MIN_QUERY_LEN).max(MAX_QUERY_LEN),
-});
-
-export const sweepClockSchema = z.strictObject({
-  nowMs: z.coerce.number().int().positive().optional(),
-});
+export {
+  adminCaseActionSchema,
+  assistantQuerySchema,
+  idParamSchema,
+  needHelpSchema,
+  queueActionParamsSchema,
+  regIdParamSchema,
+  reportIdParamSchema,
+  submitReportSchema,
+  suspendUserSchema,
+  sweepClockSchema,
+  userIdParamSchema,
+} from './paramSchemas.js';

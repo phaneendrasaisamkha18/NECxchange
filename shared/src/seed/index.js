@@ -27,5 +27,8 @@ export function buildCampusSeedCollections(defaultHash, ts) {
     notifications: gov.notifications,
     auditEvents: gov.auditEvents,
     resetOtps: gov.resetOtps,
+    authLockouts: [],
+    tokenRevocations: [],
+    handoverOtps: [],
   };
 }

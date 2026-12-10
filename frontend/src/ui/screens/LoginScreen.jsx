@@ -7,8 +7,10 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ArrowRight, LogIn, ShieldCheck } from 'lucide-react';
+import { nowMs } from '../../lib/clock.js';
 import { REG_ID_REQUIRED_LENGTH } from '../../lib/constants.js';
 import { normalizeRegId } from '../../lib/format.js';
+import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { Button } from '../components/Button.jsx';
 import { TextInput } from '../components/FormField.jsx';
@@ -200,9 +202,14 @@ function useLoginController() {
  * @returns {JSX.Element} Full login workspace inside PublicShell.
  */
 export function LoginScreen() {
+  const { serviceStatus } = useApp();
   const ctrl = useLoginController();
   const [genderTab, setGenderTab] = useState('All');
-  const [renderNow] = useState(() => Date.now());
+  const [renderNow] = useState(() => nowMs());
+
+  useEffect(() => {
+    services.triggerSilentBackendWakeup();
+  }, []);
 
   const adminHeaderLink = (
     <Link
@@ -222,7 +229,7 @@ export function LoginScreen() {
       headerRight={adminHeaderLink}
     >
       <div className="space-y-5">
-        <PortalTrustStrip />
+        <PortalTrustStrip serviceStatus={serviceStatus} />
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
           <div className="flex flex-col gap-4 lg:col-span-5">
             <LoginFormCard

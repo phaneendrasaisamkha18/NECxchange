@@ -8,7 +8,7 @@ import { addMonthsIso, SUSPENSION_MONTHS } from '@necxchange/shared';
 import { NotFoundError } from '../utils/errors.js';
 import { sanitizePlainText } from '../utils/sanitize.js';
 import { appendAuditEvent, appendNotification } from './queueMutations.js';
-import { sanitizeUser } from './serializers.js';
+import { sanitizeReportForFaculty, sanitizeUser } from './serializers.js';
 
 function cancelUserRequestsAndResolve(ctx) {
   const { state, indexes, user, reportId, cleanNote, suspendedUntil, nowIso } = ctx;
@@ -34,8 +34,8 @@ function recordSuspensionNotices(state, { user, linkedRep, cleanNote, suspendedU
     userId: user.id,
     type: 'system',
     title: 'Account Suspended for 2 Months',
-    message: `NEC Faculty suspended ${user.regId} until ${suspendedUntil}. Note: ${cleanNote}`,
-    listingId: linkedRep?.listingId || null,
+    message: `NEC Faculty suspended ${user.regId} until ${suspendedUntil}. Faculty note: ${cleanNote}`,
+    listingId: null,
     createdAt: nowIso,
   });
   appendAuditEvent(state, {
@@ -105,5 +105,5 @@ export function resolveReportByNote(ctx) {
     note: `Report resolved. Faculty note: ${cleanNote}`,
     createdAt: nowIso,
   });
-  return { report: rep };
+  return { report: sanitizeReportForFaculty(rep) };
 }

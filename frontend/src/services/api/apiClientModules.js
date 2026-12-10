@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/services/api/apiClientModules
  */
 
-import { ADMIN_DEMO_PIN } from '../../lib/constants';
+import { generateUuid } from '../../lib/clock';
 import { readAdminToken, writeAdminToken, writeApiToken, writeSessionUserId } from '../storage';
 import { apiRequest } from './httpClient';
 
@@ -83,17 +83,18 @@ export async function getAdminSessionApi() {
 }
 
 /**
- * Lock Faculty Governance access by removing cached admin token.
+ * Lock Faculty Governance access by revoking server admin session token cleanly.
  *
  * @returns {Promise<object>} Lock acknowledgement envelope.
  */
 export async function lockAdminSessionApi() {
+  await apiRequest('/admin/lock', { method: 'POST', body: {} }).catch(() => undefined);
   writeAdminToken(null);
   return { ok: true, data: { unlocked: false }, error: null };
 }
 
 /**
- * Upload faculty CSV roster over HTTP.
+ * Upload faculty CSV roster over HTTP using verified faculty admin token.
  *
  * @param {{ csvText: string }} params - CSV payload object.
  * @returns {Promise<object>} Roster import summary envelope.
@@ -102,12 +103,27 @@ export function uploadRosterApi(params) {
   return apiRequest('/auth/roster', {
     method: 'POST',
     body: { csvText: params.csvText },
-    headers: { 'x-admin-pin': ADMIN_DEMO_PIN },
   });
 }
 
+function buildCreateListingBody(payload) {
+  const photo = String(payload.photoDataUrl || '');
+  return {
+    itemName: payload.itemName,
+    description: payload.description || '',
+    mode: payload.mode,
+    price: Number(payload.price || 0),
+    originalPrice: Number(payload.originalPrice || 0),
+    usage: payload.usage,
+    meetUpSpot: payload.meetUpSpot,
+    meetUpTime: payload.meetUpTime,
+    photoDataUrl: photo.startsWith('data:image/svg') ? '' : photo,
+    hallTicketNo: payload.hallTicketNo || '',
+  };
+}
+
 /**
- * Create a new unrestricted campus listing via strict backend POST `/api/listings`.
+ * Create a new unrestricted campus listing via strict backend POST `/api/listings` with Idempotency-Key.
  *
  * @param {object} payload - Controlled Sell/Donate form state.
  * @returns {Promise<object>} Created listing envelope.
@@ -115,20 +131,8 @@ export function uploadRosterApi(params) {
 export function createListingApi(payload) {
   return apiRequest('/listings', {
     method: 'POST',
-    body: {
-      itemName: payload.itemName,
-      description: payload.description || '',
-      mode: payload.mode,
-      price: Number(payload.price || 0),
-      originalPrice: Number(payload.originalPrice || 0),
-      usage: payload.usage,
-      meetUpSpot: payload.meetUpSpot,
-      meetUpTime: payload.meetUpTime,
-      photoDataUrl: String(payload.photoDataUrl || '').startsWith('data:image/svg')
-        ? ''
-        : payload.photoDataUrl || '',
-      hallTicketNo: payload.hallTicketNo || '',
-    },
+    headers: { 'Idempotency-Key': payload.idempotencyKey || generateUuid() },
+    body: buildCreateListingBody(payload),
   });
 }
 

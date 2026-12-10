@@ -86,6 +86,9 @@ export function createErrorHandler({ env, logger }) {
 
   return function errorHandler(err, req, res, _next) {
     const resolved = buildErrorResponsePayload(err, req, isProduction);
+    if (err?.retryAfterSeconds) {
+      res.setHeader('Retry-After', String(err.retryAfterSeconds));
+    }
     if (!resolved.isOperational || resolved.status >= HTTP_INTERNAL) {
       logger.error('unhandled_api_error', {
         requestId: req.requestId,

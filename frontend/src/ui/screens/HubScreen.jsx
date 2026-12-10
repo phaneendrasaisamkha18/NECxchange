@@ -5,7 +5,9 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
+import { LogOut, ShieldCheck } from 'lucide-react';
 import { FIRST_YR_MAX_ACTIVE } from '../../lib/constants.js';
+import { maskIdentityCode } from '../../lib/format.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -16,6 +18,13 @@ import {
   HubQuickActionsGrid,
 } from './hub/HubActionsAndImpact.jsx';
 
+function resolveHubSessionBadge(serviceStatus) {
+  if (serviceStatus && serviceStatus.hasBackend && !serviceStatus.isOfflineFallback) {
+    return 'Verified NEC student session';
+  }
+  return 'Demo mode (this device only)';
+}
+
 /**
  * Renders the navy student profile header card with active queue slots and Hall Ticket indicator.
  * @param {object} props - Authenticated student object and active queue count.
@@ -24,6 +33,8 @@ import {
 function HubHeroBanner(props) {
   const safeUser = props.user || {};
   const lockStatus = safeUser.hallTicketLocked ? 'Hall Ticket Locked' : 'Reg ID Verified';
+  const sessionBadge = resolveHubSessionBadge(props.serviceStatus);
+  const maskedId = maskIdentityCode(safeUser.regId);
 
   return (
     <section className="flex flex-col justify-between gap-4 rounded-lg border border-navy-hover bg-navy p-5 text-white shadow-card sm:flex-row sm:items-center sm:p-6">
@@ -32,8 +43,12 @@ function HubHeroBanner(props) {
           <span className="rounded border border-white/25 bg-navy-hover px-2 py-0.5 font-mono text-xs font-medium uppercase tracking-wider text-vellum">
             {safeUser.gender} Portal
           </span>
+          <span className="inline-flex items-center gap-1 rounded border border-white/25 bg-navy-hover px-2 py-0.5 font-mono text-xs text-vellum">
+            <ShieldCheck className="h-3 w-3" aria-hidden="true" />
+            {sessionBadge}
+          </span>
           <span className="font-mono text-xs tabular-nums text-vellum">
-            {safeUser.regId} · {safeUser.year} Year, {safeUser.branch}
+            {maskedId} · {safeUser.year} Year, {safeUser.branch}
           </span>
         </div>
         <h1 className="font-serif text-2xl font-semibold text-white sm:text-3xl">
@@ -55,6 +70,16 @@ function HubHeroBanner(props) {
           <div className="font-mono text-xs uppercase tracking-wider text-vellum">Verification</div>
           <div className="mt-0.5 font-mono text-sm font-medium text-white">{lockStatus}</div>
         </div>
+        {props.onLogout && (
+          <button
+            type="button"
+            onClick={props.onLogout}
+            className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-white/30 bg-navy-hover px-3 py-2 text-xs font-semibold text-white hover:border-white focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+          >
+            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Log out</span>
+          </button>
+        )}
       </div>
     </section>
   );
@@ -139,7 +164,7 @@ function useHubData(userId) {
  * @returns {JSX.Element} Loading, error, or interactive hub body.
  */
 function HubBodyContent(props) {
-  const { hub, user, notificationCount } = props;
+  const { hub, user, notificationCount, serviceStatus, onLogout } = props;
   if (hub.loading) {
     return <LoadingState />;
   }
@@ -148,7 +173,12 @@ function HubBodyContent(props) {
   }
   return (
     <div className="space-y-6">
-      <HubHeroBanner user={user} activeQueuesCount={hub.summary.queues} />
+      <HubHeroBanner
+        user={user}
+        activeQueuesCount={hub.summary.queues}
+        serviceStatus={serviceStatus}
+        onLogout={onLogout}
+      />
       <HubQuickActionsGrid user={user} counts={hub.counts} />
       <HubActivityLinks
         activeQueuesCount={hub.summary.queues}
@@ -169,12 +199,22 @@ function HubBodyContent(props) {
  * @returns {JSX.Element} Full student dashboard page.
  */
 export function HubScreen() {
-  const { user, notificationCount } = useApp();
+  const { user, notificationCount, serviceStatus, logout } = useApp();
   const hub = useHubData(user?.id);
+
+  useEffect(() => {
+    services.triggerSilentBackendWakeup();
+  }, []);
 
   return (
     <AppShell>
-      <HubBodyContent hub={hub} user={user} notificationCount={notificationCount} />
+      <HubBodyContent
+        hub={hub}
+        user={user}
+        notificationCount={notificationCount}
+        serviceStatus={serviceStatus}
+        onLogout={logout}
+      />
     </AppShell>
   );
 }

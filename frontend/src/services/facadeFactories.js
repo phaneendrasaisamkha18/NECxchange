@@ -5,6 +5,7 @@
  */
 
 import { classifyReportUrgency as sharedClassifyUrgency } from '@necxchange/shared';
+import { generateUuid } from '../lib/clock';
 import * as apiMods from './api/apiClientModules';
 import { apiRequest, withBackendOrFallback } from './api/httpClient';
 import * as authLocal from './local/authLocal';
@@ -88,9 +89,13 @@ function buildInspectionAndOtpMethods() {
 function buildQueueBridgeMethods() {
   return {
     requestItem: (actorId, params) =>
-      callApi(
-        listingSubPath(params.listingId, 'request'),
-        { verificationId: params.verificationId },
+      withBackendOrFallback(
+        () =>
+          apiRequest(listingSubPath(params.listingId, 'request'), {
+            method: 'POST',
+            headers: { 'Idempotency-Key': params.idempotencyKey || generateUuid() },
+            body: { verificationId: params.verificationId },
+          }),
         async () => (await import('./local/queueLocal')).requestItem(actorId, params)
       ),
     cancelRequest: (actorId, params) =>
@@ -142,9 +147,10 @@ export function buildMarketFacade() {
         () => apiMods.getListingsApi(filters, opts.signal),
         async () => (await import('./local/listingLocal')).getListings(actorId, filters)
       ),
-    getListingById: (actorId, listingId) =>
-      callApi(`/listings/${encodeURIComponent(listingId)}`, undefined, async () =>
-        (await import('./local/listingLocal')).getListingById(actorId, listingId)
+    getListingById: (actorId, listingId, opts = {}) =>
+      withBackendOrFallback(
+        () => apiRequest(`/listings/${encodeURIComponent(listingId)}`, { signal: opts.signal }),
+        async () => (await import('./local/listingLocal')).getListingById(actorId, listingId)
       ),
     ...buildHistoryFacadeMethods(),
     ...buildQueueBridgeMethods(),
@@ -180,21 +186,20 @@ function buildAdminReportFacadeMethods() {
   };
 }
 
-/**
- * Create moderation, admin governance, statistics, and Campus Advisor service methods.
- *
- * @returns {object} Governance and advisor facade operations.
- */
-export function buildGovernanceFacade() {
+function callIdempotentReport(path, body, idempotencyKey, localFn) {
+  return withBackendOrFallback(
+    () =>
+      apiRequest(path, {
+        method: 'POST',
+        headers: { 'Idempotency-Key': idempotencyKey || generateUuid() },
+        body,
+      }),
+    localFn
+  );
+}
+
+function buildAdminMutationMethods() {
   return {
-    submitReport: (actorId, params) =>
-      callApi('/reports', params, async () =>
-        (await import('./local/reportLocal')).submitReport(actorId, params)
-      ),
-    requestHelpOnLockedMeetup: (actorId, params) =>
-      callApi('/reports/need-help', params, async () =>
-        (await import('./local/reportLocal')).requestHelpOnLockedMeetup(actorId, params)
-      ),
     suspendUser: (params) =>
       callApi(
         `/admin/users/${encodeURIComponent(params.userId)}/suspend`,
@@ -212,6 +217,36 @@ export function buildGovernanceFacade() {
       data: sharedClassifyUrgency(params),
       error: null,
     }),
+  };
+}
+
+/**
+ * Create moderation, admin governance, statistics, and Campus Advisor service methods.
+ *
+ * @returns {object} Governance and advisor facade operations.
+ */
+export function buildGovernanceFacade() {
+  return {
+    submitReport: (actorId, params) =>
+      callIdempotentReport(
+        '/reports',
+        {
+          listingId: params.listingId,
+          reportedUserId: params.reportedUserId,
+          reason: params.reason,
+          details: params.details,
+        },
+        params.idempotencyKey,
+        async () => (await import('./local/reportLocal')).submitReport(actorId, params)
+      ),
+    requestHelpOnLockedMeetup: (actorId, params) =>
+      callIdempotentReport(
+        '/reports/need-help',
+        { listingId: params.listingId, details: params.details || '' },
+        params.idempotencyKey,
+        async () => (await import('./local/reportLocal')).requestHelpOnLockedMeetup(actorId, params)
+      ),
+    ...buildAdminMutationMethods(),
     ...buildAdminReportFacadeMethods(),
   };
 }

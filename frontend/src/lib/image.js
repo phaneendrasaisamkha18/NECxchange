@@ -199,33 +199,50 @@ function compressIteratively(canvas, ctx, bitmap, initialMaxDim) {
   return dataUrl;
 }
 
-/**
- * Compress a user-selected photo to fit cleanly beneath `MAX_IMAGE_BYTES` (`300 KB`).
- * Also generates a lightweight `320px` thumbnail data URL when helpful.
- *
- * @param {File} file - Selected browser image File object.
- * @param {number} [initialMaxDim=IMAGE_COMPRESSION_MAX_DIM] - Target maximum pixel dimension.
- * @returns {Promise<{ dataUrl: string, thumbnailDataUrl: string, bytes: number }>} Compressed payload.
- */
-export async function compressImageFile(file, initialMaxDim = IMAGE_COMPRESSION_MAX_DIM) {
-  const mimeType = file && file.type ? String(file.type) : '';
-  if (!mimeType.startsWith('image/')) {
-    throw new Error('Please upload a valid image file (JPG, PNG, or WebP).');
-  }
-  const bitmap = await decodeImageBitmap(file);
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    throw new Error('Canvas compression unavailable.');
-  }
+const BYTES_PER_KB = 1024;
+
+function compressBitmapToSize(canvas, ctx, bitmap, initialMaxDim) {
   const dataUrl = compressIteratively(canvas, ctx, bitmap, initialMaxDim);
   const finalBytes = estimateDataUrlBytes(dataUrl);
   if (finalBytes > MAX_IMAGE_BYTES) {
-    throw new Error('Image exceeds 300 KB even after compression. Choose a smaller photo.');
+    return {
+      ok: false,
+      error: 'Image exceeds 300 KB even after compression. Choose a smaller photo.',
+    };
   }
   const thumbnailDataUrl = renderScaledFrame(canvas, ctx, bitmap, {
     dim: IMAGE_THUMBNAIL_DIM,
     quality: IMAGE_INIT_QUALITY,
   });
-  return { dataUrl, thumbnailDataUrl, bytes: finalBytes };
+  const sizeKb = Math.max(1, Math.round(finalBytes / BYTES_PER_KB));
+  return { ok: true, dataUrl, thumbnailDataUrl, bytes: finalBytes, sizeKb };
+}
+
+async function processDecodedImage(file, initialMaxDim) {
+  const bitmap = await decodeImageBitmap(file);
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { ok: false, error: 'Canvas compression unavailable.' };
+  }
+  return compressBitmapToSize(canvas, ctx, bitmap, initialMaxDim);
+}
+
+/**
+ * Compress and canvas re-encode an uploaded image (stripping EXIF & GPS metadata) under 300 KB.
+ *
+ * @param {File} file - Selected browser image File object.
+ * @param {number} [initialMaxDim=IMAGE_COMPRESSION_MAX_DIM] - Target maximum pixel dimension.
+ * @returns {Promise<{ ok: boolean, dataUrl?: string, thumbnailDataUrl?: string, bytes?: number, sizeKb?: number, error?: string }>} Compressed payload or failure message.
+ */
+export async function compressImageFile(file, initialMaxDim = IMAGE_COMPRESSION_MAX_DIM) {
+  const mimeType = file && file.type ? String(file.type) : '';
+  if (!mimeType.startsWith('image/')) {
+    return { ok: false, error: 'Please upload a valid image file (JPG, PNG, or WebP).' };
+  }
+  try {
+    return await processDecodedImage(file, initialMaxDim);
+  } catch (err) {
+    return { ok: false, error: (err && err.message) || 'Unable to process uploaded image.' };
+  }
 }
