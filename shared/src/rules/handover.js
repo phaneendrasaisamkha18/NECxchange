@@ -14,20 +14,30 @@ import {
 } from '../constants.js';
 import { addDaysIso } from '../format.js';
 import { getSystemNowMs } from '../clock.js';
-import { emptyInspection, isBothInspectionsComplete, isLockExpired } from './queue.js';
+import { emptyInspection, isBuyerInspectionComplete, isLockExpired } from './queue.js';
 
 function checkListingOtpState(listing, nowMs) {
   if (isLockExpired(listing, null, nowMs)) {
-    return '48-hour handover lock expired. Lock released cleanly without buyer penalty.';
+    return {
+      code: 'LOCK_EXPIRED',
+      message: '48-hour handover lock expired. Lock released cleanly without buyer penalty.',
+    };
   }
-  if (!isBothInspectionsComplete(listing.inspection)) {
-    return 'Both seller and buyer must complete the 3-point inspection checklist (Matches photo, Working, No damage) before entering the 4-digit OTP.';
+  if (!isBuyerInspectionComplete(listing.inspection)) {
+    return {
+      code: 'INSPECTION_PENDING',
+      message:
+        'Locked buyer must confirm all three inspection checks before verifying the 4-digit OTP.',
+    };
   }
   if (!listing.otpCode || !listing.otpExpiresAt) {
-    return 'Initiate handover and send OTP first.';
+    return { code: 'OTP_MISSING', message: 'Initiate handover and send OTP first.' };
   }
   if (new Date(listing.otpExpiresAt).getTime() <= nowMs) {
-    return 'OTP has expired. Click Resend OTP to generate a new code.';
+    return {
+      code: 'OTP_EXPIRED',
+      message: 'OTP has expired. Click Resend OTP to generate a new code.',
+    };
   }
   return null;
 }
@@ -49,7 +59,7 @@ function checkSellerLockOwnership(actor, listing) {
  * Validate preconditions for submitting a verification OTP on a locked listing.
  *
  * @param {{ actor: object, listing: object, otp: string, nowMs?: number }} params - Verification context.
- * @returns {{ ok: boolean, error: string|null, cleanOtp?: string }} Precheck result.
+ * @returns {{ ok: boolean, code?: string, error: string|null, cleanOtp?: string }} Precheck result.
  */
 export function validateOtpPreconditions({ actor, listing, otp, nowMs = getSystemNowMs() }) {
   const ownershipError = checkSellerLockOwnership(actor, listing);
@@ -58,7 +68,7 @@ export function validateOtpPreconditions({ actor, listing, otp, nowMs = getSyste
   }
   const stateError = checkListingOtpState(listing, nowMs);
   if (stateError) {
-    return { ok: false, error: stateError };
+    return { ok: false, code: stateError.code, error: stateError.message };
   }
   const cleanOtp = String(otp || '').trim();
   if (!OTP_PATTERN.test(cleanOtp)) {

@@ -19,56 +19,51 @@ import {
   applyHandoverSuccess,
   applyThreeStrikeOtpBlock,
   clearHandoverOtpRecord,
-  isBothInspectionsComplete,
   saveHandoverOtpRecord,
 } from './queueMutations.js';
 import { sanitizeListingForViewer } from './serializers.js';
 
-function assertLockedParticipant(listing, actor) {
+function assertLockedBuyerOnly(listing, actor) {
   if (!listing) {
     throw new NotFoundError('Listing not found.');
   }
   if (listing.status !== 'Fixed/Locked' || !listing.lockedBuyerId) {
     throw new ConflictError('Inspection checklist applies once an item is Fixed/Locked.');
   }
-  const isSeller = listing.sellerId === actor.id;
-  if (!isSeller && listing.lockedBuyerId !== actor.id) {
-    throw new ForbiddenError('Only the seller or locked #1 buyer can confirm inspection.');
+  if (listing.lockedBuyerId !== actor.id) {
+    throw new ForbiddenError('Only the locked #1 buyer can confirm the handover inspection.');
   }
-  return isSeller;
 }
 
 /**
- * Record 3-point physical inspection confirmation for seller or locked buyer.
+ * Record 3-point physical inspection confirmation exclusively for the locked buyer.
+ * Ignores legacy seller-side payload flags and preserves stored inspection fields.
  *
  * @param {{ state: object, indexes: object, actor: object, listingId: string, nowIso: string }} ctx - Transaction context.
  * @returns {object} Updated listing and readiness status.
- * @throws {NotFoundError|ConflictError|ForbiddenError} When item is missing, unlocked, or caller uninvolved.
+ * @throws {NotFoundError|ConflictError|ForbiddenError} When item is missing, unlocked, or caller is not locked buyer.
  */
 export function handleInspectionMutation(ctx) {
   const { state, indexes, actor, listingId, nowIso } = ctx;
   const listing = indexes.listingsById.get(listingId);
-  const isSeller = assertLockedParticipant(listing, actor);
-  const inspection = listing.inspection || emptyInspection();
-  const side = { matchesPhoto: true, working: true, noDamage: true, confirmedAt: nowIso };
-  if (isSeller) {
-    inspection.seller = side;
-  } else {
-    inspection.buyer = side;
-  }
+  assertLockedBuyerOnly(listing, actor);
+  const existing = listing.inspection || emptyInspection();
+  const buyerSide = { matchesPhoto: true, working: true, noDamage: true, confirmedAt: nowIso };
+  const inspection = { ...existing, buyer: buyerSide };
   Object.assign(listing, { inspection });
   appendAuditEvent(state, {
     eventType: 'INSPECTION_CONFIRMED',
     listingId: listing.id,
     listingTitle: listing.itemName,
     actorRegId: actor.regId,
-    targetRegId: isSeller ? listing.lockedBuyerId : listing.sellerRegId,
-    note: `${isSeller ? 'Seller' : 'Buyer'} confirmed matches photo, working, and no damage.`,
+    targetRegId: listing.sellerRegId,
+    note: 'Locked buyer confirmed matches listing, parts complete, and physical condition acceptable.',
     createdAt: nowIso,
   });
   return {
     listing: sanitizeListingForViewer(listing, actor.id),
-    bothConfirmed: isBothInspectionsComplete(inspection),
+    bothConfirmed: true,
+    buyerConfirmed: true,
   };
 }
 
@@ -196,6 +191,9 @@ export function handleVerifyOtpMutation(ctx) {
   const listing = indexes.listingsById.get(listingId);
   const precheck = validateOtpPreconditions({ actor, listing, otp, nowMs: clock.nowMs() });
   if (!precheck.ok) {
+    if (precheck.code === 'INSPECTION_PENDING') {
+      throw new ConflictError(precheck.error, 'INSPECTION_PENDING');
+    }
     throw new ValidationError(precheck.error);
   }
   const buyer = indexes.usersById.get(listing.lockedBuyerId) || null;

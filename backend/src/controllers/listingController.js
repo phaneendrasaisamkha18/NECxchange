@@ -119,6 +119,8 @@ function handlePostInspection(queueService) {
       matchesPhoto: req.body?.matchesPhoto,
       working: req.body?.working,
       noDamage: req.body?.noDamage,
+      buyer: req.body?.buyer,
+      seller: req.body?.seller,
     });
     if (!parsed.success) {
       badRequest(res, 'Confirm all three checks (matches photo, working, and no damage).');

@@ -173,21 +173,22 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
       const buyerToken = buyer.body.data.token;
       const otherToken = otherMale.body.data.token;
 
-      await request(app)
-        .post('/api/listings/lst_m_1/inspection')
-        .set('Authorization', `Bearer ${sellerToken}`)
-        .send({ matchesPhoto: true, working: true, noDamage: true });
-      await request(app)
-        .post('/api/listings/lst_m_1/inspection')
-        .set('Authorization', `Bearer ${buyerToken}`)
-        .send({ matchesPhoto: true, working: true, noDamage: true });
-
       const otpIssue = await request(app)
         .post('/api/listings/lst_m_1/otp/send')
         .set('Authorization', `Bearer ${sellerToken}`)
         .send({});
       expect(otpIssue.status).toBe(200);
       expect(otpIssue.body.data.otpCode).toBeUndefined();
+
+      const preInspectBuyer = await request(app)
+        .get('/api/listings/lst_m_1')
+        .set('Authorization', `Bearer ${buyerToken}`);
+      expect(preInspectBuyer.body.data.listing.otpCode).toBeNull();
+
+      await request(app)
+        .post('/api/listings/lst_m_1/inspection')
+        .set('Authorization', `Bearer ${buyerToken}`)
+        .send({ matchesPhoto: true, working: true, noDamage: true });
 
       const buyerView = await request(app)
         .get('/api/listings/lst_m_1')
@@ -278,5 +279,75 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
     } finally {
       logSpy.mockRestore();
     }
+  });
+
+  it('serves /api/config/public, handles empty/zero-listing advisor queries (B2), and enforces 404 on demo routes when disabled (B4)', async () => {
+    const { app: devApp } = await spawnTestApp();
+    const buyer = await request(devApp)
+      .post('/api/auth/login')
+      .send({ regId: '24NEC0004201', passkey: 'nec123' });
+    const [publicDev, emptyAdvGet, emptyAdvPost] = await Promise.all([
+      request(devApp).get('/api/config/public'),
+      request(devApp)
+        .get('/api/advisor?query=&branch=&year=&category=')
+        .set('Authorization', `Bearer ${buyer.body.data.token}`),
+      request(devApp)
+        .post('/api/advisor/query')
+        .set('Authorization', `Bearer ${buyer.body.data.token}`)
+        .send({ query: '', branch: '', year: '' }),
+    ]);
+    expect(publicDev.status).toBe(200);
+    expect(publicDev.body.data.demoData).toBe(true);
+    expect(emptyAdvGet.status).toBe(200);
+    expect(emptyAdvPost.status).toBe(200);
+
+    const prodBundle = await createApp({
+      rawEnv: {
+        NODE_ENV: 'production',
+        DATA_DIR: ':memory:',
+        ADMIN_PIN: 'NEC_Prod9842',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+        SEED_DEMO_DATA: 'false',
+        DEMO_MODE: 'false',
+      },
+      silentLogger: true,
+      startSweeper: false,
+    });
+    apps.push(prodBundle);
+
+    const [publicProd, demoUsersRes, demoSwitchRes, demoResetRes] = await Promise.all([
+      request(prodBundle.app).get('/api/config/public'),
+      request(prodBundle.app).get('/api/auth/demo-users'),
+      request(prodBundle.app).post('/api/auth/demo-switch').send({ userId: 'usr_m_seller' }),
+      request(prodBundle.app).post('/api/demo/reset').send({}),
+    ]);
+    expect(publicProd.status).toBe(200);
+    expect(publicProd.body.data).toEqual({ demoData: false, apiVersion: '2.0.0' });
+    expect(demoUsersRes.status).toBe(404);
+    expect(demoSwitchRes.status).toBe(404);
+    expect(demoResetRes.status).toBe(404);
+
+    // Zero-listing student advisor query in empty production store must return 200 safely
+    const rosterUpload = await request(prodBundle.app)
+      .post('/api/auth/roster')
+      .set('x-admin-pin', 'NEC_Prod9842')
+      .send({ csvText: "Reg'd ID,Gender,Year,Branch\n24NEC0007701,Female,1st,ECE" });
+    expect(rosterUpload.status).toBe(200);
+    const signupEmpty = await request(prodBundle.app).post('/api/auth/signup').send({
+      regId: '24NEC0007701',
+      phone: '9848077001',
+      fullName: 'Empty Portal Tester',
+      passkey: 'nec123',
+      block: 'B-Block',
+      classNo: '102',
+      section: 'A',
+    });
+    expect(signupEmpty.status).toBe(201);
+    const emptyAdv = await request(prodBundle.app)
+      .get('/api/advisor?branch=&year=&category=')
+      .set('Authorization', `Bearer ${signupEmpty.body.data.token}`);
+    expect(emptyAdv.status).toBe(200);
+    expect(emptyAdv.body.data.recommendations).toEqual([]);
   });
 });

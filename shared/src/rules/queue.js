@@ -31,17 +31,23 @@ export function isInspectionSideComplete(side) {
 }
 
 /**
- * Check whether both seller and buyer have completed the 3-point physical inspection.
+ * Check whether the locked buyer has completed the 3-point physical inspection checklist.
  *
- * @param {object|null|undefined} inspection - Dual inspection object on listing.
- * @returns {boolean} True when both parties confirmed all 3 points.
+ * @param {object|null|undefined} inspection - Inspection object on listing.
+ * @returns {boolean} True when the buyer confirmed all 3 points.
+ */
+export function isBuyerInspectionComplete(inspection) {
+  return Boolean(inspection && isInspectionSideComplete(inspection.buyer));
+}
+
+/**
+ * Check whether required physical inspection checks are complete (buyer-only in current governance).
+ *
+ * @param {object|null|undefined} inspection - Inspection object on listing.
+ * @returns {boolean} True when required buyer inspection checks are confirmed.
  */
 export function isBothInspectionsComplete(inspection) {
-  return Boolean(
-    inspection &&
-    isInspectionSideComplete(inspection.seller) &&
-    isInspectionSideComplete(inspection.buyer)
-  );
+  return isBuyerInspectionComplete(inspection);
 }
 
 function checkActorAccountFlags(actor, nowMs) {

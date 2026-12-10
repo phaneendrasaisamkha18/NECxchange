@@ -36,6 +36,14 @@ function indexListings(state, idx) {
       `${listing.sellerGender}:${listing.sellerBranch}`,
       listing
     );
+    if (listing.status === 'Available' || listing.status === 'Fixed/Locked') {
+      pushIntoMapArray(idx.activeListingsByPortal, `${listing.sellerGender}:ALL`, listing);
+      pushIntoMapArray(
+        idx.activeListingsByPortal,
+        `${listing.sellerGender}:${listing.sellerBranch}`,
+        listing
+      );
+    }
     pushIntoMapArray(idx.listingsBySeller, listing.sellerId, listing);
   }
 }
@@ -86,6 +94,7 @@ export function buildIndexes(state) {
     usersByPhone: new Map(),
     listingsById: new Map(),
     listingsByPortal: new Map(),
+    activeListingsByPortal: new Map(),
     listingsBySeller: new Map(),
     requestsById: new Map(),
     requestsByListing: new Map(),

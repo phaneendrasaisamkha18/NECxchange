@@ -150,13 +150,24 @@ function resolvePortalScope(deps, { actor, filters, adminVerified }) {
   };
 }
 
+function resolveMatchingPool(state, indexes, filters, scope) {
+  const activeOnly = !filters.status || filters.status === 'active';
+  if (scope.includeAll) {
+    return activeOnly
+      ? state.listings.filter(
+          (item) => item.status === 'Available' || item.status === 'Fixed/Locked'
+        )
+      : state.listings;
+  }
+  const sourceMap = activeOnly ? indexes.activeListingsByPortal : indexes.listingsByPortal;
+  return sourceMap.get(scope.portalKey) || [];
+}
+
 function resolveMatchingIds(deps, opts, scope) {
   const { state, indexes } = deps.repo.snapshot();
   let ids = deps.cache ? deps.cache.get(scope.cacheKey) : null;
   if (!ids) {
-    const pool = scope.includeAll
-      ? state.listings
-      : indexes.listingsByPortal.get(scope.portalKey) || [];
+    const pool = resolveMatchingPool(state, indexes, opts.filters, scope);
     ids = pool
       .filter((item) =>
         matchesListingFilters(item, { ...opts.filters, searchTerm: scope.searchTerm })

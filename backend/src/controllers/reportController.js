@@ -77,7 +77,10 @@ export function createReportController({ reportService, advisorService, sweeper,
     ),
     getStats: (_req, res) => okJson(res, reportService.getStats()),
     askAdvisor: (req, res) =>
-      okJson(res, advisorService.askAdvisor(req.user, req.validatedBody.query)),
+      okJson(
+        res,
+        advisorService.askAdvisor(req.user, req.validatedQuery || req.validatedBody || {})
+      ),
     resetDemo: wrapAsync(async (_req, res) => okJson(res, await resetSeedFn())),
   };
 }

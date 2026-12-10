@@ -5,7 +5,12 @@
  */
 
 import crypto from 'node:crypto';
-import { DEFAULT_LIST_PAGE_SIZE, isLockExpired, MAX_LIST_PAGE_SIZE } from '@necxchange/shared';
+import {
+  DEFAULT_LIST_PAGE_SIZE,
+  isBuyerInspectionComplete,
+  isLockExpired,
+  MAX_LIST_PAGE_SIZE,
+} from '@necxchange/shared';
 import { LIST_IMAGE_PAGE_CAP_BYTES } from '../config/constants.js';
 import { ForbiddenError, NotFoundError } from '../utils/errors.js';
 
@@ -118,6 +123,9 @@ function hasActiveBuyerOtp(listing, actorId, nowMs) {
   if (!listing || listing.status !== 'Fixed/Locked' || listing.lockedBuyerId !== actorId) {
     return false;
   }
+  if (!isBuyerInspectionComplete(listing.inspection)) {
+    return false;
+  }
   return Boolean(listing.otpExpiresAt && new Date(listing.otpExpiresAt).getTime() > nowMs);
 }
 
@@ -172,6 +180,19 @@ function matchesOption(actualValue, requestedValue) {
   return actualValue === requestedValue;
 }
 
+const ACTIVE_STATUS_SET = new Set(['Available', 'Fixed/Locked']);
+const PASS_ALL_STATUSES = new Set(['ALL', 'all']);
+
+function isListingStatusAllowed(itemStatus, requestedStatus) {
+  if (itemStatus === 'Removed') {
+    return false;
+  }
+  if (!requestedStatus || requestedStatus === 'active') {
+    return ACTIVE_STATUS_SET.has(itemStatus);
+  }
+  return PASS_ALL_STATUSES.has(requestedStatus) || itemStatus === requestedStatus;
+}
+
 /**
  * Filter listing records against portal branch, category, mode, status ceiling, and search term.
  *
@@ -180,7 +201,7 @@ function matchesOption(actualValue, requestedValue) {
  * @returns {boolean} True when listing matches all criteria.
  */
 export function matchesListingFilters(item, filters) {
-  if (item.status === 'Removed') {
+  if (!isListingStatusAllowed(item.status, filters.status)) {
     return false;
   }
   if (!matchesOption(item.category, filters.category) || !matchesOption(item.mode, filters.mode)) {

@@ -29,29 +29,24 @@ function validateInspectionEligibility(db, actorId, params) {
   if (!listing || listing.status !== 'Fixed/Locked' || !listing.lockedBuyerId) {
     return { error: 'Inspection checklist applies on active Fixed/Locked items only.' };
   }
-  const isSeller = listing.sellerId === actorId;
-  if (!isSeller && listing.lockedBuyerId !== actorId) {
-    return { error: 'Only seller or locked buyer can confirm inspection.' };
+  if (listing.lockedBuyerId !== actorId) {
+    return { error: 'Only the locked #1 buyer can confirm inspection.' };
   }
-  return { error: null, listing, isSeller };
+  return { error: null, listing };
 }
 
-function persistInspectionRecord(db, listing, isSeller, nowIso) {
-  const inspection = listing.inspection || emptyInspection();
-  const entry = { matchesPhoto: true, working: true, noDamage: true, confirmedAt: nowIso };
-  if (isSeller) {
-    inspection.seller = entry;
-  } else {
-    inspection.buyer = entry;
-  }
+function persistInspectionRecord(db, listing, nowIso) {
+  const existing = listing.inspection || emptyInspection();
+  const buyerSide = { matchesPhoto: true, working: true, noDamage: true, confirmedAt: nowIso };
+  const inspection = { ...existing, buyer: buyerSide };
   Object.assign(listing, { inspection });
   recordAuditEvent(db, {
     eventType: 'INSPECTION_CONFIRMED',
     listingId: listing.id,
     listingTitle: listing.itemName,
-    actorRegId: isSeller ? listing.sellerRegId : listing.lockedBuyerId,
-    targetRegId: isSeller ? listing.lockedBuyerId : listing.sellerRegId,
-    note: `${isSeller ? 'Seller' : 'Buyer'} confirmed 3-point inspection.`,
+    actorRegId: listing.lockedBuyerId,
+    targetRegId: listing.sellerRegId,
+    note: 'Locked buyer confirmed 3-point inspection.',
     createdAt: nowIso,
   });
   writeDb(db);
@@ -59,9 +54,9 @@ function persistInspectionRecord(db, listing, isSeller, nowIso) {
 }
 
 /**
- * Record seller or locked buyer confirmation of all 3 physical inspection checks.
+ * Record locked buyer confirmation of all 3 physical inspection checks.
  *
- * @param {string} actorId - Participant user ID.
+ * @param {string} actorId - Locked buyer user ID.
  * @param {object} params - Checklist ticks (`listingId`, `matchesPhoto`, `working`, `noDamage`).
  * @returns {Promise<{ ok: boolean, data: object|null, error: string|null }>} Checklist status.
  */
@@ -71,12 +66,13 @@ export async function submitInspection(actorId, params) {
   if (check.error) {
     return { ok: false, data: null, error: check.error };
   }
-  const inspection = persistInspectionRecord(db, check.listing, check.isSeller, getClockIso());
+  const inspection = persistInspectionRecord(db, check.listing, getClockIso());
   return {
     ok: true,
     data: {
       listing: sanitizeListingForViewer(check.listing, actorId),
       bothConfirmed: isBothInspectionsComplete(inspection),
+      buyerConfirmed: true,
     },
     error: null,
   };

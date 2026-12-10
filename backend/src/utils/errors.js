@@ -89,9 +89,10 @@ export class ConflictError extends AppError {
    * Construct conflict error.
    *
    * @param {string} message - Conflict description.
+   * @param {string} [code='ERR_CONFLICT'] - Optional machine-readable error code.
    */
-  constructor(message) {
-    super(message, HTTP_CONFLICT, 'ERR_CONFLICT');
+  constructor(message, code = 'ERR_CONFLICT') {
+    super(message, HTTP_CONFLICT, code);
   }
 }
 

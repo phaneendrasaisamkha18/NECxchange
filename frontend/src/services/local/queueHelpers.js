@@ -7,6 +7,7 @@
 import {
   emptyInspection,
   isBothInspectionsComplete,
+  isBuyerInspectionComplete,
   isLockExpired,
   sortAndRenumberQueue,
 } from '@necxchange/shared';
@@ -46,8 +47,10 @@ function projectListingPrivateFields(listing, canSeePrivate) {
 
 function projectViewerOtpMeta(listing, viewerId, isSeller) {
   const isLocked = listing.status === 'Fixed/Locked';
+  const showBuyerOtp =
+    viewerId === listing.lockedBuyerId && isLocked && isBuyerInspectionComplete(listing.inspection);
   return {
-    otpCode: viewerId === listing.lockedBuyerId && isLocked ? listing.otpCode : null,
+    otpCode: showBuyerOtp ? listing.otpCode : null,
     otpPending: Boolean(listing.otpCode) && isLocked,
     otpAttempts: isSeller ? listing.otpAttempts : undefined,
   };

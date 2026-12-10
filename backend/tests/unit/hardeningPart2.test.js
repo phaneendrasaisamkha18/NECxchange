@@ -102,7 +102,22 @@ describe('Part 2 backend hardening unit contracts (A1, A3, A6, A8)', () => {
     expect(sellerView.otpAttempts).toBe(1);
     expect(sellerView.meetUpSpot).toBe('Library');
 
-    const buyerView = sanitizeListingForViewer(rawListing, 'usr_buyer', false);
+    const preInspectBuyer = sanitizeListingForViewer(rawListing, 'usr_buyer', false);
+    expect(preInspectBuyer.otpCode).toBeNull();
+
+    const inspectedListing = {
+      ...rawListing,
+      inspection: {
+        seller: { matchesPhoto: false, working: false, noDamage: false, confirmedAt: null },
+        buyer: {
+          matchesPhoto: true,
+          working: true,
+          noDamage: true,
+          confirmedAt: '2026-12-07T08:30:00.000Z',
+        },
+      },
+    };
+    const buyerView = sanitizeListingForViewer(inspectedListing, 'usr_buyer', false);
     expect(buyerView.otpCode).toBe('4829');
     expect(buyerView.sellerPhone).toBe('9848012345');
 

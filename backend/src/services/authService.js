@@ -143,15 +143,15 @@ async function performLogin(deps, { regId, passkey }, rounds, clientIp = 'unknow
 }
 
 function performGetDemoUsers(deps) {
-  if (deps.env.NODE_ENV === 'production' && !deps.env.SEED_DEMO_DATA) {
-    return { users: [] };
+  if (!deps.env.DEMO_ENDPOINTS_ENABLED) {
+    throw new NotFoundError('Demo endpoint is disabled.');
   }
   return { users: deps.repo.snapshot().state.users.map(sanitizeUser) };
 }
 
 function performSwitchDemo(deps, userId) {
-  if (deps.env.NODE_ENV === 'production' && !deps.env.SEED_DEMO_DATA) {
-    throw new ForbiddenError('Demo quick-switch is disabled in production.');
+  if (!deps.env.DEMO_ENDPOINTS_ENABLED) {
+    throw new NotFoundError('Demo quick-switch is disabled.');
   }
   const user = deps.repo.snapshot().indexes.usersById.get(userId);
   if (!user) {

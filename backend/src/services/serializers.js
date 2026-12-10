@@ -4,7 +4,7 @@
  * @module @necxchange/backend/services/serializers
  */
 
-import { emptyInspection } from '@necxchange/shared';
+import { emptyInspection, isBuyerInspectionComplete } from '@necxchange/shared';
 
 const LOCKED_OR_DONE_STATUSES = new Set(['Fixed/Locked', 'Sold', 'Donated']);
 const EMPTY_PRIVATE_FIELDS = Object.freeze({
@@ -98,7 +98,7 @@ function isLockedBuyerActive(listing, viewerId) {
   if (!viewerId || listing.status !== 'Fixed/Locked') {
     return false;
   }
-  return viewerId === listing.lockedBuyerId;
+  return viewerId === listing.lockedBuyerId && isBuyerInspectionComplete(listing.inspection);
 }
 
 function projectOtpState(listing, viewerId, isSeller) {

@@ -7,6 +7,7 @@
 import express from 'express';
 import {
   createListingSchema,
+  historyQuerySchema,
   idParamSchema,
   listingQuerySchema,
   queueActionParamsSchema,
@@ -14,7 +15,12 @@ import {
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 
 function mountHistoryAndAlertRoutes(router, controller, authMiddleware) {
-  router.get('/history', authMiddleware.requireAuth, controller.history);
+  router.get(
+    '/history',
+    authMiddleware.requireAuth,
+    validateQuery(historyQuerySchema),
+    controller.history
+  );
   router.get('/notifications', authMiddleware.requireAuth, controller.notifications);
   router.post(
     '/notifications/:id/read',

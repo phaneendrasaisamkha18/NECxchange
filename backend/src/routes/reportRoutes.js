@@ -9,17 +9,14 @@ import {
   assistantQuerySchema,
   needHelpSchema,
   reportIdParamSchema,
+  reportQuerySchema,
   submitReportSchema,
   sweepClockSchema,
   userIdParamSchema,
 } from '@necxchange/shared';
-import { validateBody, validateParams } from '../middleware/validate.js';
+import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 
-function mountStudentGovernanceRoutes(
-  router,
-  controller,
-  { authMiddleware, limiters, idempotency }
-) {
+function mountStudentReportRoutes(router, controller, { authMiddleware, limiters, idempotency }) {
   router.post(
     '/reports',
     authMiddleware.requireAuth,
@@ -36,7 +33,16 @@ function mountStudentGovernanceRoutes(
     validateBody(needHelpSchema),
     controller.needHelp
   );
+}
+
+function mountStudentAdvisorRoutes(router, controller, { authMiddleware }) {
   router.get('/stats', controller.getStats);
+  router.get(
+    '/advisor',
+    authMiddleware.requireAuth,
+    validateQuery(assistantQuerySchema),
+    controller.askAdvisor
+  );
   router.post(
     '/advisor/query',
     authMiddleware.requireAuth,
@@ -46,8 +52,13 @@ function mountStudentGovernanceRoutes(
   router.post('/demo/reset', controller.resetDemo);
 }
 
-function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
-  router.get('/admin/reports', adminGuard.requireAdmin, controller.listReports);
+function mountFacultyCaseRoutes(router, controller, { adminGuard }) {
+  router.get(
+    '/admin/reports',
+    adminGuard.requireAdmin,
+    validateQuery(reportQuerySchema),
+    controller.listReports
+  );
   router.get(
     '/admin/cases/:reportId',
     validateParams(reportIdParamSchema),
@@ -60,6 +71,9 @@ function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
     adminGuard.requireAdmin,
     controller.resolveCase
   );
+}
+
+function mountFacultyEnforcementRoutes(router, controller, { adminGuard }) {
   router.post(
     '/admin/users/:userId/suspend',
     validateParams(userIdParamSchema),
@@ -79,18 +93,14 @@ function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
 /**
  * Mount moderation, governance case files, audit logs, KPI stats, lock sweep, and advisor endpoints.
  *
- * @param {{ controller: object, authMiddleware: object, adminGuard: object, limiters: object }} deps - Route dependencies.
+ * @param {{ controller: object, authMiddleware: object, adminGuard: object, limiters: object, idempotency: Function }} deps - Route dependencies.
  * @returns {import('express').Router} Configured router.
  */
-export function createReportRouter({
-  controller,
-  authMiddleware,
-  adminGuard,
-  limiters,
-  idempotency,
-}) {
+export function createReportRouter(deps) {
   const router = express.Router();
-  mountStudentGovernanceRoutes(router, controller, { authMiddleware, limiters, idempotency });
-  mountFacultyAdminRoutes(router, controller, { adminGuard });
+  mountStudentReportRoutes(router, deps.controller, deps);
+  mountStudentAdvisorRoutes(router, deps.controller, deps);
+  mountFacultyCaseRoutes(router, deps.controller, deps);
+  mountFacultyEnforcementRoutes(router, deps.controller, deps);
   return router;
 }

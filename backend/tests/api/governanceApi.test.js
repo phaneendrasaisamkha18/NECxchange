@@ -138,29 +138,40 @@ describe('NECxchange REST API security & governance flows', () => {
       .send({});
     expect(sendOtp.status).toBe(200);
 
-    const buyerView = await request(app)
+    // B3: OTP must stay hidden from buyer until buyer completes inspection
+    const preInspectBuyerView = await request(app)
       .get(`/api/listings/${listingId}`)
       .set('Authorization', `Bearer ${buyerToken}`);
-    const otpCode = buyerView.body.data.listing.otpCode;
-    expect(otpCode).toMatch(/^\d{4}$/);
+    expect(preInspectBuyerView.body.data.listing.otpCode).toBeNull();
 
-    // Must fail before BOTH inspection checklists are complete
+    // Must fail with 409 INSPECTION_PENDING before buyer inspection is complete
     const blockedOtp = await request(app)
       .post(`/api/listings/${listingId}/otp/verify`)
       .set('Authorization', `Bearer ${seller.token}`)
-      .send({ otp: otpCode });
-    expect(blockedOtp.status).toBe(400);
-    expect(blockedOtp.body.error).toMatch(/3-point inspection checklist/i);
+      .send({ otp: '1234' });
+    expect(blockedOtp.status).toBe(409);
+    expect(blockedOtp.body.code).toBe('INSPECTION_PENDING');
 
-    await request(app)
+    // Seller is rejected (403) when calling inspection endpoint
+    const sellerInspectDenied = await request(app)
       .post(`/api/listings/${listingId}/inspection`)
       .set('Authorization', `Bearer ${seller.token}`)
       .send({ matchesPhoto: true, working: true, noDamage: true });
+    expect(sellerInspectDenied.status).toBe(403);
 
-    await request(app)
+    // Locked buyer completes 3-point inspection (legacy seller payload flags safely ignored)
+    const buyerInspectRes = await request(app)
       .post(`/api/listings/${listingId}/inspection`)
       .set('Authorization', `Bearer ${buyerToken}`)
-      .send({ matchesPhoto: true, working: true, noDamage: true });
+      .send({
+        matchesPhoto: true,
+        working: true,
+        noDamage: true,
+        seller: { working: false },
+      });
+    expect(buyerInspectRes.status).toBe(200);
+    const otpCode = buyerInspectRes.body.data.listing.otpCode;
+    expect(otpCode).toMatch(/^\d{4}$/);
 
     const verified = await request(app)
       .post(`/api/listings/${listingId}/otp/verify`)
@@ -168,6 +179,19 @@ describe('NECxchange REST API security & governance flows', () => {
       .send({ otp: otpCode });
     expect(verified.status).toBe(200);
     expect(verified.body.data.listing.status).toBe('Donated');
+
+    // B1: Donated/Sold listings are excluded from default Browse, but remain in History
+    const browseRes = await request(app)
+      .get('/api/listings')
+      .set('Authorization', `Bearer ${buyerToken}`);
+    expect(browseRes.body.data.listings.some((row) => row.id === listingId)).toBe(false);
+
+    const historyRes = await request(app)
+      .get('/api/history')
+      .set('Authorization', `Bearer ${buyerToken}`);
+    expect(
+      historyRes.body.data.completedPurchases.some((entry) => entry.listing.id === listingId)
+    ).toBe(true);
   });
 
   it('auto-releases 48-hour locked listing via injected clock without penalty and logs audit', async () => {

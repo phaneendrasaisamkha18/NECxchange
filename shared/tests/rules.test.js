@@ -11,6 +11,7 @@ import {
   LOCK_TIMEOUT_MS,
   addMonthsIso,
   adminPinSchema,
+  assistantQuerySchema,
   buildEvidenceSnapshot,
   classifyReportUrgency,
   computeImpactStats,
@@ -20,8 +21,10 @@ import {
   getSystemNowIso,
   getSystemNowMs,
   inferCategoryTag,
+  inspectionSchema,
   isBothInspectionsComplete,
   isLockExpired,
+  listingQuerySchema,
   maskIdentityCode,
   parseRosterCsvText,
   runReuseAdvisor,
@@ -305,5 +308,35 @@ describe('@necxchange/shared pure rules', () => {
     });
     expect(badSell.success).toBe(false);
     expect(adminPinSchema.safeParse({ pin: 'TwelveChar99' }).success).toBe(true);
+
+    const emptyAdvisor = assistantQuerySchema.safeParse({
+      query: '',
+      branch: '   ',
+      year: '',
+      category: '',
+    });
+    expect(emptyAdvisor.success).toBe(true);
+    expect(emptyAdvisor.data).toEqual({
+      query: '',
+      branch: undefined,
+      year: undefined,
+      category: undefined,
+    });
+
+    const emptyBrowse = listingQuerySchema.safeParse({
+      branch: '',
+      year: '',
+      category: '',
+      mode: '',
+      maxPrice: '',
+    });
+    expect(emptyBrowse.success).toBe(true);
+    expect(
+      inspectionSchema.safeParse({
+        listingId: 'lst_1',
+        buyer: { matchesPhoto: true, working: true, noDamage: true },
+        seller: { working: false },
+      }).success
+    ).toBe(true);
   });
 });

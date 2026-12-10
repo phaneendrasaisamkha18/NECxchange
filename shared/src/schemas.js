@@ -136,6 +136,7 @@ import {
 } from './constants.js';
 import { MAX_LIST_PAGE_SIZE } from './clock.js';
 import { normalizeHallTicket, normalizePhone, normalizeRegId } from './format.js';
+import { optionalNonEmpty } from './paramSchemas.js';
 
 const regIdField = z
   .string()
@@ -283,16 +284,17 @@ export const createListingSchema = z
   });
 
 export const listingQuerySchema = z.strictObject({
-  branch: z.enum(['all', 'ALL', ...BRANCHES]).optional(),
-  category: z.string().trim().max(MAX_NAME_LEN).optional(),
-  mode: z.enum(['all', 'ALL', ...LISTING_MODES]).optional(),
-  status: z.string().trim().max(MAX_NAME_LEN).optional(),
-  search: z.string().trim().max(MAX_QUERY_LEN).optional(),
-  maxPrice: z.coerce.number().min(0).max(MAX_PRICE).optional(),
-  includeAllGenders: z.coerce.boolean().optional(),
-  adminVerified: z.boolean().optional(),
-  cursor: z.string().trim().max(MAX_NAME_LEN).optional(),
-  limit: z.coerce.number().int().min(1).max(MAX_LIST_PAGE_SIZE).optional(),
+  branch: optionalNonEmpty(z.enum(['all', 'ALL', ...BRANCHES])),
+  year: optionalNonEmpty(z.enum(['all', 'ALL', ...ACADEMIC_YEARS])),
+  category: optionalNonEmpty(z.string().trim().max(MAX_NAME_LEN)),
+  mode: optionalNonEmpty(z.enum(['all', 'ALL', ...LISTING_MODES])),
+  status: optionalNonEmpty(z.string().trim().max(MAX_NAME_LEN)),
+  search: optionalNonEmpty(z.string().trim().max(MAX_QUERY_LEN)),
+  maxPrice: optionalNonEmpty(z.coerce.number().min(0).max(MAX_PRICE)),
+  includeAllGenders: optionalNonEmpty(z.coerce.boolean()),
+  adminVerified: optionalNonEmpty(z.boolean()),
+  cursor: optionalNonEmpty(z.string().trim().max(MAX_NAME_LEN)),
+  limit: optionalNonEmpty(z.coerce.number().int().min(1).max(MAX_LIST_PAGE_SIZE)),
 });
 
 export const requestItemSchema = z.strictObject({
@@ -309,12 +311,30 @@ export const requestActionSchema = z.strictObject({
   requestId: idField,
 });
 
-export const inspectionSchema = z.strictObject({
-  listingId: idField,
+const partyChecksSchema = z.strictObject({
   matchesPhoto: z.literal(true),
   working: z.literal(true),
   noDamage: z.literal(true),
 });
+
+function hasConfirmedBuyerChecks(val) {
+  const flatOk = val.matchesPhoto === true && val.working === true && val.noDamage === true;
+  return flatOk || partyChecksSchema.safeParse(val.buyer).success;
+}
+
+export const inspectionSchema = z
+  .strictObject({
+    listingId: idField,
+    matchesPhoto: z.boolean().optional(),
+    working: z.boolean().optional(),
+    noDamage: z.boolean().optional(),
+    buyer: z.unknown().optional(),
+    seller: z.unknown().optional(),
+  })
+  .refine(hasConfirmedBuyerChecks, {
+    message:
+      'Buyer must confirm all three checks (matches listing, parts complete, condition acceptable).',
+  });
 
 export const listingOnlySchema = z.strictObject({
   listingId: idField,
@@ -328,11 +348,14 @@ export const verifyOtpSchema = z.strictObject({
 export {
   adminCaseActionSchema,
   assistantQuerySchema,
+  historyQuerySchema,
   idParamSchema,
   needHelpSchema,
+  optionalNonEmpty,
   queueActionParamsSchema,
   regIdParamSchema,
   reportIdParamSchema,
+  reportQuerySchema,
   submitReportSchema,
   suspendUserSchema,
   sweepClockSchema,

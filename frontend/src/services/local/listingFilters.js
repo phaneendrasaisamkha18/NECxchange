@@ -21,7 +21,13 @@ function isStatusVisibleForFilter(itemStatus, filterStatus) {
   if (itemStatus === 'Removed') {
     return false;
   }
-  return filterStatus !== 'active' || itemStatus === 'Available' || itemStatus === 'Fixed/Locked';
+  if (!filterStatus || filterStatus === 'active') {
+    return itemStatus === 'Available' || itemStatus === 'Fixed/Locked';
+  }
+  if (filterStatus === 'all' || filterStatus === 'ALL') {
+    return true;
+  }
+  return itemStatus === filterStatus;
 }
 
 /**

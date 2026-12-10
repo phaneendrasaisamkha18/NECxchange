@@ -28,6 +28,7 @@ const envSchema = z.object({
   MONGODB_URI: z.string().trim().optional(),
   MONGODB_DB_NAME: z.string().trim().optional(),
   SEED_DEMO_DATA: z.enum(['true', 'false']).optional(),
+  DEMO_MODE: z.enum(['true', 'false']).optional(),
   ADMIN_PIN: z.string().trim().min(4).default(DEFAULT_SEED_PIN),
   JWT_SECRET: z.string().trim().min(16).default('local-dev-only-jwt-secret-key-min-32-chars!!'),
   DATA_DIR: z.string().trim().min(1).default('./data'),
@@ -107,6 +108,32 @@ function resolveSeedDemoFlag(cfg) {
   return cfg.NODE_ENV !== 'production';
 }
 
+function resolveDemoModeFlag(cfg) {
+  if (cfg.DEMO_MODE !== undefined) {
+    return cfg.DEMO_MODE === 'true';
+  }
+  return cfg.NODE_ENV !== 'production';
+}
+
+function buildResolvedEnv(cfg, dbDriver, mongoUri) {
+  const seedDemoData = resolveSeedDemoFlag(cfg);
+  const demoMode = resolveDemoModeFlag(cfg);
+  const isMemoryStore = cfg.DATA_DIR === ':memory:';
+  return {
+    ...cfg,
+    DB_DRIVER: dbDriver,
+    MONGODB_URI: mongoUri,
+    MONGODB_DB_NAME: cfg.MONGODB_DB_NAME ? cfg.MONGODB_DB_NAME.trim() : undefined,
+    SEED_DEMO_DATA: seedDemoData,
+    DEMO_MODE: demoMode,
+    DEMO_ENDPOINTS_ENABLED: Boolean(seedDemoData && demoMode),
+    IS_MEMORY: isMemoryStore,
+    RESOLVED_DATA_DIR: isMemoryStore ? ':memory:' : path.resolve(cfg.DATA_DIR),
+    RESOLVED_LOG_DIR: path.resolve(cfg.LOG_DIR),
+    ALLOWED_ORIGINS: buildAllowedOrigins(resolveRawOrigins(cfg), cfg.NODE_ENV),
+  };
+}
+
 /**
  * Parse and validate backend environment configuration, resolving paths, driver mode, and production safety checks.
  *
@@ -128,16 +155,5 @@ export function loadEnv(rawEnv = process.env) {
   if (cfg.NODE_ENV === 'production') {
     assertProductionSecrets(cfg, dbDriver, mongoUri);
   }
-  const isMemoryStore = cfg.DATA_DIR === ':memory:';
-  return {
-    ...cfg,
-    DB_DRIVER: dbDriver,
-    MONGODB_URI: mongoUri,
-    MONGODB_DB_NAME: cfg.MONGODB_DB_NAME ? cfg.MONGODB_DB_NAME.trim() : undefined,
-    SEED_DEMO_DATA: resolveSeedDemoFlag(cfg),
-    IS_MEMORY: isMemoryStore,
-    RESOLVED_DATA_DIR: isMemoryStore ? ':memory:' : path.resolve(cfg.DATA_DIR),
-    RESOLVED_LOG_DIR: path.resolve(cfg.LOG_DIR),
-    ALLOWED_ORIGINS: buildAllowedOrigins(resolveRawOrigins(cfg), cfg.NODE_ENV),
-  };
+  return buildResolvedEnv(cfg, dbDriver, mongoUri);
 }

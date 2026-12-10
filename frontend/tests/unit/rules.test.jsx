@@ -84,34 +84,27 @@ describe('NECxchange Governance & Workflow Rules', () => {
     expect(branchSelect.value).toBe('CSE');
   });
 
-  it('Rule 2: Inspection checklist must be confirmed by both seller and buyer before OTP succeeds and is saved on summary', async () => {
+  it('Rule 2: Buyer-only inspection checklist unlocks OTP handover and hides OTP until buyer inspects', async () => {
     const blockedAttempt = await services.verifyOtp('usr_m_seller', {
       listingId: 'lst_m_1',
       otp: '4829',
     });
     expect(blockedAttempt.ok).toBe(false);
-    expect(blockedAttempt.error).toMatch(/inspection checklist/i);
+    expect(blockedAttempt.error).toMatch(/three inspection checks/i);
 
     const sellerCheck = await services.submitInspection('usr_m_seller', {
       listingId: 'lst_m_1',
       checks: { matchesPhoto: true, working: true, noDamage: true },
     });
-    expect(sellerCheck.ok).toBe(true);
-    expect(sellerCheck.data.bothConfirmed).toBe(false);
-
-    const stillBlocked = await services.verifyOtp('usr_m_seller', {
-      listingId: 'lst_m_1',
-      otp: '4829',
-    });
-    expect(stillBlocked.ok).toBe(false);
-    expect(stillBlocked.error).toMatch(/inspection checklist/i);
+    expect(sellerCheck.ok).toBe(false);
 
     const buyerCheck = await services.submitInspection('usr_m_buyer1', {
       listingId: 'lst_m_1',
       checks: { matchesPhoto: true, working: true, noDamage: true },
     });
     expect(buyerCheck.ok).toBe(true);
-    expect(buyerCheck.data.bothConfirmed).toBe(true);
+    expect(buyerCheck.data.buyerConfirmed).toBe(true);
+    expect(buyerCheck.data.listing.otpCode).toBe('4829');
 
     const verified = await services.verifyOtp('usr_m_seller', {
       listingId: 'lst_m_1',
@@ -120,7 +113,6 @@ describe('NECxchange Governance & Workflow Rules', () => {
     expect(verified.ok).toBe(true);
     expect(verified.data.outcome).toBe('completed');
     expect(verified.data.listing.status).toBe('Sold');
-    expect(verified.data.listing.inspection.seller.confirmedAt).toBeTruthy();
     expect(verified.data.listing.inspection.buyer.confirmedAt).toBeTruthy();
   });
 
