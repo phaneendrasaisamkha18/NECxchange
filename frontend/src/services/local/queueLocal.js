@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/services/local/queueLocal
  */
 
-import { validateRequestEligibility } from '@necxchange/shared';
+import { LOCK_TIMEOUT_MS, validateRequestEligibility } from '@necxchange/shared';
 import { nowIso as getClockIso } from '../../lib/clock';
 import { generateId } from '../cryptoService';
 import { readDb, writeDb } from '../storage';
@@ -196,12 +196,14 @@ function recordLockNotificationAndAudit(db, { listing, targetReq, nowIso }) {
 }
 
 function lockRequestAndNotify(db, listing, targetReq, nowIso) {
+  const lockExpiresAt = new Date(Date.parse(nowIso) + LOCK_TIMEOUT_MS).toISOString();
   Object.assign(targetReq, { status: 'locked', updatedAt: nowIso });
   Object.assign(listing, {
     status: 'Fixed/Locked',
     lockedRequestId: targetReq.id,
     lockedBuyerId: targetReq.buyerId,
     lockedAt: nowIso,
+    lockExpiresAt,
     otpCode: null,
     otpExpiresAt: null,
     otpAttempts: 0,

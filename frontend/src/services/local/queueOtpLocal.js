@@ -104,6 +104,7 @@ function finalizeLocalHandover(db, { listing, lockedReq, actor, buyer, finalStat
   Object.assign(listing, {
     status: finalStatus,
     completedAt: nowIso,
+    lockExpiresAt: null,
     otpCode: null,
     otpExpiresAt: null,
     otpAttempts: 0,

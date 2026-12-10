@@ -9,6 +9,7 @@ import {
   isBothInspectionsComplete,
   isBuyerInspectionComplete,
   isLockExpired,
+  LOCK_TIMEOUT_MS,
   sortAndRenumberQueue,
 } from '@necxchange/shared';
 import { nowIso as getClockIso, nowMs as getClockMs } from '../../lib/clock';
@@ -115,12 +116,14 @@ export function renumberQueue(db, listingId) {
 }
 
 function notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso }) {
+  const lockExpiresAt = new Date(Date.parse(nowIso) + LOCK_TIMEOUT_MS).toISOString();
   Object.assign(nextPending, { status: 'locked', updatedAt: nowIso });
   Object.assign(listing, {
     status: 'Fixed/Locked',
     lockedRequestId: nextPending.id,
     lockedBuyerId: nextPending.buyerId,
     lockedAt: nowIso,
+    lockExpiresAt,
   });
   renumberQueue(db, listing.id);
   db.notifications.unshift({
@@ -141,10 +144,10 @@ function notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso }) {
  *
  * @param {object} db - Local database snapshot.
  * @param {object} listing - Listing transitioning lock ownership.
+ * @param {string} [currentIso=getClockIso()] - Reference UTC ISO timestamp.
  * @returns {object|null} Next locked request or null.
  */
-export function advanceQueueOrReopen(db, listing) {
-  const currentIso = getClockIso();
+export function advanceQueueOrReopen(db, listing, currentIso = getClockIso()) {
   const nextPending = db.requests
     .filter((req) => req.listingId === listing.id && req.status === 'pending')
     .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt))[0];
@@ -160,6 +163,7 @@ export function advanceQueueOrReopen(db, listing) {
       lockedRequestId: null,
       lockedBuyerId: null,
       lockedAt: null,
+      lockExpiresAt: null,
     });
     renumberQueue(db, listing.id);
     return null;
@@ -212,7 +216,7 @@ function expireSingleListing(db, listing, nowIso) {
       createdAt: nowIso,
     });
   }
-  const promoted = advanceQueueOrReopen(db, listing);
+  const promoted = advanceQueueOrReopen(db, listing, nowIso);
   recordSellerTimeoutOutcome({ db, listing, expiredBuyerRegId, promoted, nowIso });
 }
 
