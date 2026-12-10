@@ -98,7 +98,6 @@
 import { z } from 'zod';
 import {
   ACADEMIC_YEARS,
-  ADMIN_DEMO_PIN,
   BLOCKS,
   BRANCHES,
   CLASS_NO_MAX_LEN,
@@ -224,11 +223,7 @@ export const demoSwitchSchema = z.strictObject({
 });
 
 export const adminPinSchema = z.strictObject({
-  pin: z
-    .string()
-    .trim()
-    .min(MIN_PASSKEY_LEN)
-    .max(ADMIN_DEMO_PIN.length + SECTION_MAX_LEN),
+  pin: z.string().trim().min(MIN_PASSKEY_LEN).max(MAX_PASSKEY_LEN),
 });
 
 export const rosterCsvSchema = z.strictObject({

@@ -58,7 +58,7 @@ export function AdminPinGate(props) {
               id="admin-pin"
               label="Faculty Admin Access PIN"
               type="password"
-              inputMode="numeric"
+              inputMode="text"
               required
               className="font-mono tracking-widest"
               placeholder={`Enter ${ADMIN_DEMO_PIN}`}

@@ -10,6 +10,7 @@ import {
   CATEGORY_IDS,
   LOCK_TIMEOUT_MS,
   addMonthsIso,
+  adminPinSchema,
   buildEvidenceSnapshot,
   classifyReportUrgency,
   computeImpactStats,
@@ -303,5 +304,6 @@ describe('@necxchange/shared pure rules', () => {
       hallTicketNo: 'BAD',
     });
     expect(badSell.success).toBe(false);
+    expect(adminPinSchema.safeParse({ pin: 'TwelveChar99' }).success).toBe(true);
   });
 });
