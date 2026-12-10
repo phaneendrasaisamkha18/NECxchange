@@ -166,7 +166,7 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await expect(page.getByRole('alert')).toContainText(/Account suspended until/i);
   });
 
-  test('Flow 5: Offline fallback displays live Offline Banner and serves localStorage cleanly', async ({
+  test('Flow 5: Unreachable API surfaces cold-start connecting banner with Retry without split-brain localStorage fallback', async ({
     page,
   }) => {
     await resetAppSession(page);
@@ -179,7 +179,8 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
 
     await page.goto('/browse');
     await expect(page.getByTestId('offline-mode-banner')).toBeVisible();
-    await expect(page.getByText(/Offline mode: changes are saved on this device/i)).toBeVisible();
+    await expect(page.getByText(/Connecting to NEC campus server/i)).toBeVisible();
+    await expect(page.getByRole('button', { name: /Retry/i })).toBeVisible();
   });
 
   test('Flow 6: WCAG 2.1 AA Axe checks, keyboard navigation, zero horizontal overflow, and screenshots', async ({
