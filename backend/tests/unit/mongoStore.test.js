@@ -260,12 +260,12 @@ describe('MongoDB repository adapter & seamless JSON fallback', () => {
 
       const [lock1, lock2] = await Promise.all([
         atomicAcquireListingLockMongo(db, {
-          listingId: 'lst_m_2',
+          listingId: 'lst_m_3',
           sellerId: 'usr_m_seller',
           lockFields: { status: 'Fixed/Locked', lockedBuyerId: 'usr_atomic_test' },
         }),
         atomicAcquireListingLockMongo(db, {
-          listingId: 'lst_m_2',
+          listingId: 'lst_m_3',
           sellerId: 'usr_m_seller',
           lockFields: { status: 'Fixed/Locked', lockedBuyerId: 'usr_other' },
         }),
@@ -276,11 +276,11 @@ describe('MongoDB repository adapter & seamless JSON fallback', () => {
       await db
         .collection('listings')
         .updateOne(
-          { id: 'lst_m_2' },
+          { id: 'lst_m_3' },
           { $set: { otpCode: '7391', lockExpiresAt: futureIso, otpExpiresAt: futureIso } }
         );
       const otpFirst = await atomicVerifyHandoverOtpMongo(db, {
-        listingId: 'lst_m_2',
+        listingId: 'lst_m_3',
         sellerId: 'usr_m_seller',
         lockOwnerId: [lock1, lock2].find(Boolean).lockedBuyerId,
         otpCode: '7391',
@@ -291,7 +291,7 @@ describe('MongoDB repository adapter & seamless JSON fallback', () => {
       expect(otpFirst.status).toBe('Sold');
 
       const otpReplay = await atomicVerifyHandoverOtpMongo(db, {
-        listingId: 'lst_m_2',
+        listingId: 'lst_m_3',
         sellerId: 'usr_m_seller',
         lockOwnerId: otpFirst.lockedBuyerId,
         otpCode: '7391',
