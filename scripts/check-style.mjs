@@ -1,5 +1,5 @@
 /**
- * @file Repository style, banned-token, emoji, gradient, and AI-cliche build gate.
+ * @file Repository style, typography, banned-token, emoji, gradient, and UI-copy build gate.
  * @description Scans shared, frontend, backend, docs, SVGs, and README.md and fails non-zero on violations.
  * @module @necxchange/scripts/check-style
  */
@@ -28,6 +28,11 @@ const SCAN_ROOTS = [
   'README.md',
 ];
 
+const MONO_ALLOWED_FILES = new Set([
+  'frontend/src/ui/components/IdText.jsx',
+  'frontend/src/ui/components/OtpCode.jsx',
+]);
+
 const BANNED_STYLE_RULES = [
   { name: 'Emoji characters', regex: /\p{Extended_Pictographic}/u },
   {
@@ -46,22 +51,46 @@ const BANNED_STYLE_RULES = [
   },
   { name: 'Banned decorative AI lucide icons', regex: /\b(?:Sparkles|Wand|Wand2|Bot)\b/ },
   { name: 'Off-brief policy phrase', regex: /UN\s+SDG\s+12/i },
+  { name: 'Banned serif font utility', regex: /\bfont-serif\b/ },
 ];
 
-function scanSingleFile(relPath, violations) {
-  const lines = String(readFileSyncInside(ROOT_DIR, relPath, 'utf8')).split(/\r?\n/);
+const UI_COPY_BAN_RULES = [
+  { name: 'Banned internal FIFO jargon in UI', regex: /\bFIFO\b/ },
+  { name: 'Banned Prototype wording in UI', regex: /\bPrototype\b/i },
+  { name: 'Banned Governance Console title in UI', regex: /Governance Console/i },
+];
+
+function matchRulesOnLine({ relPath, lineText, lineNum, rules }, violations) {
+  for (const rule of rules) {
+    if (rule.regex.test(lineText)) {
+      violations.push(
+        `${relPath}:${lineNum} [${rule.name}] ${lineText.trim().slice(0, MAX_PREVIEW_CHARS)}`
+      );
+    }
+  }
+}
+
+function checkLineRules(relPath, lines, violations) {
+  const isMonoRestricted = relPath.startsWith('frontend/src/') && !MONO_ALLOWED_FILES.has(relPath);
+  const isUiSource = relPath.startsWith('frontend/src/ui/');
   lines.forEach((lineText, idx) => {
-    for (const rule of BANNED_STYLE_RULES) {
-      if (rule.name === 'Banned decorative AI lucide icons' && relPath === 'docs/DECISIONS.md') {
-        continue;
-      }
-      if (rule.regex.test(lineText)) {
-        violations.push(
-          `${relPath}:${idx + 1} [${rule.name}] ${lineText.trim().slice(0, MAX_PREVIEW_CHARS)}`
-        );
-      }
+    const lineNum = idx + 1;
+    matchRulesOnLine({ relPath, lineText, lineNum, rules: BANNED_STYLE_RULES }, violations);
+    if (isMonoRestricted && /\bfont-mono\b/.test(lineText)) {
+      violations.push(
+        `${relPath}:${lineNum} [font-mono outside IdText/OtpCode] ${lineText.trim().slice(0, MAX_PREVIEW_CHARS)}`
+      );
+    }
+    if (isUiSource) {
+      matchRulesOnLine({ relPath, lineText, lineNum, rules: UI_COPY_BAN_RULES }, violations);
     }
   });
+}
+
+function scanSingleFile(relPath, violations) {
+  const normalized = relPath.replace(/\\/g, '/');
+  const lines = readFileSyncInside(ROOT_DIR, relPath).split(/\r?\n/);
+  checkLineRules(normalized, lines, violations);
 }
 
 function main() {

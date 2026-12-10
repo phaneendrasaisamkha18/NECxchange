@@ -1,14 +1,18 @@
 /**
- * @file Faculty & Anti-Ragging Governance Console coordinating Overview, Reports, Case Files, Flags, and Roster.
- * @description Clean orchestrator delegating state and action hooks to useAdminController.
+ * @file Faculty & Anti-Ragging Portal orchestrating Overview, Reports, Case Files, Flags, and Roster.
+ * @description Clean light-header workspace with Lock Console button and zero sample hints in production.
  * @module @necxchange/frontend/ui/screens/AdminPortalScreen
  */
 
 import { useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Lock } from 'lucide-react';
 import * as services from '../../services';
+import { useApp } from '../../state/AppContext.jsx';
 import { AdminShell } from '../components/AdminShell.jsx';
+import { Button } from '../components/Button.jsx';
 import { ErrorState, LoadingState } from '../components/EmptyState.jsx';
+import { PageHeader } from '../components/PageHeader.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import { AdminPinGate, FacultyActionModal } from './admin/AdminAuthAndModal.jsx';
 import { CaseFilePanel } from './admin/AdminCaseFilePanel.jsx';
@@ -22,39 +26,28 @@ import {
 const TAB_TITLE_MAP = new Map([
   ['overview', 'Governance Overview & Audit Log'],
   ['reports', 'Anti-Ragging & Conduct Reports'],
-  ['roster', 'NEC Student Roster Management'],
+  ['roster', 'NEC Nellore Anti-Ragging & Student Roster'],
   ['flags', 'Wrong-OTP Handover Flags'],
 ]);
 
-/**
- * Renders top navy Admin Console banner with dynamic page heading.
- * @param {object} props - Optional reportId and active tab id.
- * @returns {JSX.Element} Navy governance header banner.
- */
 function AdminHeaderBanner(props) {
   const heading = props.reportId
     ? 'Faculty Case File'
-    : TAB_TITLE_MAP.get(props.effectiveTab) || 'Governance Console';
+    : TAB_TITLE_MAP.get(props.effectiveTab) || 'Governance Overview & Audit Log';
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-navy-hover bg-navy p-5 text-white">
-      <div className="space-y-1">
-        <div className="font-mono text-xs font-medium uppercase tracking-[0.12em] text-vellum">
-          NARAYANA ENGINEERING COLLEGE (NEC), NELLORE · ANTI-RAGGING &amp; DISCIPLINARY CONSOLE
-        </div>
-        <h1 className="font-serif text-2xl font-semibold text-white sm:text-3xl">{heading}</h1>
-      </div>
-      <span className="rounded border border-white/25 bg-navy-hover px-2.5 py-1 font-mono text-xs font-medium uppercase tracking-wider text-vellum">
-        FACULTY ADMIN · PROTOTYPE
-      </span>
-    </div>
+    <PageHeader
+      title={heading}
+      subtitle="Narayana Engineering College (NEC), Nellore · Faculty & Anti-Ragging Portal"
+      actions={
+        <Button variant="secondary" size="sm" onClick={props.onLockConsole}>
+          <Lock className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <span>Lock Console</span>
+        </Button>
+      }
+    />
   );
 }
 
-/**
- * Renders active Case File panel or loading/error guard before dashboard tabs.
- * @param {object} props - Router params, data state, actions state, and navigation callbacks.
- * @returns {JSX.Element | null} Guard view or null when ready to display dashboard tabs.
- */
 function AdminPreTabGuard(props) {
   const { reportId, data, actions, onResolve, onSuspend, navigate } = props;
   if (reportId) {
@@ -86,11 +79,6 @@ function AdminPreTabGuard(props) {
   return null;
 }
 
-/**
- * Renders the modal confirmation dialog connected to Admin actions.
- * @param {object} props - Actions controller and confirm handler.
- * @returns {JSX.Element | null} Action modal element or null.
- */
 function AdminModalSection(props) {
   const { actions, onConfirmModal } = props;
   return (
@@ -113,13 +101,29 @@ function AdminModalSection(props) {
   );
 }
 
-/**
- * Renders the unlocked Admin Governance workspace chrome, tabs, and modal.
- * @param {object} props - Active state, navigation helpers, data/actions, and handlers.
- * @returns {JSX.Element} Full unlocked governance view inside AdminShell.
- */
+function buildDemoResetHandler(publicConfig, actions) {
+  if (!publicConfig?.demoData) {
+    return undefined;
+  }
+  return async () => {
+    await actions.resetDemoData();
+    actions.setFeedback({ type: 'success', message: 'Sample campus dataset restored.' });
+    await actions.syncAfterAction();
+  };
+}
+
+function handleCsvUpload(setRosterCsv) {
+  return async (event) => {
+    const file = event.target.files?.[0];
+    if (file) {
+      setRosterCsv(await file.text());
+    }
+  };
+}
+
 function UnlockedAdminWorkspace(props) {
   const { reportId, data, actions, handlers, effectiveTab, handleSelectTab, navigate } = props;
+  const { publicConfig } = useApp();
   const openCount = data.reports.filter((rep) => rep.status === 'Open').length;
   const guardNode = AdminPreTabGuard({
     reportId,
@@ -130,6 +134,11 @@ function UnlockedAdminWorkspace(props) {
     navigate,
   });
 
+  const handleLockConsole = async () => {
+    await services.lockAdminSession();
+    data.setUnlocked(false);
+  };
+
   return (
     <AdminShell
       activeTab={effectiveTab}
@@ -137,17 +146,14 @@ function UnlockedAdminWorkspace(props) {
       openReportCount={openCount}
       flagCount={data.flags.length}
       rosterCount={data.roster.length}
-      onResetDemo={async () => {
-        await actions.resetDemoData();
-        actions.setFeedback({ type: 'success', message: 'Sample campus dataset restored.' });
-        await actions.syncAfterAction();
-      }}
-      onLockAdmin={async () => {
-        await services.lockAdminSession();
-        data.setUnlocked(false);
-      }}
+      onResetDemo={buildDemoResetHandler(publicConfig, actions)}
+      onLockAdmin={handleLockConsole}
     >
-      <AdminHeaderBanner reportId={reportId} effectiveTab={effectiveTab} />
+      <AdminHeaderBanner
+        reportId={reportId}
+        effectiveTab={effectiveTab}
+        onLockConsole={handleLockConsole}
+      />
       <ToastBanner
         type={actions.feedback.type}
         message={actions.feedback.message}
@@ -166,12 +172,7 @@ function UnlockedAdminWorkspace(props) {
           setRosterSearch={props.setRosterSearch}
           navigate={navigate}
           onSelectTab={handleSelectTab}
-          onUploadFile={async (event) => {
-            const file = event.target.files?.[0];
-            if (file) {
-              props.setRosterCsv(await file.text());
-            }
-          }}
+          onUploadFile={handleCsvUpload(props.setRosterCsv)}
           onSubmitRosterCsv={handlers.onSubmitRosterCsv}
         />
       )}
@@ -204,8 +205,9 @@ function useAdminScreenUiState(searchParams) {
 }
 
 /**
- * Faculty / Anti-Ragging Administration Console Screen.
- * @returns {JSX.Element} Pin-gated or unlocked Governance Dashboard wrapped in AdminShell.
+ * Faculty / Anti-Ragging Administration Portal Screen.
+ *
+ * @returns {JSX.Element} Pin-gated or unlocked Faculty Governance Dashboard wrapped in AdminShell.
  */
 export function AdminPortalScreen() {
   const { reportId } = useParams();
@@ -219,14 +221,14 @@ export function AdminPortalScreen() {
     actions,
     reportId,
     pinInput: ui.pinInput,
-    setPinError: ui.setPinError,
     setPinInput: ui.setPinInput,
+    setPinError: ui.setPinError,
     rosterCsv: ui.rosterCsv,
   });
   if (data.checkingAuth) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
-        <LoadingState message="Checking Admin session..." />
+        <LoadingState message="Verifying faculty portal access..." />
       </div>
     );
   }
@@ -235,18 +237,15 @@ export function AdminPortalScreen() {
       <AdminPinGate
         pinInput={ui.pinInput}
         pinError={ui.pinError}
-        onPinChange={ui.setPinInput}
+        onPinChange={(val) => {
+          ui.setPinInput(val);
+          ui.setPinError('');
+        }}
         onUnlock={handlers.onUnlock}
       />
     );
   }
-  const effectiveTab = reportId ? 'reports' : searchParams.get('tab') || ui.activeTab;
-  const handleSelectTab = (tabId) => {
-    ui.setActiveTab(tabId);
-    if (reportId || searchParams.get('tab')) {
-      navigate(`/admin?tab=${tabId}`);
-    }
-  };
+  const effectiveTab = searchParams.get('tab') || ui.activeTab;
   return (
     <UnlockedAdminWorkspace
       reportId={reportId}
@@ -254,7 +253,12 @@ export function AdminPortalScreen() {
       actions={actions}
       handlers={handlers}
       effectiveTab={effectiveTab}
-      handleSelectTab={handleSelectTab}
+      handleSelectTab={(tabId) => {
+        ui.setActiveTab(tabId);
+        if (reportId) {
+          navigate(`/admin?tab=${tabId}`);
+        }
+      }}
       navigate={navigate}
       {...ui}
     />

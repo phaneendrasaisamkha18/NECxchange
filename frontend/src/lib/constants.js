@@ -6,7 +6,6 @@
 
 import {
   ACADEMIC_YEARS,
-  ADMIN_DEMO_PIN,
   BLOCKS,
   BRANCHES,
   CATEGORIES,
@@ -27,7 +26,6 @@ import {
 
 export {
   ACADEMIC_YEARS,
-  ADMIN_DEMO_PIN,
   BLOCKS,
   BRANCHES,
   CATEGORIES,
@@ -110,11 +108,6 @@ export const SAMPLE_PHOTO_OPTIONS = Object.freeze([
   { id: 'other', label: 'General Gear' },
 ]);
 
-export const LOGO_HEIGHT_HERO = 50;
-export const LOGO_HEIGHT_DEFAULT = 46;
-export const LOGO_WIDTH_RATIO = 1.18;
-export const BRAND_EMBLEM_NAV_SIZE = 34;
-export const BRAND_EMBLEM_DEFAULT_SIZE = 36;
 export const CARD_IMG_WIDTH = 320;
 export const CARD_IMG_HEIGHT = 200;
 export const TEXTAREA_DEFAULT_ROWS = 3;

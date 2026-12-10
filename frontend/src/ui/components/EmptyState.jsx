@@ -44,7 +44,7 @@ export function ErrorState(props) {
         strokeWidth={1.75}
         aria-hidden="true"
       />
-      <h2 className="font-serif text-lg font-semibold text-ink">Unable to load view</h2>
+      <h2 className="font-display text-lg font-semibold text-ink">Unable to load view</h2>
       <p className="mx-auto mt-1 max-w-md text-sm text-crimson">{message}</p>
       {onRetry && (
         <div className="mt-4">
@@ -72,7 +72,7 @@ export function EmptyState(props) {
           <Icon className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
         </div>
       )}
-      <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
+      <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
       {description && <p className="mx-auto mt-1.5 max-w-md text-sm text-slate">{description}</p>}
       {actionLabel && actionTo && (
         <div className="mt-5">

@@ -1,5 +1,5 @@
 /**
- * @file Global student session, notifications, demo-switcher, and API offline-mode React context.
+ * @file Global student session, notifications, public config, demo-switcher, and API offline-mode React context.
  * @description Coordinates UI state across routes cleanly without direct localStorage calls.
  * @module @necxchange/frontend/state/AppContext
  */
@@ -9,19 +9,43 @@ import * as services from '../services';
 
 const AppContext = createContext(null);
 
+function defaultPublicConfig() {
+  return {
+    demoData: !services.getServiceStatus().hasBackend,
+    apiVersion: 'unknown',
+  };
+}
+
+function usePublicConfigState() {
+  const [publicConfig, setPublicConfig] = useState(defaultPublicConfig);
+  const [demoUsers, setDemoUsers] = useState([]);
+
+  const refreshDemoUsers = useCallback(async (allowDemo) => {
+    if (!allowDemo) {
+      return setDemoUsers([]);
+    }
+    const res = await services.getDemoUsers();
+    return setDemoUsers(res.ok ? res.data.users : []);
+  }, []);
+
+  const refreshPublicConfig = useCallback(async () => {
+    const res = await services.getPublicConfig();
+    const nextCfg = res.ok
+      ? { demoData: Boolean(res.data?.demoData), apiVersion: res.data?.apiVersion || 'unknown' }
+      : { demoData: false, apiVersion: 'unknown' };
+    setPublicConfig(nextCfg);
+    return nextCfg;
+  }, []);
+
+  return { publicConfig, demoUsers, refreshDemoUsers, refreshPublicConfig };
+}
+
 function useSessionLoaders() {
   const [user, setUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
-  const [demoUsers, setDemoUsers] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [serviceStatus, setServiceStatus] = useState(() => services.getServiceStatus());
-
-  const refreshDemoUsers = useCallback(async () => {
-    const res = await services.getDemoUsers();
-    if (res.ok) {
-      setDemoUsers(res.data.users);
-    }
-  }, []);
+  const cfgState = usePublicConfigState();
 
   const refreshNotifications = useCallback(async (targetUserId) => {
     const res = targetUserId ? await services.getNotifications(targetUserId) : null;
@@ -33,27 +57,33 @@ function useSessionLoaders() {
     setUser,
     authLoading,
     setAuthLoading,
-    demoUsers,
     notifications,
     setNotifications,
     serviceStatus,
     setServiceStatus,
-    refreshDemoUsers,
     refreshNotifications,
+    ...cfgState,
   };
+}
+
+async function applySyncedSession(state, [res, cfg]) {
+  const current = res.ok ? res.data.user : null;
+  state.setUser(current);
+  await Promise.all([
+    state.refreshDemoUsers(cfg.demoData),
+    state.refreshNotifications(current ? current.id : null),
+  ]);
+  return res;
 }
 
 async function runSessionRefresh(state, silent) {
   if (!silent) {
     state.setAuthLoading(true);
   }
-  const res = await services.getSessionUser();
-  const current = res.ok ? res.data.user : null;
-  state.setUser(current);
-  await Promise.all([
-    state.refreshDemoUsers(),
-    state.refreshNotifications(current ? current.id : null),
-  ]);
+  const res = await applySyncedSession(
+    state,
+    await Promise.all([services.getSessionUser(), state.refreshPublicConfig()])
+  );
   if (!silent) {
     state.setAuthLoading(false);
   }
@@ -61,16 +91,19 @@ async function runSessionRefresh(state, silent) {
 }
 
 function useAuthMutations(state) {
-  const { setUser, setNotifications, refreshDemoUsers, refreshNotifications } = state;
+  const { setUser, setNotifications, publicConfig, refreshDemoUsers, refreshNotifications } = state;
   const sync = useCallback(
     async (res) => {
       if (res.ok) {
         setUser(res.data.user);
-        await Promise.all([refreshDemoUsers(), refreshNotifications(res.data.user.id)]);
+        await Promise.all([
+          refreshDemoUsers(publicConfig.demoData),
+          refreshNotifications(res.data.user.id),
+        ]);
       }
       return res;
     },
-    [setUser, refreshDemoUsers, refreshNotifications]
+    [setUser, publicConfig.demoData, refreshDemoUsers, refreshNotifications]
   );
   const login = useCallback((creds) => services.login(creds).then(sync), [sync]);
   const signUp = useCallback((payload) => services.signUp(payload).then(sync), [sync]);
@@ -88,26 +121,33 @@ function useAuthMutations(state) {
 }
 
 function useInitialSessionSync(state) {
-  const { setUser, setAuthLoading, setServiceStatus, refreshDemoUsers, refreshNotifications } =
-    state;
+  const {
+    setUser,
+    setAuthLoading,
+    setServiceStatus,
+    refreshPublicConfig,
+    refreshDemoUsers,
+    refreshNotifications,
+  } = state;
+
   useEffect(() => services.subscribeServiceStatus(setServiceStatus), [setServiceStatus]);
   useEffect(() => {
     let active = true;
-    services.getSessionUser().then(async (res) => {
+    const syncOnce = async () => {
+      const pair = await Promise.all([services.getSessionUser(), refreshPublicConfig()]);
       if (!active) {
         return;
       }
-      const current = res.ok ? res.data.user : null;
-      setUser(current);
-      await Promise.all([refreshDemoUsers(), refreshNotifications(current ? current.id : null)]);
+      await applySyncedSession({ setUser, refreshDemoUsers, refreshNotifications }, pair);
       if (active) {
         setAuthLoading(false);
       }
-    });
+    };
+    syncOnce();
     return () => {
       active = false;
     };
-  }, [setUser, setAuthLoading, refreshDemoUsers, refreshNotifications]);
+  }, [setUser, setAuthLoading, refreshPublicConfig, refreshDemoUsers, refreshNotifications]);
 }
 
 function useContextHandlers(state, authActions) {
@@ -135,7 +175,7 @@ function useContextHandlers(state, authActions) {
 }
 
 /**
- * Provide student session, notification feed, demo switcher, and connectivity banner state.
+ * Provide student session, public config, notification feed, and connectivity banner state.
  *
  * @param {{ children: import('react').ReactNode }} props - Children elements.
  * @returns {import('react').ReactElement} Context provider element.
@@ -150,10 +190,12 @@ export function AppProvider({ children }) {
     user: state.user,
     authLoading: state.authLoading,
     demoUsers: state.demoUsers,
+    publicConfig: state.publicConfig,
     notifications: state.notifications,
     serviceStatus: state.serviceStatus,
     unreadNotificationsCount: state.notifications.filter((item) => !item.read).length,
     refreshDemoUsers: state.refreshDemoUsers,
+    refreshPublicConfig: state.refreshPublicConfig,
     refreshNotifications: state.refreshNotifications,
     ...extraHandlers,
     ...authActions,

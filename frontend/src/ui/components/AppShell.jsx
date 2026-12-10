@@ -18,6 +18,7 @@ import {
 import { maskIdentityCode } from '../../lib/format.js';
 import { useApp } from '../../state/AppContext.jsx';
 import { BrandLogo } from './BrandLogo.jsx';
+import { IdText } from './IdText.jsx';
 import { OfflineBanner } from './OfflineBanner.jsx';
 
 const MAX_INITIAL_CHARS = 2;
@@ -70,15 +71,17 @@ function DesktopNavLinks(props) {
             key={item.to}
             to={item.to}
             className={({ isActive }) =>
-              `relative inline-flex min-h-[44px] items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
-                isActive ? 'border-teal text-navy' : 'border-transparent text-slate hover:text-ink'
+              `relative inline-flex min-h-[44px] items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
+                isActive
+                  ? 'border-accent-text text-ink'
+                  : 'border-transparent text-ink-soft hover:text-ink'
               }`
             }
           >
             <Icon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
             <span>{item.label}</span>
             {item.badge > 0 && (
-              <span className="rounded-full bg-teal px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums leading-none text-white">
+              <span className="rounded-full bg-accent-text px-1.5 py-0.5 text-xs font-semibold tabular-nums leading-none text-card">
                 {item.badge}
               </span>
             )}
@@ -111,13 +114,13 @@ function HeaderUtilityActions(props) {
         <div className="flex items-center gap-1.5 border-l border-hairline pl-1.5">
           <span
             title={user.fullName}
-            className="hidden h-8 w-8 items-center justify-center rounded-full border border-hairline bg-paper font-mono text-xs font-medium text-navy sm:inline-flex"
+            className="hidden h-8 w-8 items-center justify-center rounded-full border border-border bg-canvas text-xs font-semibold text-ink sm:inline-flex"
           >
             {initials}
           </span>
-          <span className="hidden rounded border border-hairline bg-paper px-2 py-1 font-mono text-xs text-slate lg:inline-flex">
+          <IdText className="hidden rounded border border-border bg-canvas px-2 py-1 text-xs text-ink-soft lg:inline-flex">
             {maskIdentityCode(user.regId)}
-          </span>
+          </IdText>
           <button
             type="button"
             onClick={onLogout}
@@ -179,10 +182,10 @@ function AppMobileBottomNav(props) {
               key={item.to}
               to={item.to}
               className={({ isActive }) =>
-                `relative flex min-h-[44px] flex-col items-center justify-center gap-1 border-t-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-teal ${
+                `relative flex min-h-[44px] flex-col items-center justify-center gap-1 border-t-2 text-xs font-semibold focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text ${
                   isActive
-                    ? 'border-teal bg-paper text-navy'
-                    : 'border-transparent text-slate hover:text-ink'
+                    ? 'border-accent-text bg-canvas text-ink'
+                    : 'border-transparent text-ink-soft hover:text-ink'
                 }`
               }
             >
@@ -191,7 +194,7 @@ function AppMobileBottomNav(props) {
                 {item.label === 'Campus Advisor' ? 'Advisor' : item.label}
               </span>
               {item.badge > 0 && (
-                <span className="absolute right-2 top-1 rounded-full bg-teal px-1.5 font-mono text-xs font-medium tabular-nums text-white">
+                <span className="absolute right-2 top-1 rounded-full bg-accent-text px-1.5 text-xs font-semibold tabular-nums text-card">
                   {item.badge}
                 </span>
               )}
@@ -217,7 +220,7 @@ function PageTitleHeader(props) {
     <div className="flex flex-wrap items-end justify-between gap-3 border-b border-rule-strong pb-3">
       <div className="space-y-1">
         {title && (
-          <h1 className="font-serif text-2xl font-semibold leading-tight text-ink sm:text-3xl">
+          <h1 className="font-display text-2xl font-bold leading-tight text-ink sm:text-3xl">
             {title}
           </h1>
         )}

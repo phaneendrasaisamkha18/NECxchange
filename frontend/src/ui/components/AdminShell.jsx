@@ -46,7 +46,7 @@ function AdminSidebarFooter(props) {
           className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg border border-white/20 px-3 py-2 text-xs font-medium text-vellum hover:bg-white/10 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
         >
           <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          Reset Demo Dataset
+          Reset Sample Dataset
         </button>
       )}
 
@@ -64,7 +64,7 @@ function AdminSidebarFooter(props) {
 }
 
 /**
- * Renders the navy sidebar navigation and governance console utility controls.
+ * Renders the navy sidebar navigation and faculty admin utility controls.
  * @param {object} props - Active tab state, tab counts, and reset/lock handlers.
  * @returns {JSX.Element} Responsive sidebar navigation landmark.
  */
@@ -87,11 +87,11 @@ function AdminSidebarNav(props) {
     >
       <div className="space-y-6">
         <div className="space-y-2 border-b border-white/15 pb-4">
-          <div className="inline-flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-widest text-vellum">
-            <Flag className="h-3.5 w-3.5 text-brass" strokeWidth={1.75} aria-hidden="true" />
+          <div className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-canvas/80">
+            <Flag className="h-3.5 w-3.5 text-canvas" strokeWidth={1.75} aria-hidden="true" />
             <span>NEC Anti-Ragging Desk</span>
           </div>
-          <div className="font-serif text-xl font-bold text-white">Governance Console</div>
+          <div className="font-display text-xl font-bold text-card">Faculty Portal</div>
         </div>
 
         <nav aria-label="Governance sections" className="space-y-1.5">
@@ -113,7 +113,7 @@ function AdminSidebarNav(props) {
                 </span>
                 {item.count !== null && (
                   <span
-                    className={`rounded-full px-2 py-0.5 font-mono text-xs tabular-nums ${
+                    className={`rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ${
                       active ? 'bg-navy text-white' : 'bg-navy-hover text-vellum'
                     }`}
                   >
@@ -132,7 +132,7 @@ function AdminSidebarNav(props) {
 }
 
 /**
- * Renders the Faculty / Anti-Ragging Governance Console layout shell.
+ * Renders the Faculty & Anti-Ragging Portal layout shell.
  * @param {object} props - Sidebar state props and rendered admin console children.
  * @returns {JSX.Element} Full responsive admin workspace.
  */

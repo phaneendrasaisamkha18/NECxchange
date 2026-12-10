@@ -96,6 +96,8 @@
  */
 
 import { z } from 'zod';
+
+z.config({ jitless: true });
 import {
   ACADEMIC_YEARS,
   BLOCKS,

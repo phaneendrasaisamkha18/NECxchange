@@ -1,16 +1,18 @@
 /**
  * @file Wrong-OTP Handover Flags admin tab displaying 7-day blocked buyers.
- * @description Renders flagged student accounts currently under 7-day handover request blocks.
+ * @description Uses IdText, formatPersonName, and clean Inter/Plus Jakarta Sans typography.
  * @module @necxchange/frontend/ui/screens/admin/AdminFlagsTab
  */
 
 import { KeyRound } from 'lucide-react';
-import { formatDate, formatDateTime } from '../../../lib/format.js';
+import { formatDate, formatDateTime, formatPersonName } from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
+import { IdText } from '../../components/IdText.jsx';
 
 /**
  * Renders Wrong-OTP Handover Flags tab displaying 7-day blocked buyers.
+ *
  * @param {object} props - Wrong-OTP flags list.
  * @returns {JSX.Element} Flags panel.
  */
@@ -34,20 +36,18 @@ export function AdminFlagsTab(props) {
         >
           <div className="space-y-1">
             <div className="flex items-center gap-2">
-              <Badge status="Medium" label="3 WRONG OTPS" />
-              <span className="text-sm font-semibold tabular-nums text-ink">
-                {flag.buyerName}{' '}
-                <span className="font-mono text-xs text-slate">({flag.buyerRegId})</span>
+              <Badge status="Medium" label="3 Wrong OTPs" />
+              <span className="text-sm font-semibold text-ink">
+                {formatPersonName(flag.buyerName)}{' '}
+                <IdText className="text-xs font-normal text-ink-soft">({flag.buyerRegId})</IdText>
               </span>
             </div>
-            <p className="text-sm tabular-nums text-slate">
+            <p className="text-sm tabular-nums text-ink-soft">
               Listing: <strong>{flag.listingTitle}</strong> · Flagged{' '}
-              <span className="font-mono text-xs">{formatDateTime(flag.flaggedAt)}</span>
+              <span className="text-xs">{formatDateTime(flag.flaggedAt)}</span>
             </p>
           </div>
-          <div className="rounded border border-amber bg-amber-tint px-3 py-1 font-mono text-xs font-medium tabular-nums text-amber">
-            BLOCKED UNTIL {formatDate(flag.blockedUntil)}
-          </div>
+          <Badge tone="amber">Blocked until {formatDate(flag.blockedUntil)}</Badge>
         </div>
       ))}
     </div>

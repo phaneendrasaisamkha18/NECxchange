@@ -5,17 +5,12 @@
  */
 
 import { Ban, CheckCircle2, FolderOpen, ShieldAlert } from 'lucide-react';
-import { formatDate, formatDateTime } from '../../../lib/format.js';
+import { formatDate, formatDateTime, formatPersonName } from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { Button } from '../../components/Button.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
+import { IdText } from '../../components/IdText.jsx';
 
-/**
- * Applies safety report status/urgency filter option cleanly.
- * @param {Array<object>} reports - Full safety reports array.
- * @param {string} filterKey - Filter id ('all', 'open', 'high', 'resolved').
- * @returns {Array<object>} Filtered report items.
- */
 function filterReportsByKey(reports, filterKey) {
   if (filterKey === 'open') {
     return reports.filter((row) => row.status === 'Open');
@@ -29,18 +24,13 @@ function filterReportsByKey(reports, filterKey) {
   return reports;
 }
 
-/**
- * Renders report card action buttons or resolved faculty note summary.
- * @param {object} props - Report item, suspension flag, busy flag, resolve/suspend dialog handlers.
- * @returns {JSX.Element} Action bar or resolution block.
- */
 function ReportCardFooter(props) {
   const { rep, isSuspended, actionBusy, onOpenResolve, onOpenSuspend } = props;
   if (rep.status !== 'Open') {
     return (
-      <div className="space-y-1 border-t border-hairline pt-2 text-sm">
-        <div className="font-mono text-xs tabular-nums text-slate">
-          RESOLVED BY {rep.resolvedBy || 'ADMIN'} · {formatDateTime(rep.resolvedAt)}
+      <div className="space-y-1 border-t border-border pt-2 text-sm">
+        <div className="text-xs tabular-nums text-ink-soft">
+          Resolved by {rep.resolvedBy || 'Faculty Admin'} · {formatDateTime(rep.resolvedAt)}
         </div>
         {rep.resolutionNote && (
           <div className="text-ink">
@@ -51,7 +41,7 @@ function ReportCardFooter(props) {
     );
   }
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-3">
+    <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
       <Button
         variant="secondary"
         size="sm"
@@ -87,30 +77,26 @@ function ReportMetaGrid({ rep }) {
   return (
     <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-3">
       <div className="card-stone px-3 py-2">
-        <div className="text-slate">Reported Student</div>
+        <div className="text-ink-soft">Reported Student</div>
         <div className="mt-0.5 font-semibold tabular-nums text-ink">
-          {rep.reportedUserName} <span className="font-mono text-xs">({rep.reportedRegId})</span>
+          {formatPersonName(rep.reportedUserName)}{' '}
+          <IdText className="text-xs font-normal text-ink-soft">({rep.reportedRegId})</IdText>
         </div>
       </div>
       <div className="card-stone px-3 py-2">
-        <div className="text-slate">Reporter Reg&apos;d ID</div>
-        <div className="mt-0.5 font-mono font-medium tabular-nums text-ink">
-          {rep.reporterRegId}
+        <div className="text-ink-soft">Reporter Reg&apos;d ID</div>
+        <div className="mt-0.5 font-medium text-ink">
+          <IdText>{rep.reporterRegId}</IdText>
         </div>
       </div>
       <div className="card-stone px-3 py-2">
-        <div className="text-slate">Related Listing</div>
+        <div className="text-ink-soft">Related Listing</div>
         <div className="mt-0.5 truncate font-semibold text-ink">{rep.listingTitle}</div>
       </div>
     </div>
   );
 }
 
-/**
- * Renders a single anti-ragging/safety report card inside the Reports list.
- * @param {object} props - Report item, busy flag, case open callback, and modal triggers.
- * @returns {JSX.Element} Report card element.
- */
 function AdminReportCard(props) {
   const { rep, actionBusy, onOpenCase, onOpenResolve, onOpenSuspend } = props;
   const isSuspended = Boolean(rep.reportedUserSuspendedUntil);
@@ -124,11 +110,11 @@ function AdminReportCard(props) {
             <Badge status={rep.urgency} />
             <Badge status={rep.status} />
             {isSuspended && <Badge status="Suspended" />}
-            <span className="font-mono text-xs tabular-nums text-slate">
-              LOGGED {formatDateTime(rep.createdAt)}
+            <span className="text-xs tabular-nums text-ink-soft">
+              Logged {formatDateTime(rep.createdAt)}
             </span>
           </div>
-          <h3 className="font-serif text-lg font-semibold text-ink">{rep.reason}</h3>
+          <h3 className="font-display text-lg font-semibold text-ink">{rep.reason}</h3>
         </div>
         <Button variant="secondary" size="sm" onClick={() => onOpenCase(rep.id)}>
           <FolderOpen className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -138,9 +124,9 @@ function AdminReportCard(props) {
       <p className="card-stone p-3.5 text-sm leading-relaxed text-ink">{rep.details}</p>
       <ReportMetaGrid rep={rep} />
       {isSuspended && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-crimson bg-crimson-tint px-3.5 py-2 font-mono text-xs font-medium text-crimson">
-          <span>2-MONTH SUSPENSION ACTIVE</span>
-          <span>AUTO-RESTORE ON {formatDate(rep.reportedUserSuspendedUntil)}</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-crimson bg-crimson-tint px-3.5 py-2 text-xs font-semibold text-crimson">
+          <span>2-Month Suspension Active</span>
+          <span>Auto-restore on {formatDate(rep.reportedUserSuspendedUntil)}</span>
         </div>
       )}
       <ReportCardFooter
@@ -156,6 +142,7 @@ function AdminReportCard(props) {
 
 /**
  * Renders the Safety Reports list tab with filter toggles.
+ *
  * @param {object} props - Full reports list, active filter key, busy flag, callbacks.
  * @returns {JSX.Element} Safety reports view.
  */
@@ -191,8 +178,8 @@ export function AdminReportsTab(props) {
             onClick={() => onFilterChange(flt.id)}
             className={`min-h-[44px] rounded-lg px-3.5 py-1.5 text-xs font-semibold tabular-nums transition-colors sm:min-h-[36px] ${
               reportFilter === flt.id
-                ? 'bg-navy text-white'
-                : 'text-slate hover:bg-paper hover:text-ink'
+                ? 'bg-ink text-card'
+                : 'text-ink-soft hover:bg-canvas hover:text-ink'
             }`}
           >
             {flt.label}

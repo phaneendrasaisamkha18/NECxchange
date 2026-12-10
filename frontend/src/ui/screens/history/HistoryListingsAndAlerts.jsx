@@ -1,6 +1,6 @@
 /**
  * @file Seller listings history tab and portal notifications tab components.
- * @description Renders senior listings with OTP lock timers, completed summaries, and alert read actions.
+ * @description Renders senior listings with OTP lock timers, completed footers, and alert read actions.
  * @module @necxchange/frontend/ui/screens/history/HistoryListingsAndAlerts
  */
 
@@ -15,33 +15,33 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { MAX_OTP_ATTEMPTS } from '../../../lib/constants.js';
-import { formatCountdown, formatCurrency, formatDateTime } from '../../../lib/format.js';
+import {
+  formatCountdown,
+  formatCurrency,
+  formatDateTime,
+  formatPersonName,
+} from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { Button } from '../../components/Button.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
 import { InspectionChecklistBox } from '../../components/InspectionChecklistBox.jsx';
 import { FifoTracker } from './HistoryRequestsTab.jsx';
 
-/**
- * Renders Seller listing card header + status pills.
- * @param {object} props - Seller listing row.
- * @returns {JSX.Element} Card header block.
- */
 function SellerListingCardHeader(props) {
   const { listing } = props;
   const priceText =
-    listing.mode === 'Donate' ? '₹0 FREE (DONATION)' : formatCurrency(listing.price);
+    listing.mode === 'Donate' ? '₹0 Free (Donation)' : formatCurrency(listing.price);
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1">
         <Link
           to={`/item/${listing.id}`}
-          className="font-serif text-lg font-semibold text-navy hover:text-teal hover:underline"
+          className="font-display text-lg font-semibold text-ink hover:text-accent-text hover:underline"
         >
           {listing.itemName}
         </Link>
-        <div className="font-mono text-xs tabular-nums text-slate">
-          {priceText} · SPOT: {listing.meetUpSpot || 'Campus'} ({listing.meetUpTime || 'TBD'})
+        <div className="text-xs tabular-nums text-ink-soft">
+          {priceText} · Spot: {listing.meetUpSpot || 'Campus'} ({listing.meetUpTime || 'TBD'})
         </div>
       </div>
       <div className="flex items-center gap-2">
@@ -52,27 +52,22 @@ function SellerListingCardHeader(props) {
   );
 }
 
-/**
- * Renders locked-buyer OTP timer alert box for a senior seller's active locked item.
- * @param {object} props - Seller listing record with lockedBuyer snapshot.
- * @returns {JSX.Element} Amber lock notice box.
- */
 function SellerLockedNoticeBox(props) {
   const { listing } = props;
   const otpInfo = listing.otpPending
-    ? `4-DIGIT OTP ACTIVE · ${formatCountdown(listing.otpExpiresAt)} LEFT · ATTEMPTS ${listing.otpAttempts || 0}/${MAX_OTP_ATTEMPTS}`
+    ? `4-digit OTP active · ${formatCountdown(listing.otpExpiresAt)} left · Attempts ${listing.otpAttempts || 0}/${MAX_OTP_ATTEMPTS}`
     : 'Open listing to send 4-digit handover OTP (10m timer)';
 
   return (
     <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm">
       <div className="space-y-0.5">
-        <div className="font-bold text-amber">
-          Seller Lock on #1: {listing.lockedBuyer.name} ({listing.lockedBuyer.year} Yr{' '}
-          {listing.lockedBuyer.branch})
+        <div className="font-semibold text-amber">
+          Seller Lock on #1: {formatPersonName(listing.lockedBuyer.name)} (
+          {listing.lockedBuyer.year} Yr {listing.lockedBuyer.branch})
         </div>
-        <div className="font-mono text-xs tabular-nums text-amber">{otpInfo}</div>
+        <div className="text-xs tabular-nums text-amber">{otpInfo}</div>
       </div>
-      <span className="inline-flex items-center gap-1 rounded border border-amber bg-white px-2 py-1 font-mono text-xs font-medium text-amber">
+      <span className="inline-flex items-center gap-1 rounded border border-amber bg-card px-2 py-1 text-xs font-semibold text-amber">
         <AlertTriangle className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         {MAX_OTP_ATTEMPTS} wrong OTPs = 7d block
       </span>
@@ -80,20 +75,15 @@ function SellerLockedNoticeBox(props) {
   );
 }
 
-/**
- * Renders footer action row on a senior listing card (link, Need help, and Report Issue).
- * @param {object} props - Listing record, locked flag, target buyer, reported boolean, busy id, handlers.
- * @returns {JSX.Element} Card footer action bar.
- */
 function SellerListingFooterRow(props) {
   const { listing, isLocked, targetBuyer, reported, busyListingId, onNeedHelp, onReport } = props;
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-2">
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2">
       <Link
         to={`/item/${listing.id}`}
-        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent-text hover:underline"
       >
-        <span>{isLocked ? 'Complete Inspection & Verify OTP' : 'Manage Queue & Details'}</span>
+        <span>{isLocked ? 'Manage Inspection & Verify OTP' : 'Manage Queue & Details'}</span>
         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
       </Link>
       <div className="flex items-center gap-2">
@@ -123,21 +113,19 @@ function SellerListingFooterRow(props) {
   );
 }
 
-/**
- * Renders completed seller handover summary box cleanly outside main card component.
- * @param {object} props - Completed listing record.
- * @returns {JSX.Element} Verified handover summary card.
- */
 function SellerCompletedBox(props) {
   const { listing } = props;
+  const footerText =
+    listing.status === 'Donated' ? 'Donated · Handover Complete' : 'Sold · Handover Complete';
+
   return (
     <div className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald bg-emerald-tint p-3 text-xs">
-        <span className="flex items-center gap-2 font-mono font-medium text-emerald">
+        <span className="flex items-center gap-2 font-semibold text-accent-text">
           <CheckCircle2 className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          HANDOVER SUMMARY ({listing.status.toUpperCase()})
+          <span>{footerText}</span>
         </span>
-        <span className="font-mono text-xs tabular-nums text-slate">
+        <span className="text-xs tabular-nums text-ink-soft">
           {formatDateTime(listing.completedAt)}
         </span>
       </div>
@@ -146,12 +134,6 @@ function SellerCompletedBox(props) {
   );
 }
 
-/**
- * Precomputes seller listing flags outside JSX render to keep complexity minimal.
- * @param {object} listing - Listing record.
- * @param {Set<string>} reportedKeys - Set of already-reported listing+target pairs.
- * @returns {object} Derived status flags and target buyer reference.
- */
 function buildSellerCardState(listing, reportedKeys) {
   const targetBuyer = listing.lockedBuyer || listing.completedBuyer;
   const reported = Boolean(targetBuyer) && reportedKeys.has(`${listing.id}:${targetBuyer.id}`);
@@ -163,15 +145,10 @@ function buildSellerCardState(listing, reportedKeys) {
     isCompleted,
     isLocked,
     showLockedNotice: Boolean(isLocked && listing.lockedBuyer),
-    topBorder: isCompleted ? 'border-t-emerald' : 'border-t-navy',
+    topBorder: isCompleted ? 'border-t-accent-text' : 'border-t-ink',
   };
 }
 
-/**
- * Renders one senior listing history card with tracker, lock info, completion record, and Need help button.
- * @param {object} props - Listing record, reported Set, busy listing id, Need help & report callbacks.
- * @returns {JSX.Element} Seller listing card.
- */
 function SellerListingHistoryCard(props) {
   const { listing, reportedKeys, busyListingId, onNeedHelp, onReport } = props;
   const meta = buildSellerCardState(listing, reportedKeys);
@@ -199,6 +176,7 @@ function SellerListingHistoryCard(props) {
 
 /**
  * Renders My Listings tab showing senior's posted items and active locks.
+ *
  * @param {object} props - User profile, myListings array, reported Set, busy id, handlers.
  * @returns {JSX.Element} My Listings tab body.
  */
@@ -235,6 +213,7 @@ export function ListingsHistoryTab(props) {
 
 /**
  * Renders portal notifications list with unread highlight and mark-read actions.
+ *
  * @param {object} props - Notifications array and mark-read callback.
  * @returns {JSX.Element} Alerts tab section.
  */
@@ -243,8 +222,8 @@ export function AlertsHistoryTab(props) {
   return (
     <section className="space-y-3">
       <div className="flex items-center gap-2">
-        <Bell className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-        <h2 className="font-mono text-xs font-medium uppercase tracking-wider text-slate">
+        <Bell className="h-4 w-4 text-ink" strokeWidth={1.75} aria-hidden="true" />
+        <h2 className="font-display text-base font-semibold text-ink">
           Portal Notifications ({notifications.length})
         </h2>
       </div>
@@ -256,13 +235,13 @@ export function AlertsHistoryTab(props) {
             <div
               key={note.id}
               className={`card-surface flex items-start justify-between gap-3 p-3.5 ${
-                !note.read ? 'border-l-[3px] border-l-teal bg-paper' : ''
+                !note.read ? 'border-l-[3px] border-l-accent-text bg-canvas' : ''
               }`}
             >
               <div className="space-y-0.5">
                 <div className="text-sm font-bold text-ink">{note.title}</div>
-                <p className="text-sm text-slate">{note.message}</p>
-                <div className="font-mono text-xs tabular-nums text-slate-muted">
+                <p className="text-sm text-ink-soft">{note.message}</p>
+                <div className="text-xs tabular-nums text-muted">
                   {formatDateTime(note.createdAt)}
                 </div>
               </div>

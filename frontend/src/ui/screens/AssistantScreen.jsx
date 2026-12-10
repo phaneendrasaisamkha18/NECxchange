@@ -1,6 +1,6 @@
 /**
  * @file Campus Gear Advisor screen ranking Rs. 0 donations first, showing shortages and Pass-it-on CTA.
- * @description Uses clean useEffect fetch without synchronous state mutations and modular sub-views.
+ * @description Uses clean Plus Jakarta Sans/Inter typography, omits empty params, and handles zero-listing portals smoothly.
  * @module @necxchange/frontend/ui/screens/AssistantScreen
  */
 
@@ -10,7 +10,7 @@ import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
 import { ErrorState, LoadingState } from '../components/EmptyState.jsx';
-import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
+import { PortalContextLine } from '../components/PortalContextLine.jsx';
 import { AdvisorChatPanel } from './assistant/AdvisorChatPanel.jsx';
 import { AdvisorRecommendationGrid } from './assistant/AdvisorRecommendationGrid.jsx';
 import {
@@ -19,11 +19,6 @@ import {
   AdvisorShortageBanner,
 } from './assistant/AdvisorShortageAndChecklist.jsx';
 
-/**
- * Sorts open listings with Rs. 0 donations first, then lowest price ascending.
- * @param {Array<object>} listings - Portal open listings.
- * @returns {Array<object>} Ranked array for display.
- */
 function sortDonationsFirst(listings) {
   return [...listings].sort((first, second) => {
     const firstPrice = first.mode === 'Donate' ? 0 : Number(first.price || 0);
@@ -32,12 +27,6 @@ function sortDonationsFirst(listings) {
   });
 }
 
-/**
- * Resolves ranked listings prioritizing Advisor API reasons and falling back to branch filter.
- * @param {object} data - Hook state containing raw listings and advisor ranked matches.
- * @param {string} selectedBranch - Active branch selector filter.
- * @returns {Array<object>} Top slice of ranked listings.
- */
 function selectRecommendedListings(data, selectedBranch) {
   if (selectedBranch === 'all' && data.rankedMatches.length > 0) {
     return data.rankedMatches.slice(0, ADVISOR_CARD_LIMIT);
@@ -51,27 +40,24 @@ function selectRecommendedListings(data, selectedBranch) {
   return sortDonationsFirst(chosen).slice(0, ADVISOR_CARD_LIMIT);
 }
 
-/**
- * Applies fetched advisor and listing payloads onto component state setters.
- * @param {object} advRes - Advisor API response.
- * @param {object} listRes - Portal listings API response.
- * @param {object} setters - State setter callbacks.
- * @returns {void} Updates advisor and listings state.
- */
+function applyAdvisorLists(payload, listData, setters) {
+  setters.setListings(Array.isArray(listData?.listings) ? listData.listings : []);
+  setters.setChips(Array.isArray(payload.suggestedChips) ? payload.suggestedChips : []);
+  setters.setShortages(Array.isArray(payload.shortages) ? payload.shortages : []);
+  setters.setPassItOnPrompt(payload.passItOnPrompt || '');
+}
+
 function applyAdvisorPayloads(advRes, listRes, setters) {
   if (!advRes.ok || !listRes.ok) {
     return setters.setError(advRes.error || listRes.error);
   }
-  const payload = advRes.data;
-  const matches = payload.matchedListings || [];
+  const payload = advRes.data || {};
+  const matches = Array.isArray(payload.matchedListings) ? payload.matchedListings : [];
   setters.setError('');
-  setters.setListings(listRes.data.listings);
-  setters.setChips(payload.suggestedChips || []);
-  setters.setShortages(payload.shortages || []);
-  setters.setPassItOnPrompt(payload.passItOnPrompt || '');
+  applyAdvisorLists(payload, listRes.data, setters);
   setters.setRankedMatches(matches);
   return setters.setMessages([
-    { id: 'welcome_msg', role: 'assistant', text: payload.reply, listings: matches },
+    { id: 'welcome_msg', role: 'assistant', text: payload.reply || '', listings: matches },
   ]);
 }
 
@@ -83,7 +69,7 @@ function useAdvisorInitialLoad(user, setters) {
     }
     let cancelled = false;
     Promise.all([
-      services.askAssistant(user.id, { query: '' }),
+      services.askAssistant(user.id, {}),
       services.getListings(user.id, { mode: 'all', branch: 'all', category: 'all' }),
     ]).then(([advRes, listRes]) => {
       if (!cancelled) {
@@ -125,11 +111,6 @@ function useAdvisorSendQuery({ user, sending, setMessages, setSending, setError 
   };
 }
 
-/**
- * Fetches initial portal listings, shortages, and welcome advisor response on mount.
- * @param {object | null} user - Signed-in user record.
- * @returns {object} Loaded listings, shortages, passItOnPrompt, messages, and chat send function.
- */
 function useAdvisorData(user) {
   const [listings, setListings] = useState([]);
   const [chips, setChips] = useState([]);
@@ -175,11 +156,6 @@ function useAdvisorData(user) {
   };
 }
 
-/**
- * Renders Advisor workspace body cleanly using early guards without nested ternaries.
- * @param {object} props - Loaded advisor data, filter state, handlers, and user metadata.
- * @returns {JSX.Element} Loading, error, or interactive advisor body.
- */
 function AssistantBodyView(props) {
   const {
     data,
@@ -237,6 +213,7 @@ function AssistantBodyView(props) {
 
 /**
  * Campus Gear Advisor screen connecting shortage telemetry, Rs. 0-first matches, and interactive chat.
+ *
  * @returns {JSX.Element} Full advisor page wrapped in AppShell.
  */
 export function AssistantScreen() {
@@ -253,20 +230,23 @@ export function AssistantScreen() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
-    if (!input.trim()) {
+    const clean = input.trim();
+    if (!clean) {
       return;
     }
-    const text = input;
     setInput('');
-    data.sendQuery(text);
+    data.sendQuery(clean);
   };
 
   return (
     <AppShell
       title="Campus Gear Advisor"
-      subtitle={`Rs. 0-first matcher & supply shortages in ${user?.gender || ''} Portal`}
+      subtitle={`₹0-first matcher and supply shortages in ${user?.gender || ''} Portal`}
     >
-      <PortalTrustStrip user={user} />
+      <PortalContextLine
+        portal={user?.gender}
+        extra="Prioritizes ₹0 donations first, lowest resale next"
+      />
       <AssistantBodyView
         data={data}
         user={user}

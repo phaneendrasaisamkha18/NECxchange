@@ -134,10 +134,10 @@ function useOtpAndInspectActions({ id, user, core, otpInput, setOtpInput }) {
       services.submitInspection(user.id, { listingId: id, checks })
     );
     if (res.ok) {
-      const msg = res.data.bothConfirmed
-        ? 'Both Seller and Buyer inspections confirmed! 4-digit OTP entry is now unlocked.'
-        : 'Your inspection checklist was saved. Waiting for counterparty confirmation.';
-      core.setFeedback({ type: 'success', message: msg });
+      core.setFeedback({
+        type: 'success',
+        message: 'Buyer inspection confirmed! Share your 4-digit handover OTP after initiation.',
+      });
     }
   };
   const handleVerifyOtp = async (event) => {
@@ -191,7 +191,7 @@ export function useItemActions(id, user, core) {
             verificationId,
             idempotencyKey: reqIdemKeyRef.current,
           }),
-        'Added to FIFO queue. You will be notified when the seller responds.'
+        'Added to the request queue. You will be notified when the seller responds.'
       );
       if (res.ok) {
         setVerificationId('');

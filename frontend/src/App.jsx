@@ -157,6 +157,14 @@ function AppRoutes() {
           </RequireStudent>
         }
       />
+      <Route
+        path="/advisor"
+        element={
+          <RequireStudent>
+            <AssistantScreen />
+          </RequireStudent>
+        }
+      />
       <Route path="/admin" element={<AdminPortalScreen />} />
       <Route path="/admin/cases/:reportId" element={<AdminPortalScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />

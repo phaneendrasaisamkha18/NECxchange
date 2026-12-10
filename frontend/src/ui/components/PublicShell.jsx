@@ -38,7 +38,7 @@ export function PublicShell(props) {
         >
           <Link
             to="/"
-            className="inline-flex min-h-[44px] items-center gap-2.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+            className="inline-flex min-h-[44px] items-center gap-2.5 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-fill"
           >
             <BrandLogo subtitle={brandSubtitle} />
           </Link>

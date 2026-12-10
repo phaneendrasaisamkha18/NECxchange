@@ -77,7 +77,7 @@ function SellerIdentityInputs(props) {
         label={`Verify Your Registration ID (${REG_ID_REQUIRED_LENGTH} chars)`}
         required
         maxLength={REG_ID_REQUIRED_LENGTH}
-        className="font-mono tracking-wide"
+        className="tracking-wide"
         value={form.sellerRegId}
         onChange={(event) => onUpdate('sellerRegId', normalizeRegId(event.target.value))}
         helper={`Must match your account (${userRegId})`}
@@ -89,7 +89,7 @@ function SellerIdentityInputs(props) {
         required
         disabled={isHallTicketLocked}
         placeholder="e.g. 22711A0501"
-        className="font-mono tracking-wide"
+        className="tracking-wide"
         value={form.hallTicketNo}
         onChange={(event) => onUpdate('hallTicketNo', normalizeHallTicket(event.target.value))}
         helper={lockHelper}
@@ -114,7 +114,7 @@ function SellerRoomInputs(props) {
         required
         inputMode="numeric"
         maxLength={PHONE_LENGTH}
-        className="font-mono"
+        className="tabular-nums"
         value={form.sellerPhone}
         onChange={(event) => onUpdate('sellerPhone', normalizePhone(event.target.value))}
         error={errors.sellerPhone}

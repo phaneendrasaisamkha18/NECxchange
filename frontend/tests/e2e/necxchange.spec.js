@@ -81,10 +81,10 @@ test.describe('NECxchange End-to-End Governance & Marketplace Flows', () => {
     await page.getByRole('button', { name: /Accept #1 & Lock Item/i }).click();
     await expect(page.getByText(/Seller Lock on #1: Kiran Junior/i)).toBeVisible();
 
-    await page.getByLabel('Matches photo').check();
-    await page.getByLabel('Working').check();
-    await page.getByLabel('No damage').check();
-    await page.getByRole('button', { name: /Confirm Seller Inspection/i }).click();
+    await page.getByLabel('Matches the listing').check();
+    await page.getByLabel('Parts and accessories complete').check();
+    await page.getByLabel('Physical condition acceptable').check();
+    await page.getByRole('button', { name: /Confirm Buyer Inspection/i }).click();
     await expect(page.getByText(/Your \(seller\) inspection is confirmed/i)).toBeVisible();
 
     await page.getByRole('button', { name: /Initiate Handover \/ Send 4-Digit OTP/i }).click();
@@ -142,10 +142,10 @@ test.describe('NECxchange End-to-End Governance & Marketplace Flows', () => {
     await page.waitForURL('**/hub');
     await page.goto('/item/lst_m_1');
 
-    await page.getByLabel('Matches photo').check();
-    await page.getByLabel('Working').check();
-    await page.getByLabel('No damage').check();
-    await page.getByRole('button', { name: /Confirm Seller Inspection/i }).click();
+    await page.getByLabel('Matches the listing').check();
+    await page.getByLabel('Parts and accessories complete').check();
+    await page.getByLabel('Physical condition acceptable').check();
+    await page.getByRole('button', { name: /Confirm Buyer Inspection/i }).click();
 
     for (let attempt = 1; attempt <= 3; attempt += 1) {
       await page.fill('#seller-otp-input', '0000');
@@ -160,8 +160,8 @@ test.describe('NECxchange End-to-End Governance & Marketplace Flows', () => {
 
     // Admin checks Wrong-OTP Flags tab
     await page.goto('/admin');
-    await page.fill('#admin-pin', '2026');
-    await page.getByRole('button', { name: /Unlock Governance Dashboard/i }).click();
+    await page.fill('#admin-pin', process.env.E2E_ADMIN_PIN || 'test-faculty-9481');
+    await page.getByRole('button', { name: /Unlock Faculty Portal/i }).click();
     await page.getByRole('button', { name: /Wrong-OTP Flags/i }).click();
     await expect(page.getByText(/Sai Charan/i)).toBeVisible();
   });
@@ -183,8 +183,8 @@ test.describe('NECxchange End-to-End Governance & Marketplace Flows', () => {
     await page.waitForURL('**/admin/cases/**');
 
     // Unlock Admin PIN to inspect Case File
-    await page.fill('#admin-pin', '2026');
-    await page.getByRole('button', { name: /Unlock Governance Dashboard/i }).click();
+    await page.fill('#admin-pin', process.env.E2E_ADMIN_PIN || 'test-faculty-9481');
+    await page.getByRole('button', { name: /Unlock Faculty Portal/i }).click();
 
     await expect(page.getByText(/NEED_HELP_ESCALATION/i)).toBeVisible();
     await expect(page.getByText(/Evidence Frozen at Filing/i)).toBeVisible();

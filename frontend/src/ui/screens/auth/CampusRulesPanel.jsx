@@ -1,88 +1,68 @@
 /**
- * @file Collapsible campus governance and demo credential reference panel on Login screen.
- * @description Summarizes 1st-year limits, senior Hall Ticket checks, FIFO OTP, and prototype credentials.
+ * @file Concise NEC campus safety and portal governance summary card displayed beside sign-in.
+ * @description Uses clean Inter typography with roster verification note and zero demo credentials.
  * @module @necxchange/frontend/ui/screens/auth/CampusRulesPanel
  */
 
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, Info } from 'lucide-react';
-import { ADMIN_DEMO_PIN } from '../../../lib/constants.js';
+import { ShieldCheck } from 'lucide-react';
 
 const PORTAL_RULES = [
   {
-    title: '1st Year Access',
-    body: "Browse & request with Reg'd ID only (max 2 active queue slots).",
+    title: 'Roster-verified NEC Nellore students only',
+    description:
+      'Accounts match official 12-character Registration IDs with locked department and year metadata.',
   },
   {
-    title: '2nd–4th Year Sellers',
-    body: "Sell or ₹0 Donate gear using Reg'd ID + Hall Ticket verification.",
+    title: 'Separate Male and Female portals enforced server-side',
+    description:
+      'Listings, queues, and contacts are strictly isolated within your verified campus portal.',
   },
   {
-    title: 'FIFO & 4-Digit OTP',
-    body: 'Strict #1 seller lock; 3 wrong OTPs enforce a 7-day request block.',
+    title: 'In-person inspection and 4-digit OTP handover in campus common zones',
+    description:
+      'Meet in daytime campus zones (A-Block, B-Block, Library, Canteen) and release the OTP after inspection.',
   },
   {
-    title: 'Anti-Ragging Oversight',
-    body: 'Safety reports route to Faculty Admin with 2-month suspension powers.',
+    title: 'Max 2 active gear requests per student to prevent hoarding',
+    description:
+      '48-hour lock expiry and automatic queue promotion keep academic essentials moving fairly.',
   },
 ];
 
 /**
- * Renders campus portal safety rules and toggleable prototype credential strip.
+ * Renders the Campus Portal Rules & Safety card for LoginScreen.
+ *
  * @returns {JSX.Element} Rules summary card.
  */
 export function CampusRulesPanel() {
-  const [showCreds, setShowCreds] = useState(false);
-
   return (
-    <section className="card-surface space-y-3 p-4">
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-sm font-semibold text-ink">
-          <Info className="h-4 w-4 shrink-0 text-navy" strokeWidth={1.75} aria-hidden="true" />
-          <span>Campus Portal &amp; Demo Rules</span>
-        </div>
-        <button
-          type="button"
-          onClick={() => setShowCreds((prev) => !prev)}
-          className="inline-flex min-h-[44px] items-center gap-1 rounded border border-rule-strong bg-paper px-2.5 py-1 font-mono text-xs font-medium text-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
-          aria-expanded={showCreds}
-        >
-          <span>Prototype Demo Credentials</span>
-          {showCreds ? (
-            <ChevronUp className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-          )}
-        </button>
+    <section
+      aria-labelledby="campus-rules-heading"
+      className="space-y-4 rounded-lg border border-border bg-card p-6 shadow-card"
+    >
+      <div className="flex items-center gap-2 border-b border-border pb-3">
+        <ShieldCheck
+          className="h-4 w-4 shrink-0 text-accent-text"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
+        <h2 id="campus-rules-heading" className="font-display text-lg font-semibold text-ink">
+          Campus Portal Rules &amp; Safety
+        </h2>
       </div>
 
-      <div className="grid grid-cols-1 gap-2.5 text-sm sm:grid-cols-2">
+      <ul className="space-y-3 text-sm leading-relaxed text-ink-soft">
         {PORTAL_RULES.map((rule) => (
-          <div key={rule.title} className="card-stone space-y-1 p-3">
-            <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
-              {rule.title}
-            </div>
-            <p className="leading-relaxed text-slate">{rule.body}</p>
-          </div>
+          <li key={rule.title} className="space-y-0.5">
+            <div className="font-semibold text-ink">{rule.title}</div>
+            <p className="text-sm text-ink-soft">{rule.description}</p>
+          </li>
         ))}
-      </div>
+      </ul>
 
-      {showCreds && (
-        <div className="card-stone flex flex-wrap items-center justify-between gap-2 p-3 text-sm text-ink">
-          <div>
-            <span className="font-semibold">Student Passkey:</span>{' '}
-            <code className="rounded border border-hairline bg-white px-1.5 py-0.5 font-mono font-medium">
-              nec123
-            </code>
-          </div>
-          <div>
-            <span className="font-semibold">Faculty Admin PIN:</span>{' '}
-            <code className="rounded border border-hairline bg-white px-1.5 py-0.5 font-mono font-medium">
-              {ADMIN_DEMO_PIN}
-            </code>
-          </div>
-        </div>
-      )}
+      <div className="rounded-lg border border-border bg-canvas p-3.5 text-sm leading-relaxed text-ink-soft">
+        Your Registration ID must match the college roster. Contact the NEC office if not listed.
+      </div>
     </section>
   );
 }

@@ -7,85 +7,76 @@
 import { BadgeCheck, Lock, MapPin } from 'lucide-react';
 import { formatCurrency, getCategoryLabel } from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
+import { IdText } from '../../components/IdText.jsx';
 
-/**
- * Renders the price and savings summary line inside the preview card.
- * @param {object} props - Listing mode, formatted prices, and savings delta.
- * @returns {JSX.Element} Price row element.
- */
 function PreviewPriceRow(props) {
   const { isDonate, numericPrice, numericOriginal, hasPrice, previewSavings } = props;
   return (
     <div className="flex items-center justify-between gap-2 tabular-nums">
       {isDonate ? (
-        <span className="rounded border border-emerald bg-emerald-tint px-2 py-0.5 font-mono text-xs font-medium text-emerald">
-          ₹0 FREE
+        <span className="rounded border border-emerald bg-emerald-tint px-2 py-0.5 text-xs font-semibold text-accent-text">
+          ₹0 Free
         </span>
       ) : (
         <div className="flex items-baseline gap-2">
-          <span className="font-mono text-lg font-medium text-ink">
+          <span className="text-lg font-bold text-ink">
             {hasPrice ? formatCurrency(numericPrice) : 'Rs. --'}
           </span>
           {numericOriginal > 0 && (
-            <span className="font-mono text-sm text-slate-muted line-through">
+            <span className="text-sm text-muted line-through">
               {formatCurrency(numericOriginal)}
             </span>
           )}
         </div>
       )}
       {previewSavings > 0 && (
-        <span className="rounded border border-emerald bg-emerald-tint px-1.5 py-0.5 font-mono text-xs font-medium text-emerald">
-          SAVE {formatCurrency(previewSavings)}
+        <span className="rounded border border-emerald bg-emerald-tint px-1.5 py-0.5 text-xs font-semibold text-accent-text">
+          Save {formatCurrency(previewSavings)}
         </span>
       )}
     </div>
   );
 }
 
-/**
- * Renders Senior Verification Summary rows for Hall Ticket and Portal Isolation.
- * @param {object} props - Form state, user identity, and lock status.
- * @returns {JSX.Element} Verification status summary card.
- */
 function SeniorVerificationCard(props) {
   const { form, user, isHallTicketLocked } = props;
   return (
-    <div className="card-surface space-y-3 border-t-[3px] border-t-navy p-4">
+    <div className="card-surface space-y-3 border-t-[3px] border-t-ink p-4">
       <div className="flex items-center gap-2 text-sm font-bold text-ink">
-        <BadgeCheck className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
+        <BadgeCheck className="h-4 w-4 text-ink" strokeWidth={1.75} aria-hidden="true" />
         <span>Senior Verification Summary</span>
       </div>
 
       <div className="card-stone space-y-2 p-3 text-sm">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate">Portal Scope</span>
-          <span className="font-mono font-medium text-ink">{user?.gender} Portal Only</span>
+          <span className="text-ink-soft">Portal Scope</span>
+          <span className="font-semibold text-ink">{user?.gender} Portal Only</span>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate">Reg&apos;d ID</span>
-          <span className="font-mono font-medium tabular-nums text-ink">
-            {form.sellerRegId || user?.regId}
-          </span>
+          <span className="text-ink-soft">Reg&apos;d ID</span>
+          <IdText className="font-medium text-ink">{form.sellerRegId || user?.regId}</IdText>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate">Hall Ticket No.</span>
-          <span className="font-mono font-medium tabular-nums text-emerald">
-            {form.hallTicketNo || 'Required below'}
-          </span>
+          <span className="text-ink-soft">Hall Ticket No.</span>
+          {form.hallTicketNo ? (
+            <IdText className="font-medium text-accent-text">{form.hallTicketNo}</IdText>
+          ) : (
+            <span className="font-medium text-accent-text">Required below</span>
+          )}
         </div>
         <div className="flex items-center justify-between gap-2">
-          <span className="text-slate">Time Window</span>
-          <span className="font-mono text-xs font-medium text-ink">{form.meetUpTime || 'TBD'}</span>
+          <span className="text-ink-soft">Time Window</span>
+          <span className="text-xs font-medium text-ink">{form.meetUpTime || 'TBD'}</span>
         </div>
       </div>
 
       {isHallTicketLocked ? (
-        <div className="inline-flex w-full items-center gap-1.5 rounded border border-emerald bg-emerald-tint px-2.5 py-1.5 font-mono text-xs font-medium text-emerald">
+        <div className="inline-flex w-full items-center gap-1.5 rounded border border-emerald bg-emerald-tint px-2.5 py-1.5 text-xs font-semibold text-accent-text">
           <Lock className="h-3.5 w-3.5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-          <span>HALL TICKET VERIFIED &amp; LOCKED</span>
+          <span>Hall Ticket verified &amp; locked</span>
         </div>
       ) : (
-        <p className="text-sm leading-relaxed text-slate-muted">
+        <p className="text-sm leading-relaxed text-muted">
           Your Hall Ticket locks permanently to your account after your first listing.
         </p>
       )}
@@ -121,25 +112,29 @@ export function SellPreviewAside(props) {
 
         <div className="space-y-3 p-4">
           <div className="space-y-1">
-            <div className="font-mono text-xs font-medium uppercase tracking-wider text-navy">
-              {getCategoryLabel(inferredCategory)} · {user?.year} YR SENIOR
+            <div className="text-xs font-semibold text-accent-text">
+              {getCategoryLabel(inferredCategory)} · {user?.year} Yr Senior
             </div>
-            <h3 className="font-serif text-lg font-semibold leading-snug text-ink">
+            <h3 className="font-display text-lg font-semibold leading-snug text-ink">
               {form.itemName.trim() || 'Untitled Academic Gear'}
             </h3>
           </div>
 
           <div className="card-stone grid grid-cols-2 gap-2 p-2.5 text-sm">
             <div>
-              <div className="font-mono text-xs uppercase text-slate">Branch &amp; Usage</div>
+              <div className="text-xs font-medium text-ink-soft">Branch &amp; Usage</div>
               <div className="mt-0.5 font-semibold text-ink">
                 {user?.branch} · {form.usage}
               </div>
             </div>
             <div>
-              <div className="font-mono text-xs uppercase text-slate">Meet-up Spot</div>
+              <div className="text-xs font-medium text-ink-soft">Meet-up Spot</div>
               <div className="mt-0.5 inline-flex items-center gap-1 font-medium text-ink">
-                <MapPin className="h-3.5 w-3.5 text-teal" strokeWidth={1.75} aria-hidden="true" />
+                <MapPin
+                  className="h-3.5 w-3.5 text-accent-text"
+                  strokeWidth={1.75}
+                  aria-hidden="true"
+                />
                 <span>{form.meetUpSpot}</span>
               </div>
             </div>

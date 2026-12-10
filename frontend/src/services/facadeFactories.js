@@ -30,6 +30,26 @@ const listingSubPath = (listingId, suffix) =>
 const reqSubPath = (params, action) =>
   listingSubPath(params.listingId, `requests/${encodeURIComponent(params.requestId)}/${action}`);
 
+function buildRosterAndConfigMethods() {
+  return {
+    getPublicConfig: () =>
+      withBackendOrFallback(
+        () => apiMods.getPublicConfigApi(),
+        async () => ({
+          ok: true,
+          data: { demoData: true, apiVersion: 'local' },
+          error: null,
+        })
+      ),
+    lookupRosterByRegId: (regId) =>
+      callApi(`/auth/roster/${encodeURIComponent(regId)}`, undefined, () =>
+        authLocal.lookupRosterByRegId(regId)
+      ),
+    getRoster: (opts) => callApi('/auth/roster', undefined, () => authLocal.getRoster(opts)),
+    uploadRosterCsv: bridge(apiMods.uploadRosterApi, authLocal.uploadRosterCsv),
+  };
+}
+
 /**
  * Create authentication, roster, and passkey recovery service methods.
  *
@@ -52,12 +72,7 @@ export function buildAuthFacade() {
     verifyAdminPin: bridge(apiMods.verifyAdminPinApi, authLocal.verifyAdminPin),
     getAdminSession: bridge(apiMods.getAdminSessionApi, authLocal.getAdminSession),
     lockAdminSession: bridge(apiMods.lockAdminSessionApi, authLocal.lockAdminSession),
-    lookupRosterByRegId: (regId) =>
-      callApi(`/auth/roster/${encodeURIComponent(regId)}`, undefined, () =>
-        authLocal.lookupRosterByRegId(regId)
-      ),
-    getRoster: (opts) => callApi('/auth/roster', undefined, () => authLocal.getRoster(opts)),
-    uploadRosterCsv: bridge(apiMods.uploadRosterApi, authLocal.uploadRosterCsv),
+    ...buildRosterAndConfigMethods(),
   };
 }
 

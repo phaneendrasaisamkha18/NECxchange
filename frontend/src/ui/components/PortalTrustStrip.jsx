@@ -1,11 +1,12 @@
 /**
- * @file Verified portal identity, session mode indicator, masked verification ID, and safety trust strip.
- * @description Displays honest backend vs local demo session indicators and masked Reg IDs with WCAG AA contrast.
+ * @file Verified portal identity and honest session status indicator.
+ * @description Shows Verified NEC student session only when authenticated against live API, or Demo mode when API is unconfigured.
  * @module @necxchange/frontend/ui/components/PortalTrustStrip
  */
 
 import { ShieldCheck } from 'lucide-react';
-import { maskIdentityCode } from '../../lib/format.js';
+import { formatPersonName, maskIdentityCode } from '../../lib/format.js';
+import { IdText } from './IdText.jsx';
 
 function resolveSessionLabel(user, serviceStatus) {
   if (!serviceStatus || !serviceStatus.hasBackend) {
@@ -14,50 +15,46 @@ function resolveSessionLabel(user, serviceStatus) {
   if (serviceStatus.isOfflineFallback) {
     return 'Server waking up...';
   }
-  return user ? 'Verified NEC student session' : 'Live NEC backend connected';
+  return user ? 'Verified NEC student session' : '';
 }
 
 /**
- * Renders the campus governance trust strip for authenticated or public portal views.
+ * Renders the honest portal identity strip for authenticated students or local fallback notice.
  *
- * @param {object} props - Optional signed-in user record and serviceStatus snapshot.
- * @returns {JSX.Element} Accessible trust strip banner.
+ * @param {object} props - Signed-in user record and serviceStatus snapshot.
+ * @returns {JSX.Element | null} Accessible trust bar or null when unnecessary.
  */
 export function PortalTrustStrip(props) {
   const user = props?.user || null;
-  const sessionLabel = resolveSessionLabel(user, props?.serviceStatus);
+  const serviceStatus = props?.serviceStatus;
+  const sessionLabel = resolveSessionLabel(user, serviceStatus);
 
   if (!user) {
+    if (!sessionLabel) {
+      return null;
+    }
     return (
-      <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-hairline bg-paper px-4 py-2 text-xs text-slate">
-        <span className="inline-flex items-center gap-2 font-medium text-ink-2">
-          <ShieldCheck
-            className="h-4 w-4 shrink-0 text-teal"
-            strokeWidth={1.75}
-            aria-hidden="true"
-          />
-          <span>
-            <strong className="font-semibold text-navy">NEC Campus Welfare</strong> — Separate Male
-            &amp; Female Portals · Roster Verified · 4-Digit OTP Handover
-          </span>
-        </span>
-        <span className="rounded border border-hairline bg-white px-2 py-0.5 font-mono text-ink-2">
-          {sessionLabel}
-        </span>
+      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-4 py-2 text-xs text-ink-soft">
+        <span className="font-medium text-ink">{sessionLabel}</span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-paper px-4 py-2 text-xs text-slate">
-      <div className="flex items-center gap-2 font-medium text-ink-2">
-        <ShieldCheck className="h-4 w-4 shrink-0 text-teal" strokeWidth={1.75} aria-hidden="true" />
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs text-ink-soft shadow-card">
+      <div className="flex items-center gap-2 font-medium text-ink">
+        <ShieldCheck
+          className="h-4 w-4 shrink-0 text-accent-text"
+          strokeWidth={1.75}
+          aria-hidden="true"
+        />
         <span>
-          <strong className="font-semibold text-navy">{user.gender} Portal</strong> — {sessionLabel}{' '}
-          ({user.branch}, {user.year} Year)
+          <strong className="font-semibold text-ink">{user.gender} Portal</strong>
+          {sessionLabel ? ` · ${sessionLabel}` : ''} · {formatPersonName(user.fullName)} (
+          {user.year} Year · {user.branch})
         </span>
       </div>
-      <span className="font-mono text-ink-2">ID: {maskIdentityCode(user.regId)}</span>
+      <IdText className="text-ink-soft">{maskIdentityCode(user.regId)}</IdText>
     </div>
   );
 }

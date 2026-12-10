@@ -13,7 +13,6 @@ import { validateSignUpForm } from '../../lib/validation.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { Button } from '../components/Button.jsx';
-import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
 import { PublicShell } from '../components/PublicShell.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import { SignUpCampusFields, SignUpIdentityFields } from './auth/SignUpFieldsSection.jsx';
@@ -92,8 +91,8 @@ function SignUpCardHeader() {
         <UserPlus className="h-5 w-5" strokeWidth={1.75} aria-hidden="true" />
       </div>
       <div>
-        <h1 className="font-serif text-2xl font-semibold text-ink">Create Student Account</h1>
-        <p className="mt-0.5 text-sm text-slate">
+        <h1 className="font-display text-2xl font-bold text-ink">Create Student Account</h1>
+        <p className="mt-0.5 text-sm text-ink-soft">
           Roster-verified registration. Enter your {REG_ID_REQUIRED_LENGTH}-char Reg&apos;d ID to
           auto-fill and lock portal, year, and branch.
         </p>
@@ -239,41 +238,34 @@ export function SignUpScreen() {
   const ctrl = useSignUpController(errorBoxRef);
 
   return (
-    <PublicShell
-      title="Create Student Account"
-      brandSubtitle="Narayana Engineering College, Nellore · Campus Welfare"
-      headerRight={<SignUpHeaderLinks />}
-    >
-      <div className="space-y-5">
-        <PortalTrustStrip />
-        <div className="card-surface mx-auto max-w-2xl space-y-5 border-t-[3px] border-t-navy p-6 sm:p-7">
-          <SignUpCardHeader />
-          <div ref={errorBoxRef} tabIndex={-1} className="focus:outline-none">
-            <ToastBanner
-              type="error"
-              message={ctrl.serverError}
-              onDismiss={() => ctrl.setServerError('')}
-            />
-          </div>
-          <form onSubmit={ctrl.handleSubmit} className="space-y-4" noValidate>
-            <SignUpIdentityFields
-              form={ctrl.form}
-              errors={ctrl.errors}
-              rosterChecked={ctrl.rosterChecked}
-              rosterEntry={ctrl.rosterEntry}
-              onRegIdChange={ctrl.handleRegIdChange}
-              onFieldChange={ctrl.handleFieldChange}
-            />
-            <SignUpCampusFields
-              form={ctrl.form}
-              errors={ctrl.errors}
-              onFieldChange={ctrl.handleFieldChange}
-            />
-            <Button type="submit" variant="primary" size="lg" fullWidth loading={ctrl.submitting}>
-              Create Account &amp; Enter Portal
-            </Button>
-          </form>
+    <PublicShell title="Create Student Account" headerRight={<SignUpHeaderLinks />}>
+      <div className="card-surface mx-auto max-w-2xl space-y-5 border-t-[3px] border-t-ink p-6 sm:p-7">
+        <SignUpCardHeader />
+        <div ref={errorBoxRef} tabIndex={-1} className="focus:outline-none">
+          <ToastBanner
+            type="error"
+            message={ctrl.serverError}
+            onDismiss={() => ctrl.setServerError('')}
+          />
         </div>
+        <form onSubmit={ctrl.handleSubmit} className="space-y-4" noValidate>
+          <SignUpIdentityFields
+            form={ctrl.form}
+            errors={ctrl.errors}
+            rosterChecked={ctrl.rosterChecked}
+            rosterEntry={ctrl.rosterEntry}
+            onRegIdChange={ctrl.handleRegIdChange}
+            onFieldChange={ctrl.handleFieldChange}
+          />
+          <SignUpCampusFields
+            form={ctrl.form}
+            errors={ctrl.errors}
+            onFieldChange={ctrl.handleFieldChange}
+          />
+          <Button type="submit" variant="primary" size="lg" fullWidth loading={ctrl.submitting}>
+            Create Account &amp; Enter Portal
+          </Button>
+        </form>
       </div>
     </PublicShell>
   );

@@ -16,6 +16,7 @@ import { clearFormDraft, readFormDraft, writeFormDraft } from '../../lib/drafts.
 import { maskIdentityCode } from '../../lib/format.js';
 import { Button } from './Button.jsx';
 import { FormField, SelectInput, TextAreaInput } from './FormField.jsx';
+import { IdText } from './IdText.jsx';
 
 /**
  * Renders the modal header strip with anti-ragging title and close button.
@@ -30,12 +31,12 @@ function ReportModalHeader(props) {
       <div className="flex items-center gap-2.5">
         <ShieldAlert className="h-5 w-5 text-crimson" strokeWidth={1.75} aria-hidden="true" />
         <div>
-          <h2 id="report-modal-title" className="font-serif text-xl font-semibold text-ink">
+          <h2 id="report-modal-title" className="font-display text-xl font-semibold text-ink">
             Report Campus Issue
           </h2>
-          <p className="text-xs text-slate">
+          <p className="text-xs text-ink-soft">
             Anti-Ragging &amp; Integrity Review · Reg ID{' '}
-            <span className="font-mono font-medium text-ink">{maskIdentityCode(regId)}</span>
+            <IdText className="font-semibold text-ink">{maskIdentityCode(regId)}</IdText>
           </p>
         </div>
       </div>

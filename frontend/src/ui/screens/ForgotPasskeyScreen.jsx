@@ -14,7 +14,6 @@ import {
   RESET_STEP_VERIFY,
 } from '../../lib/constants.js';
 import * as services from '../../services';
-import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
 import { PublicShell } from '../components/PublicShell.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import {
@@ -181,29 +180,22 @@ export function ForgotPasskeyScreen() {
   );
 
   return (
-    <PublicShell
-      title="Reset Passkey"
-      brandSubtitle="Narayana Engineering College, Nellore · Campus Welfare"
-      headerRight={backLink}
-    >
-      <div className="space-y-5">
-        <PortalTrustStrip />
-        <div className="card-surface mx-auto max-w-md space-y-4 border-t-[3px] border-t-navy p-6">
-          <div className="flex items-center gap-3 border-b border-hairline pb-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-hairline bg-paper text-teal">
-              <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
-            </div>
-            <div>
-              <h1 className="font-serif text-xl font-semibold text-ink">Reset Passkey</h1>
-              <p className="font-mono text-xs text-slate">
-                STEP {ctrl.step} OF {RESET_STEP_PASSWORD} · VERIFY REG&apos;D ID &amp; PHONE
-              </p>
-            </div>
+    <PublicShell title="Reset Passkey" headerRight={backLink}>
+      <div className="card-surface mx-auto w-full max-w-md space-y-4 border-t-[3px] border-t-ink p-6">
+        <div className="flex items-center gap-3 border-b border-border pb-3">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-border bg-canvas text-accent-text">
+            <KeyRound className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           </div>
-          <ToastBanner type="error" message={ctrl.error} onDismiss={() => ctrl.setError('')} />
-          <ToastBanner type="success" message={ctrl.successMsg} />
-          <ActiveResetForm ctrl={ctrl} />
+          <div>
+            <h1 className="font-display text-xl font-bold text-ink">Reset Passkey</h1>
+            <p className="text-xs font-medium tabular-nums text-ink-soft">
+              Step {ctrl.step} of {RESET_STEP_PASSWORD} · Verify Reg&apos;d ID &amp; Phone
+            </p>
+          </div>
         </div>
+        <ToastBanner type="error" message={ctrl.error} onDismiss={() => ctrl.setError('')} />
+        <ToastBanner type="success" message={ctrl.successMsg} />
+        <ActiveResetForm ctrl={ctrl} />
       </div>
     </PublicShell>
   );

@@ -1,6 +1,6 @@
 /**
- * @file Calm aria-live connection and cold-start wake-up banner when API backend is waking or unreachable.
- * @description Shows Render cold-start wake-up feedback with manual Retry without splitting API data into localStorage.
+ * @file Calm aria-live connection and cold-start wake-up banner or quiet local-mode notice.
+ * @description Shows connecting feedback when API backend is waking, or a quiet local-mode notice only when VITE_API_BASE_URL is unset.
  * @module @necxchange/frontend/ui/components/OfflineBanner
  */
 
@@ -10,15 +10,27 @@ import * as services from '../../services';
 import { useApp } from '../../state/AppContext';
 
 /**
- * Render an accessible live notice whenever configured backend API is waking up or unreachable.
+ * Render an accessible live notice when API is unreachable, or quiet local notice when unconfigured.
  *
- * @returns {import('react').ReactElement|null} Status banner or null when connected or in local demo mode.
+ * @returns {import('react').ReactElement|null} Status notice or null when backend is connected.
  */
 export function OfflineBanner() {
   const { serviceStatus } = useApp();
   const [retrying, setRetrying] = useState(false);
 
-  if (!serviceStatus || !serviceStatus.hasBackend || !serviceStatus.isOfflineFallback) {
+  if (!serviceStatus || !serviceStatus.hasBackend) {
+    return (
+      <div
+        role="status"
+        data-testid="local-demo-notice"
+        className="border-b border-border bg-canvas px-4 py-1.5 text-center text-xs text-ink-soft"
+      >
+        Demo mode (this device only)
+      </div>
+    );
+  }
+
+  if (!serviceStatus.isOfflineFallback) {
     return null;
   }
 
@@ -45,7 +57,7 @@ export function OfflineBanner() {
         type="button"
         onClick={handleRetry}
         disabled={retrying}
-        className="inline-flex min-h-[28px] items-center gap-1 rounded border border-amber bg-white px-2.5 py-0.5 text-xs font-semibold text-ink hover:bg-paper focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+        className="inline-flex min-h-[28px] items-center gap-1 rounded border border-amber bg-card px-2.5 py-0.5 text-xs font-semibold text-ink hover:bg-canvas focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
       >
         <RefreshCw className={`h-3 w-3 ${retrying ? 'animate-spin' : ''}`} aria-hidden="true" />
         <span>{retrying ? 'Connecting...' : 'Retry'}</span>

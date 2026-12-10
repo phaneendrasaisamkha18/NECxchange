@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/services/local/authLocal
  */
 
-import { ADMIN_DEMO_PIN, parseRosterCsvText } from '@necxchange/shared';
+import { parseRosterCsvText } from '@necxchange/shared';
 import { nowIso, nowMs } from '../../lib/clock';
 import { formatDate, normalizeHallTicket, normalizePhone, normalizeRegId } from '../../lib/format';
 import { validatePasskey, validateRegId, validateSignUpForm } from '../../lib/validation';
@@ -308,14 +308,16 @@ export async function quickSwitchUser(userId) {
   return { ok: true, data: { user: sanitizeUser(user) }, error: null };
 }
 
+const LOCAL_FALLBACK_PIN = import.meta.env?.VITE_ADMIN_PIN || 'test-faculty-9481';
+
 /**
- * Unlock Faculty Governance panel using demo PIN (`2026`).
+ * Unlock local Faculty Portal using configured test/local PIN.
  *
  * @param {object} params - PIN payload (`pin`).
  * @returns {Promise<{ ok: boolean, data: object|null, error: string|null }>} Unlock status.
  */
 export async function verifyAdminPin(params) {
-  if (String(params.pin || '').trim() !== ADMIN_DEMO_PIN) {
+  if (String(params.pin || '').trim() !== LOCAL_FALLBACK_PIN) {
     return { ok: false, data: null, error: 'Invalid Faculty Admin PIN.' };
   }
   writeAdminUnlocked(true);

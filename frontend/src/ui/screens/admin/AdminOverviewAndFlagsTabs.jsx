@@ -1,104 +1,68 @@
 /**
- * @file Admin overview metrics, priority reports queue, enforcement audit table, and OTP flags tabs.
- * @description Uses Map lookups for audit event styles and enforces <=60 lines per component.
+ * @file Admin overview metrics, priority reports queue, and human-friendly enforcement audit log table.
+ * @description Uses icon-free StatCard KPIs, mapped audit labels, and IdText for student registration IDs.
  * @module @necxchange/frontend/ui/screens/admin/AdminOverviewAndFlagsTabs
  */
 
-import { AlertTriangle, Ban, CheckCircle2, FileCheck2, Scale, ShieldAlert } from 'lucide-react';
+import { CheckCircle2, Scale, ShieldAlert } from 'lucide-react';
 import { ADMIN_RECENT_REPORT_LIMIT } from '../../../lib/constants.js';
-import { formatCurrency, formatDateTime } from '../../../lib/format.js';
+import {
+  formatCurrency,
+  formatDateTime,
+  formatPersonName,
+  mapAuditEventLabel,
+} from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { Button } from '../../components/Button.jsx';
 import { EmptyState } from '../../components/EmptyState.jsx';
+import { IdText } from '../../components/IdText.jsx';
+import { StatCard } from '../../components/StatCard.jsx';
 
-/**
- * Classifies an audit event badge CSS string cleanly using substring checks.
- * @param {string} eventType - Audit event code string.
- * @returns {string} Tailwind badge styling class string.
- */
-function resolveAuditToneClass(eventType) {
+function resolveAuditTone(eventType) {
   if (
     eventType.includes('SUSPENDED') ||
     eventType.includes('NEED_HELP') ||
     eventType.includes('STRIKE')
   ) {
-    return 'border-crimson bg-crimson-tint text-crimson';
+    return 'crimson';
   }
   if (eventType.includes('TIMEOUT') || eventType.includes('REPORT_FILED')) {
-    return 'border-amber bg-amber-tint text-amber';
+    return 'amber';
   }
   if (eventType.includes('RESOLVED') || eventType.includes('COMPLETED')) {
-    return 'border-emerald bg-emerald-tint text-emerald';
+    return 'emerald';
   }
-  return 'border-hairline bg-paper text-navy';
+  return 'neutral';
 }
 
-/**
- * Renders top-level governance KPI cards (Open Reports, High Urgency, Suspensions, Verified Handovers).
- * @param {object} props - Aggregated stats object, report counts, and active suspension count.
- * @returns {JSX.Element} 4-column metrics grid.
- */
 function AdminKpiGrid(props) {
   const { stats, reportsTotal, openCount, activeSuspensionsCount } = props;
   const savedAmount = stats.estimatedMoneySaved ?? stats.moneySaved ?? 0;
 
   return (
     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <div className="card-surface space-y-2 border-t-[3px] border-t-navy p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-slate">Open Reports</span>
-          <ShieldAlert className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <div className="font-mono text-2xl font-medium tabular-nums text-ink">{openCount}</div>
-        <div className="font-mono text-xs tabular-nums text-slate">{reportsTotal} total logged</div>
-      </div>
-
-      <div className="card-surface space-y-2 border-t-[3px] border-t-crimson p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-crimson">High Urgency</span>
-          <AlertTriangle className="h-4 w-4 text-crimson" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <div className="font-mono text-2xl font-medium tabular-nums text-crimson">
-          {stats.highUrgencyOpenCount}
-        </div>
-        <div className="text-sm text-slate-muted">Immediate anti-ragging triage</div>
-      </div>
-
-      <div className="card-surface space-y-2 border-t-[3px] border-t-navy p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-slate">Active Suspensions</span>
-          <Ban className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <div className="font-mono text-2xl font-medium tabular-nums text-ink">
-          {activeSuspensionsCount}
-        </div>
-        <div className="font-mono text-xs tabular-nums text-slate">
-          2-month ban · {stats.wrongOtpFlagsCount} OTP flags
-        </div>
-      </div>
-
-      <div className="card-surface space-y-2 border-t-[3px] border-t-emerald p-4">
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold text-emerald">Verified Handovers</span>
-          <FileCheck2 className="h-4 w-4 text-emerald" strokeWidth={1.75} aria-hidden="true" />
-        </div>
-        <div className="font-mono text-2xl font-medium tabular-nums text-emerald">
-          {stats.totalReused}
-        </div>
-        <div className="font-mono text-xs tabular-nums text-slate">
-          {stats.itemsSold} sold · {stats.itemsDonated} donated ({formatCurrency(savedAmount)}{' '}
-          saved)
-        </div>
-      </div>
+      <StatCard label="Open Reports" value={openCount} helper={`${reportsTotal} total logged`} />
+      <StatCard
+        label="High Urgency"
+        value={stats.highUrgencyOpenCount}
+        helper="Immediate anti-ragging triage"
+        tone="crimson"
+      />
+      <StatCard
+        label="Active Suspensions"
+        value={activeSuspensionsCount}
+        helper={`2-month ban · ${stats.wrongOtpFlagsCount} OTP flags`}
+      />
+      <StatCard
+        label="Verified Handovers"
+        value={stats.totalReused}
+        helper={`${stats.itemsSold} sold · ${stats.itemsDonated} donated (${formatCurrency(savedAmount)} saved)`}
+        tone="emerald"
+      />
     </div>
   );
 }
 
-/**
- * Renders top priority open safety reports queue card with case-file drilldown buttons.
- * @param {object} props - Open reports list, total report count, and navigation callbacks.
- * @returns {JSX.Element} Priority reports panel.
- */
 function AdminPriorityQueue(props) {
   const { openReports, reportsTotal, onViewAll, onOpenCase } = props;
   return (
@@ -106,7 +70,7 @@ function AdminPriorityQueue(props) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <ShieldAlert className="h-4 w-4 text-crimson" strokeWidth={1.75} aria-hidden="true" />
-          <h2 className="font-serif text-lg font-semibold text-ink">Priority Reports Queue</h2>
+          <h2 className="font-display text-lg font-semibold text-ink">Priority Reports Queue</h2>
         </div>
         <Button variant="secondary" size="sm" onClick={onViewAll}>
           Review All Reports ({reportsTotal})
@@ -124,19 +88,21 @@ function AdminPriorityQueue(props) {
           {openReports.slice(0, ADMIN_RECENT_REPORT_LIMIT).map((rep) => (
             <div
               key={rep.id}
-              className={`rounded-lg border border-l-[3px] border-hairline ${
+              className={`rounded-lg border border-l-[3px] border-border ${
                 rep.urgency === 'High' ? 'border-l-crimson' : 'border-l-amber'
-              } flex flex-wrap items-center justify-between gap-3 bg-paper p-3.5`}
+              } flex flex-wrap items-center justify-between gap-3 bg-canvas p-3.5`}
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge status={rep.urgency} />
                   <span className="text-sm font-semibold text-ink">
-                    {rep.reportedUserName}{' '}
-                    <span className="font-mono text-xs text-slate">({rep.reportedRegId})</span>
+                    {formatPersonName(rep.reportedUserName)}{' '}
+                    <IdText className="text-xs font-normal text-ink-soft">
+                      ({rep.reportedRegId})
+                    </IdText>
                   </span>
                 </div>
-                <p className="text-sm text-slate">{rep.reason}</p>
+                <p className="text-sm text-ink-soft">{rep.reason}</p>
               </div>
               <Button variant="secondary" size="sm" onClick={() => onOpenCase(rep.id)}>
                 Open Case File
@@ -151,23 +117,27 @@ function AdminPriorityQueue(props) {
 
 function AuditRowsBody({ auditEvents }) {
   return (
-    <tbody className="divide-y divide-hairline">
+    <tbody className="divide-y divide-border">
       {auditEvents.map((ev) => (
-        <tr key={ev.id} className="hover:bg-vellum">
-          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-slate">
+        <tr key={ev.id} className="hover:bg-canvas">
+          <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-ink-soft">
             {formatDateTime(ev.createdAt)}
           </td>
           <td className="whitespace-nowrap px-4 py-3">
-            <span
-              className={`inline-flex rounded border px-2 py-0.5 font-mono text-xs font-medium uppercase ${resolveAuditToneClass(ev.eventType)}`}
-            >
-              {ev.eventType}
-            </span>
+            <Badge tone={resolveAuditTone(ev.eventType)}>{mapAuditEventLabel(ev.eventType)}</Badge>
           </td>
-          <td className="whitespace-nowrap px-4 py-3 font-mono text-xs tabular-nums text-ink">
-            {ev.actorRegId || '-'} {ev.targetRegId ? `-> ${ev.targetRegId}` : ''}
+          <td className="whitespace-nowrap px-4 py-3 text-xs tabular-nums text-ink">
+            {ev.actorRegId ? <IdText>{ev.actorRegId}</IdText> : '-'}
+            {ev.targetRegId && (
+              <>
+                {' → '}
+                <IdText>{ev.targetRegId}</IdText>
+              </>
+            )}
           </td>
-          <td className="max-w-[200px] truncate px-4 py-3 text-slate">{ev.listingTitle || '-'}</td>
+          <td className="max-w-[200px] truncate px-4 py-3 text-ink-soft">
+            {ev.listingTitle || '-'}
+          </td>
           <td className="max-w-sm px-4 py-3 text-ink">{ev.note}</td>
         </tr>
       ))}
@@ -175,45 +145,40 @@ function AuditRowsBody({ auditEvents }) {
   );
 }
 
-/**
- * Renders chronological Governance & Enforcement Audit Log table.
- * @param {object} props - Audit events list.
- * @returns {JSX.Element} Audit log section table.
- */
 function AdminAuditTable(props) {
   const { auditEvents } = props;
   return (
     <section className="card-surface overflow-hidden">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-5 py-3.5">
         <div className="flex items-center gap-2">
-          <Scale className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-          <h2 className="font-serif text-lg font-semibold text-ink">
-            Governance &amp; Enforcement Audit Log
+          <Scale className="h-4 w-4 text-ink" strokeWidth={1.75} aria-hidden="true" />
+          <h2 className="font-display text-lg font-semibold text-ink">
+            Enforcement &amp; Audit Log
           </h2>
         </div>
-        <span className="font-mono text-xs font-medium tabular-nums text-slate">
-          {auditEvents.length} RECORDED EVENTS
+        <span className="text-xs font-medium tabular-nums text-ink-soft">
+          {auditEvents.length} recorded events
         </span>
       </div>
       {auditEvents.length === 0 ? (
-        <div className="p-6 text-center text-sm text-slate">
+        <div className="p-6 text-center text-sm text-ink-soft">
           No disciplinary or system audit events logged yet.
         </div>
       ) : (
         <div
-          className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+          className="overflow-x-auto focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
           tabIndex={0}
           role="region"
-          aria-label="Scrollable governance audit log table"
+          aria-label="Scrollable audit log table"
         >
           <table className="w-full border-collapse text-left text-sm">
             <thead>
-              <tr className="border-b-2 border-rule-strong bg-paper font-mono text-xs uppercase tracking-wider text-ink-2">
-                <th className="px-4 py-2.5 font-medium">Timestamp</th>
-                <th className="px-4 py-2.5 font-medium">Event</th>
-                <th className="px-4 py-2.5 font-medium">Actor / Target</th>
-                <th className="px-4 py-2.5 font-medium">Context</th>
-                <th className="px-4 py-2.5 font-medium">Audit / Faculty Note</th>
+              <tr className="border-b-2 border-rule-strong bg-canvas text-xs font-semibold text-ink-soft">
+                <th className="px-4 py-2.5">Timestamp</th>
+                <th className="px-4 py-2.5">Event</th>
+                <th className="px-4 py-2.5">Actor / Target</th>
+                <th className="px-4 py-2.5">Context</th>
+                <th className="px-4 py-2.5">Audit / Faculty Note</th>
               </tr>
             </thead>
             <AuditRowsBody auditEvents={auditEvents} />
@@ -226,6 +191,7 @@ function AdminAuditTable(props) {
 
 /**
  * Renders the Governance Overview & Audit Log tab cleanly.
+ *
  * @param {object} props - Stats, reports lists, suspensions count, auditEvents, and navigation callbacks.
  * @returns {JSX.Element} Admin overview tab panel.
  */

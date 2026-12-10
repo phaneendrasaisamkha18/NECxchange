@@ -4,12 +4,7 @@
  * @module @necxchange/backend/services/queueMutations
  */
 
-import {
-  emptyInspection,
-  isBothInspectionsComplete,
-  LOCK_TIMEOUT_MS,
-  sortAndRenumberQueue,
-} from '@necxchange/shared';
+import { emptyInspection, LOCK_TIMEOUT_MS, sortAndRenumberQueue } from '@necxchange/shared';
 import { generateEntityId } from '../utils/timingSafe.js';
 
 /**
@@ -245,5 +240,3 @@ export function clearHandoverOtpRecord(state, listingId) {
     handoverOtps: state.handoverOtps.filter((item) => item.listingId !== listingId),
   });
 }
-
-export { isBothInspectionsComplete };

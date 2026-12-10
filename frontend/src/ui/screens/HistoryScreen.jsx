@@ -1,5 +1,5 @@
 /**
- * @file Student history, FIFO queue tracker, OTP handover records, and notification alerts screen.
+ * @file Student history, request queue tracker, OTP handover records, and notification alerts screen.
  * @description Coordinates modular Requests, Listings, and Alerts tabs cleanly under ESLint caps.
  * @module @necxchange/frontend/ui/screens/HistoryScreen
  */
@@ -114,10 +114,10 @@ function HistoryTabStrip(props) {
             key={tab.id}
             type="button"
             onClick={() => onSelect(tab.id)}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-teal sm:min-h-[38px] ${
+            className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-[38px] ${
               activeTab === tab.id
-                ? 'bg-navy text-white'
-                : 'text-slate hover:bg-paper hover:text-ink'
+                ? 'bg-ink text-card'
+                : 'text-ink-soft hover:bg-canvas hover:text-ink'
             }`}
           >
             <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -210,9 +210,8 @@ function useHistoryActions(user, ctrl) {
     if (!res.ok) {
       return ctrl.setFeedback({ type: 'error', message: res.error });
     }
-    const msg = res.data.bothConfirmed
-      ? 'Both inspections confirmed! Seller can verify the 4-digit OTP.'
-      : 'Inspection checklist confirmed and timestamped.';
+    const msg =
+      'Inspection checklist confirmed! Share your 4-digit OTP with the seller after initiation.';
     ctrl.setFeedback({ type: 'success', message: msg });
     return ctrl.reloadNow(false);
   };
@@ -256,7 +255,7 @@ function useHistoryActions(user, ctrl) {
 }
 
 /**
- * History, FIFO Queue & OTP Handover Screen orchestrating student requests, listings, and alerts.
+ * History, Request Queue & OTP Handover Screen orchestrating student requests, listings, and alerts.
  * @returns {JSX.Element} Full student history page inside AppShell.
  */
 export function HistoryScreen() {
@@ -267,7 +266,7 @@ export function HistoryScreen() {
 
   return (
     <AppShell
-      title="History, FIFO Queue & OTP Handover"
+      title="History, Queue & OTP Handover"
       subtitle={`Gender-scoped records for ${safeUser.fullName || ''} (${safeUser.gender || ''} Portal)`}
     >
       <HistoryBodyContent

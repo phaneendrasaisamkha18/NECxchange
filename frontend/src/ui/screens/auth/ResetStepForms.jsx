@@ -13,6 +13,7 @@ import {
 import { normalizePhone, normalizeRegId } from '../../../lib/format.js';
 import { Button } from '../../components/Button.jsx';
 import { TextInput } from '../../components/FormField.jsx';
+import { OtpCode } from '../../components/OtpCode.jsx';
 
 /**
  * Renders Step 1 form: request a 4-digit OTP with Reg ID and phone number.
@@ -29,7 +30,7 @@ export function ResetStepRequestForm(props) {
         required
         maxLength={REG_ID_REQUIRED_LENGTH}
         placeholder="e.g. 22NEC0000501"
-        className="font-mono tracking-wide"
+        className="tracking-wide"
         value={regId}
         onChange={(event) => onRegIdChange(normalizeRegId(event.target.value))}
         helper={`${REG_ID_REQUIRED_LENGTH} characters only (${regId.length}/${REG_ID_REQUIRED_LENGTH})`}
@@ -40,7 +41,7 @@ export function ResetStepRequestForm(props) {
         required
         inputMode="numeric"
         maxLength={PHONE_LENGTH}
-        className="font-mono"
+        className="tabular-nums"
         placeholder="9848011001"
         value={phone}
         onChange={(event) => onPhoneChange(normalizePhone(event.target.value))}
@@ -54,7 +55,7 @@ export function ResetStepRequestForm(props) {
 
 /**
  * Renders Step 2 form: verify the generated 4-digit reset OTP.
- * @param {object} props - Prototype OTP preview, entered OTP, loading state, and callbacks.
+ * @param {object} props - Reset OTP preview, entered OTP, loading state, and callbacks.
  * @returns {JSX.Element} Step 2 verification form.
  */
 export function ResetStepVerifyForm(props) {
@@ -63,11 +64,11 @@ export function ResetStepVerifyForm(props) {
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="flex items-center justify-between gap-2 rounded-lg border border-amber bg-amber-tint p-3.5 text-sm text-amber">
         <span>
-          <strong>Prototype OTP:</strong> Enter this code
+          <strong>Verification OTP:</strong> Enter this code
         </span>
-        <span className="rounded border border-amber bg-white px-2.5 py-1 font-mono text-lg font-medium tracking-[0.25em] text-ink">
+        <OtpCode className="rounded border border-amber bg-card px-2.5 py-1 text-lg">
           {demoOtp}
-        </span>
+        </OtpCode>
       </div>
       <TextInput
         id="reset-otp"
@@ -76,7 +77,7 @@ export function ResetStepVerifyForm(props) {
         inputMode="numeric"
         maxLength={OTP_DIGIT_COUNT}
         placeholder="1234"
-        className="text-center font-mono text-lg font-medium tracking-[0.35em]"
+        className="text-center text-lg font-semibold tabular-nums tracking-[0.35em]"
         value={otpInput}
         onChange={(event) =>
           onOtpChange(event.target.value.replace(/\D/g, '').slice(0, OTP_DIGIT_COUNT))

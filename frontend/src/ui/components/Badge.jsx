@@ -61,22 +61,21 @@ function resolveBadgeDisplay(props) {
   const mapped = STATUS_STYLE_MAP.get(normalized);
   const resolvedTone = props.tone || (mapped ? mapped.tone : 'neutral');
   const toneClass = TONE_CLASS_MAP.get(resolvedTone) || TONE_CLASS_MAP.get('neutral');
-  const fontClass = props.mono || Boolean(props.status) ? 'font-mono tabular-nums' : 'font-sans';
-  return { toneClass, fontClass, content: resolveBadgeContent(props, mapped) };
+  return { toneClass, content: resolveBadgeContent(props, mapped) };
 }
 
 /**
  * Renders a compact high-contrast status, tone, or custom label badge.
- * @param {object} props - Badge properties ({ status, tone, label, mono, children, className }).
+ * @param {object} props - Badge properties ({ status, tone, label, children, className }).
  * @returns {JSX.Element} Styled inline span badge.
  */
 export function Badge(props) {
   const { className = '' } = props;
-  const { toneClass, fontClass, content } = resolveBadgeDisplay(props);
+  const { toneClass, content } = resolveBadgeDisplay(props);
 
   return (
     <span
-      className={`inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-semibold uppercase tracking-wide ${toneClass} ${fontClass} ${className}`}
+      className={`inline-flex items-center rounded-md border px-2 py-0.5 font-sans text-xs font-semibold tabular-nums ${toneClass} ${className}`}
     >
       {content}
     </span>

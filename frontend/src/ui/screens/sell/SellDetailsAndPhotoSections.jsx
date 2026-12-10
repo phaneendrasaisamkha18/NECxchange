@@ -22,10 +22,10 @@ export function SellStepHeading(props) {
     <div className="flex items-start justify-between gap-3 border-b border-hairline pb-3">
       <div>
         <div className="flex items-center gap-2">
-          <span className="rounded border border-hairline bg-paper px-2 py-0.5 font-mono text-xs font-medium text-navy">
-            STEP {number}
+          <span className="rounded border border-border bg-canvas px-2 py-0.5 text-xs font-semibold text-ink">
+            Step {number}
           </span>
-          <h2 className="font-serif text-lg font-semibold text-ink">{title}</h2>
+          <h2 className="font-display text-lg font-semibold text-ink">{title}</h2>
         </div>
         {subtitle && <p className="mt-1 text-sm text-slate">{subtitle}</p>}
       </div>
@@ -90,9 +90,7 @@ function SellModeHeaderRow(props) {
           </button>
         ))}
       </div>
-      <Badge tone="teal" mono>
-        Auto-tagged: {getCategoryLabel(inferredCategory)}
-      </Badge>
+      <Badge tone="emerald">Auto-tagged: {getCategoryLabel(inferredCategory)}</Badge>
     </div>
   );
 }
@@ -183,7 +181,7 @@ export function SellPhotoSection(props) {
               <span>Upload &amp; Compress Photo</span>
               <input type="file" accept="image/*" onChange={onFileChange} className="sr-only" />
             </label>
-            <span className="font-mono text-xs tabular-nums text-slate">
+            <span className="text-xs tabular-nums text-ink-soft">
               {photoInfo} ({approxKb} KB)
             </span>
           </div>

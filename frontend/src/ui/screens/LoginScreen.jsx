@@ -1,6 +1,6 @@
 /**
- * @file Student authentication view with credential sign-in and quick demo portal switcher.
- * @description Validates 12-character Reg ID + passkey and supports full demo state reset via query param.
+ * @file Student authentication view with credential sign-in and conditional local sample switcher.
+ * @description Renders clean 2-column layout in live production mode and reveals quick-switchers only when server allows demoData.
  * @module @necxchange/frontend/ui/screens/LoginScreen
  */
 
@@ -14,27 +14,20 @@ import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { Button } from '../components/Button.jsx';
 import { TextInput } from '../components/FormField.jsx';
-import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
 import { PublicShell } from '../components/PublicShell.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import { CampusRulesPanel } from './auth/CampusRulesPanel.jsx';
 import { DemoQuickSwitcher } from './auth/DemoQuickSwitcher.jsx';
 
-/**
- * Renders the sign-in header strip inside the form card.
- * @returns {JSX.Element} Header block for login card.
- */
 function LoginCardHeading() {
   return (
-    <div className="flex items-center gap-3 border-b border-hairline pb-3">
-      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-hairline bg-paper text-teal">
+    <div className="flex items-center gap-3 border-b border-border pb-3">
+      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border bg-canvas text-accent-text">
         <LogIn className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       </div>
       <div>
-        <h1 className="font-serif text-2xl font-semibold leading-tight text-ink">
-          Student Sign In
-        </h1>
-        <p className="mt-0.5 text-sm text-slate">
+        <h1 className="font-display text-2xl font-bold leading-tight text-ink">Student Sign In</h1>
+        <p className="mt-0.5 text-sm text-ink-soft">
           Enter your {REG_ID_REQUIRED_LENGTH}-character NEC Registration ID and passkey.
         </p>
       </div>
@@ -42,16 +35,11 @@ function LoginCardHeading() {
   );
 }
 
-/**
- * Renders the sign-in credential form panel with footer recovery links.
- * @param {object} props - Form state, errors, feedback messages, and submit handler.
- * @returns {JSX.Element} Accessible sign-in form section.
- */
 function LoginFormCard(props) {
   const { regId, passkey, fieldErrors, serverError, infoMsg, submitting } = props;
 
   return (
-    <section className="card-surface space-y-5 border-t-[3px] border-t-navy p-6">
+    <section className="space-y-5 rounded-lg border border-border bg-card p-6 shadow-card">
       <LoginCardHeading />
       <ToastBanner type="error" message={serverError} onDismiss={props.onClearError} />
       <ToastBanner type="success" message={infoMsg} onDismiss={props.onClearInfo} />
@@ -63,7 +51,7 @@ function LoginFormCard(props) {
           required
           maxLength={REG_ID_REQUIRED_LENGTH}
           placeholder="e.g. 22NEC0000501"
-          className="font-mono tracking-wide"
+          className="tracking-wide"
           value={regId}
           onChange={(event) => props.onRegIdChange(normalizeRegId(event.target.value))}
           helper={`${REG_ID_REQUIRED_LENGTH} characters only (${regId.length}/${REG_ID_REQUIRED_LENGTH})`}
@@ -87,14 +75,17 @@ function LoginFormCard(props) {
         </Button>
       </form>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4 text-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-sm">
         <Link
           to="/forgot-passkey"
-          className="min-h-[44px] py-2 font-semibold text-teal hover:underline"
+          className="min-h-[44px] py-2 font-semibold text-accent-text hover:underline"
         >
           Forgot Passkey?
         </Link>
-        <Link to="/signup" className="min-h-[44px] py-2 font-semibold text-teal hover:underline">
+        <Link
+          to="/signup"
+          className="min-h-[44px] py-2 font-semibold text-accent-text hover:underline"
+        >
           New student? Create account
         </Link>
       </div>
@@ -102,12 +93,6 @@ function LoginFormCard(props) {
   );
 }
 
-/**
- * Executes form credential validation cleanly for Login.
- * @param {string} regId - Registration ID input.
- * @param {string} passkey - Password input.
- * @returns {object} Field errors map (empty if valid).
- */
 function validateLoginInputs(regId, passkey) {
   const errs = {};
   if (!regId.trim()) {
@@ -126,19 +111,15 @@ function useResetQueryParamEffect(searchParams, resetDemoData, navigate, setInfo
     }
     resetDemoData({ clearSessions: true }).then((res) => {
       if (res.ok) {
-        setInfoMsg('All test changes erased. Fresh NEC sample data has been restored.');
+        setInfoMsg('Local sample dataset restored cleanly.');
         navigate('/login', { replace: true });
       }
     });
   }, [searchParams, resetDemoData, navigate, setInfoMsg]);
 }
 
-/**
- * Encapsulates login, quick-switch, and demo-reset handlers for LoginScreen.
- * @returns {object} Stateful login handlers and values.
- */
 function useLoginController() {
-  const { login, demoUsers, quickSwitchUser, resetDemoData } = useApp();
+  const { login, demoUsers, publicConfig, quickSwitchUser, resetDemoData } = useApp();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [regId, setRegId] = useState('');
@@ -175,12 +156,13 @@ function useLoginController() {
     setServerError('');
     const res = await resetDemoData();
     if (res.ok) {
-      setInfoMsg('Sample NEC users, listings, FIFO queues, OTPs, and reports restored.');
+      setInfoMsg('Sample NEC users, listings, queues, OTPs, and reports restored.');
     }
   };
 
   return {
     demoUsers,
+    publicConfig,
     regId,
     setRegId,
     passkey,
@@ -199,10 +181,10 @@ function useLoginController() {
 
 /**
  * Student Login Screen orchestrator component.
+ *
  * @returns {JSX.Element} Full login workspace inside PublicShell.
  */
 export function LoginScreen() {
-  const { serviceStatus } = useApp();
   const ctrl = useLoginController();
   const [genderTab, setGenderTab] = useState('All');
   const [renderNow] = useState(() => nowMs());
@@ -211,42 +193,37 @@ export function LoginScreen() {
     services.triggerSilentBackendWakeup();
   }, []);
 
+  const showSampleSwitcher = Boolean(ctrl.publicConfig?.demoData && ctrl.demoUsers.length > 0);
   const adminHeaderLink = (
     <Link
       to="/admin"
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-rule-strong bg-paper px-3 py-1.5 text-xs font-semibold text-ink hover:border-navy hover:bg-vellum focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
     >
-      <ShieldCheck className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-      <span>Faculty / Anti-Ragging Admin</span>
+      <ShieldCheck className="h-4 w-4 text-accent-text" strokeWidth={1.75} aria-hidden="true" />
+      <span>Faculty Admin Portal</span>
     </Link>
   );
 
   return (
-    <PublicShell
-      title="Student Sign In"
-      brandSubtitle="Narayana Engineering College, Nellore · Campus Welfare"
-      maxWidth="max-w-6xl"
-      headerRight={adminHeaderLink}
-    >
-      <div className="space-y-5">
-        <PortalTrustStrip serviceStatus={serviceStatus} />
-        <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-          <div className="flex flex-col gap-4 lg:col-span-5">
-            <LoginFormCard
-              regId={ctrl.regId}
-              passkey={ctrl.passkey}
-              fieldErrors={ctrl.fieldErrors}
-              serverError={ctrl.serverError}
-              infoMsg={ctrl.infoMsg}
-              submitting={ctrl.submitting}
-              onRegIdChange={ctrl.setRegId}
-              onPasskeyChange={ctrl.setPasskey}
-              onSubmit={ctrl.handleSubmit}
-              onClearError={() => ctrl.setServerError('')}
-              onClearInfo={() => ctrl.setInfoMsg('')}
-            />
-            <CampusRulesPanel />
-          </div>
+    <PublicShell title="Student Sign In" maxWidth="max-w-5xl" headerRight={adminHeaderLink}>
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        <div className={showSampleSwitcher ? 'flex flex-col gap-4 lg:col-span-5' : 'lg:col-span-7'}>
+          <LoginFormCard
+            regId={ctrl.regId}
+            passkey={ctrl.passkey}
+            fieldErrors={ctrl.fieldErrors}
+            serverError={ctrl.serverError}
+            infoMsg={ctrl.infoMsg}
+            submitting={ctrl.submitting}
+            onRegIdChange={ctrl.setRegId}
+            onPasskeyChange={ctrl.setPasskey}
+            onSubmit={ctrl.handleSubmit}
+            onClearError={() => ctrl.setServerError('')}
+            onClearInfo={() => ctrl.setInfoMsg('')}
+          />
+          {showSampleSwitcher && <CampusRulesPanel />}
+        </div>
+        {showSampleSwitcher ? (
           <DemoQuickSwitcher
             demoUsers={ctrl.demoUsers}
             genderTab={genderTab}
@@ -255,7 +232,11 @@ export function LoginScreen() {
             onQuickSwitch={ctrl.handleQuickSwitch}
             onResetDemo={ctrl.handleResetDemo}
           />
-        </div>
+        ) : (
+          <div className="lg:col-span-5">
+            <CampusRulesPanel />
+          </div>
+        )}
       </div>
     </PublicShell>
   );

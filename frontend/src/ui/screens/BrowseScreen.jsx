@@ -13,7 +13,7 @@ import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/EmptyState.jsx';
 import { ListingCard } from '../components/ListingCard.jsx';
-import { PortalTrustStrip } from '../components/PortalTrustStrip.jsx';
+import { PortalContextLine } from '../components/PortalContextLine.jsx';
 import { BrowseFilterBar } from './browse/BrowseFilterBar.jsx';
 
 /**
@@ -162,7 +162,7 @@ function renderPostAction(user) {
   return (
     <Link
       to="/sell"
-      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-navy bg-navy px-4 py-2 text-sm font-semibold text-white hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+      className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-ink bg-ink px-4 py-2 text-sm font-semibold text-card hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
     >
       <PlusCircle className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
       Sell / Donate Gear
@@ -204,7 +204,10 @@ export function BrowseScreen(props) {
 
   return (
     <AppShell title={shellMeta.title} subtitle={shellMeta.subtitle} actions={shellMeta.actions}>
-      <PortalTrustStrip user={user} />
+      <PortalContextLine
+        portal={user?.gender}
+        extra={defaultMode === 'Donate' ? '₹0 free donations only' : 'Open & locked listings'}
+      />
       <BrowseFilterBar
         mode={ctrl.mode}
         branch={ctrl.branch}

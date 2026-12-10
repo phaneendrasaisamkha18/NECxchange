@@ -38,7 +38,7 @@ function RosterLookupBadge(props) {
         <BadgeCheck className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
         <span>Roster Verified: {entry.regId}</span>
       </span>
-      <span className="font-mono text-xs font-medium">
+      <span className="text-xs font-semibold tabular-nums">
         {entry.gender} · {entry.year} Yr · {entry.branch} (Locked)
       </span>
     </div>
@@ -62,7 +62,7 @@ export function SignUpIdentityFields(props) {
           required
           maxLength={REG_ID_REQUIRED_LENGTH}
           placeholder="e.g. 24NEC0000591"
-          className="font-mono tracking-wide"
+          className="tracking-wide"
           value={form.regId}
           onChange={(event) => onRegIdChange(event.target.value)}
           helper={`Must match NEC Roster (${form.regId.length}/${REG_ID_REQUIRED_LENGTH})`}
@@ -75,7 +75,7 @@ export function SignUpIdentityFields(props) {
           inputMode="numeric"
           maxLength={PHONE_LENGTH}
           placeholder="9848012345"
-          className="font-mono"
+          className="tabular-nums"
           value={form.phone}
           onChange={(event) => onFieldChange('phone', normalizePhone(event.target.value))}
           helper={`${PHONE_LENGTH} digits (${form.phone.length}/${PHONE_LENGTH})`}
@@ -119,8 +119,8 @@ function RosterLockedGrid(props) {
   const { form, errors, onFieldChange } = props;
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5 font-mono text-xs font-medium uppercase tracking-wider text-slate">
-        <Lock className="h-3.5 w-3.5 text-navy" strokeWidth={1.75} aria-hidden="true" />
+      <div className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+        <Lock className="h-3.5 w-3.5 text-ink" strokeWidth={1.75} aria-hidden="true" />
         <span>Roster-Locked Fields (Auto-Filled from Reg&apos;d ID)</span>
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -209,7 +209,7 @@ export function SignUpCampusFields(props) {
         label="Hall Ticket No. (Optional)"
         placeholder="e.g. 23711A0501"
         minLength={HALL_TICKET_MIN_LENGTH}
-        className="font-mono tracking-wide"
+        className="tracking-wide"
         value={form.hallTicketNo}
         onChange={(event) => onFieldChange('hallTicketNo', normalizeHallTicket(event.target.value))}
         helper="If left blank now, you will be asked once when posting your first listing, then it locks."

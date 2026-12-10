@@ -156,6 +156,15 @@ export function getListingsApi(filters = {}, signal = undefined) {
 }
 
 /**
+ * Query unauthenticated public deployment flags (`/api/config/public`).
+ *
+ * @returns {Promise<object>} Public configuration flags envelope (`demoData`, `apiVersion`).
+ */
+export function getPublicConfigApi() {
+  return apiRequest('/config/public');
+}
+
+/**
  * Query Campus Gear & Shortage Advisor endpoint and project response compatibly.
  *
  * @param {{ query?: string }} [params={}] - Student query parameters.

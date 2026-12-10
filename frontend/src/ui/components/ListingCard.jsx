@@ -1,6 +1,6 @@
 /**
- * @file Accessible campus gear listing card with category tag, price, and FIFO queue summary.
- * @description Renders lazy-loaded 320x200 imagery with explicit dimensions to prevent layout shift.
+ * @file Accessible campus gear listing card with category tag, price, and request queue summary.
+ * @description Renders lazy-loaded 320x200 imagery with explicit dimensions and tabular numerals.
  * @module @necxchange/frontend/ui/components/ListingCard
  */
 
@@ -10,11 +10,6 @@ import { CARD_IMG_HEIGHT, CARD_IMG_WIDTH } from '../../lib/constants.js';
 import { formatCurrency, getCategoryLabel } from '../../lib/format.js';
 import { Badge } from './Badge.jsx';
 
-/**
- * Formats active FIFO queue text cleanly.
- * @param {number} count - Queue count value.
- * @returns {string} Queue copy string.
- */
 function formatQueueText(count) {
   if (!count) {
     return 'Queue open (#1 available)';
@@ -23,33 +18,22 @@ function formatQueueText(count) {
   return `${count} ${noun} waiting`;
 }
 
-/**
- * Computes listing card price copy and queue summary cleanly.
- * @param {object} listing - Listing data object.
- * @param {number} fallbackQueueCount - Explicit fallback queue count prop.
- * @returns {object} Pre-resolved display attributes for the listing card.
- */
 function buildCardMeta(listing, fallbackQueueCount) {
   const count = Number.isFinite(listing.queueCount) ? listing.queueCount : fallbackQueueCount;
   const isDonation = listing.mode === 'Donate' || Number(listing.price) === 0;
   return {
     priceLabel: isDonation ? '₹0 FREE' : formatCurrency(listing.price),
-    priceTone: isDonation ? 'text-emerald' : 'text-ink',
+    priceTone: isDonation ? 'text-accent-text' : 'text-ink',
     showOriginalPrice: !isDonation && listing.originalPrice > 0,
     queueText: formatQueueText(count),
     showStatusBadge: listing.status !== 'Available',
   };
 }
 
-/**
- * Renders the top media box with overlaid mode/status badges.
- * @param {object} props - Listing record and badge visibility flag.
- * @returns {JSX.Element} Media header element.
- */
 function ListingCardMedia(props) {
   const { listing, showStatusBadge } = props;
   return (
-    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-hairline bg-paper">
+    <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border bg-canvas">
       <img
         src={listing.photoDataUrl}
         alt={listing.itemName}
@@ -66,31 +50,24 @@ function ListingCardMedia(props) {
   );
 }
 
-/**
- * Renders the card price, queue counter, and view call-to-action footer.
- * @param {object} props - Listing record and resolved card metadata.
- * @returns {JSX.Element} Card footer element.
- */
 function ListingCardFooter(props) {
-  const { listing, meta } = props;
+  const { meta } = props;
   return (
-    <div className="space-y-2 border-t border-hairline pt-2.5">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className={`font-mono text-lg font-bold tabular-nums ${meta.priceTone}`}>
-          {meta.priceLabel}
-        </span>
+    <div className="space-y-2 border-t border-border pt-2.5">
+      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+        <span className={`text-lg font-bold ${meta.priceTone}`}>{meta.priceLabel}</span>
         {meta.showOriginalPrice && (
-          <span className="font-mono text-xs tabular-nums text-slate-muted line-through">
-            {formatCurrency(listing.originalPrice)}
+          <span className="text-xs text-muted line-through">
+            {formatCurrency(props.listing.originalPrice)}
           </span>
         )}
       </div>
-      <div className="flex items-center justify-between gap-2 text-xs text-slate">
-        <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
-          <Users className="h-3.5 w-3.5 text-navy" strokeWidth={1.75} aria-hidden="true" />
+      <div className="flex items-center justify-between gap-2 text-xs text-ink-soft">
+        <span className="inline-flex items-center gap-1.5 tabular-nums">
+          <Users className="h-3.5 w-3.5 text-ink" strokeWidth={1.75} aria-hidden="true" />
           <span>{meta.queueText}</span>
         </span>
-        <span className="inline-flex items-center gap-0.5 font-semibold text-navy group-hover:text-teal">
+        <span className="inline-flex items-center gap-0.5 font-semibold text-accent-text">
           View
           <ArrowUpRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
         </span>
@@ -101,6 +78,7 @@ function ListingCardFooter(props) {
 
 /**
  * Renders an interactive campus marketplace listing card linking to item details.
+ *
  * @param {object} props - Listing record and optional active queue count.
  * @returns {JSX.Element} Clickable listing card element.
  */
@@ -112,24 +90,26 @@ export function ListingCard(props) {
     <Link
       to={`/item/${listing.id}`}
       data-testid={`listing-card-${listing.id}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-hairline bg-white shadow-sm transition-colors hover:border-navy focus:outline-none focus-visible:ring-2 focus-visible:ring-teal"
+      className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-colors hover:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
     >
       <ListingCardMedia listing={listing} showStatusBadge={meta.showStatusBadge} />
       <div className="flex flex-1 flex-col justify-between gap-3 p-4">
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-xs font-medium uppercase tracking-wider text-teal">
+          <div className="flex items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-accent-text">
               {getCategoryLabel(listing.category)}
             </span>
-            <span className="font-mono text-xs text-slate">
+            <span className="tabular-nums text-ink-soft">
               {listing.sellerBranch} · {listing.sellerYear} Yr
             </span>
           </div>
-          <h3 className="line-clamp-2 font-serif text-lg font-semibold leading-snug text-ink group-hover:text-teal">
+          <h3 className="line-clamp-2 font-display text-lg font-semibold leading-snug text-ink group-hover:text-accent-text">
             {listing.itemName}
           </h3>
           {listing.advisorReason && (
-            <p className="line-clamp-1 text-xs font-medium text-navy">{listing.advisorReason}</p>
+            <p className="line-clamp-1 text-xs font-medium text-ink-soft">
+              {listing.advisorReason}
+            </p>
           )}
         </div>
         <ListingCardFooter listing={listing} meta={meta} />

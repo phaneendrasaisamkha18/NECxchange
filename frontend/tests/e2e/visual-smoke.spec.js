@@ -53,19 +53,19 @@ test.describe('Visual & Accessibility Smoke Check (390px and 1280px)', () => {
       // 3. Hub /hub (sign in via demo user)
       await page.getByRole('button', { name: /Karthik Reddy/i }).click();
       await page.waitForURL('**/hub');
-      await page.waitForSelector('h1:has-text("Welcome, Karthik Reddy")');
+      await page.waitForSelector('h1:has-text("Karthik Reddy")');
       await assertZeroContrastViolations(page, `hub-${vp.name}`);
       await page.screenshot({
         path: path.join(screenshotsDir, `hub-${vp.name}.png`),
         fullPage: true,
       });
 
-      // 4. Admin /admin (unlock with demo PIN 2026)
+      // 4. Admin /admin
       await page.goto('/admin');
       const pinField = page.locator('#admin-pin');
       if (await pinField.isVisible()) {
-        await pinField.fill('2026');
-        await page.getByRole('button', { name: /Unlock Governance Dashboard/i }).click();
+        await pinField.fill(process.env.E2E_ADMIN_PIN || 'test-faculty-9481');
+        await page.getByRole('button', { name: /Unlock Faculty Portal/i }).click();
       }
       await page.waitForSelector('h1:has-text("Governance Overview & Audit Log")');
       await assertZeroContrastViolations(page, `admin-${vp.name}`);

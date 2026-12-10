@@ -52,7 +52,7 @@ describe('NECxchange Feature Requirements: Sell Auto-Tagging, Advisor Shortages 
     expect(screen.getByText(/Pass It On \(\/sell\)/i)).toBeTruthy();
   });
 
-  it('HubScreen renders Estimated Money Saved and Reused by Category breakdown', async () => {
+  it('HubScreen renders Estimated Saved across NEC Nellore and category chips', async () => {
     render(
       <MemoryRouter initialEntries={['/hub']}>
         <AppProvider>
@@ -62,8 +62,8 @@ describe('NECxchange Feature Requirements: Sell Auto-Tagging, Advisor Shortages 
     );
 
     await waitFor(() => {
-      expect(screen.getByText(/Estimated Money Saved/i)).toBeTruthy();
+      expect(screen.getByText(/Estimated Saved across NEC Nellore/i)).toBeTruthy();
     });
-    expect(screen.getByText(/Reused by Category/i)).toBeTruthy();
+    expect(screen.getAllByText(/reused/i).length).toBeGreaterThan(0);
   });
 });

@@ -4,11 +4,11 @@
 
 @layer base {
   html {
-    font-family: 'IBM Plex Sans', system-ui, sans-serif;
+    font-family: 'Inter', system-ui, sans-serif;
     font-size: 16px;
-    line-height: 26px;
+    line-height: 24px;
     color: theme('colors.ink');
-    background-color: theme('colors.vellum');
+    background-color: theme('colors.canvas');
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -17,7 +17,7 @@
   body {
     margin: 0;
     min-height: 100vh;
-    background-color: theme('colors.vellum');
+    background-color: theme('colors.canvas');
     color: theme('colors.ink');
     position: relative;
   }
@@ -30,17 +30,16 @@
   h1,
   h2,
   h3 {
-    letter-spacing: -0.01em;
+    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    letter-spacing: -0.02em;
     color: theme('colors.ink');
   }
 
-  .font-mono,
-  code,
-  pre {
-    font-variant-numeric: tabular-nums slashed-zero;
-    font-feature-settings:
-      'zero' 1,
-      'tnum' 1;
+  .tabular-nums,
+  td,
+  th,
+  input[type='number'] {
+    font-variant-numeric: tabular-nums;
   }
 
   button,
@@ -55,33 +54,29 @@
 }
 
 .card-surface {
-  background-color: theme('colors.white');
-  border: 1px solid theme('colors.hairline');
-  border-radius: 8px;
+  background-color: theme('colors.card');
+  border: 1px solid theme('colors.border');
+  border-radius: 10px;
   box-shadow: theme('boxShadow.card');
 }
 
 .card-paper,
 .card-stone {
-  background-color: theme('colors.paper');
-  border: 1px solid theme('colors.hairline');
-  border-radius: 8px;
+  background-color: theme('colors.canvas');
+  border: 1px solid theme('colors.border');
+  border-radius: 10px;
 }
 
 .card-interactive {
-  background-color: theme('colors.white');
-  border: 1px solid theme('colors.hairline');
-  border-radius: 8px;
+  background-color: theme('colors.card');
+  border: 1px solid theme('colors.border');
+  border-radius: 10px;
   box-shadow: theme('boxShadow.card');
 }
 
 .card-interactive:hover {
-  border-color: theme('colors.teal');
+  border-color: theme('colors.accent-fill');
   box-shadow: theme('boxShadow.card-hover');
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
 }
 
 @media print {

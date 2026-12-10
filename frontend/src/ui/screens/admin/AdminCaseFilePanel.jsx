@@ -6,92 +6,17 @@
 
 import { ArrowLeft, Ban, CheckCircle2, FileText, FolderOpen } from 'lucide-react';
 import { REPORT_TEXTAREA_ROWS } from '../../../lib/constants.js';
-import { formatCurrency, formatDateTime } from '../../../lib/format.js';
+import { formatDateTime } from '../../../lib/format.js';
 import { Badge } from '../../components/Badge.jsx';
 import { Button } from '../../components/Button.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../../components/EmptyState.jsx';
 import { TextAreaInput } from '../../components/FormField.jsx';
-import { CaseSummaryBanner, CaseTimelineBox, CaseUrgencyBox } from './AdminCaseSections.jsx';
-
-/**
- * Formats single party inspection label cleanly.
- * @param {object | undefined} side - Inspection party record.
- * @returns {string} Status copy.
- */
-function inspectionLabel(side) {
-  return side && side.confirmedAt ? 'Confirmed' : 'Pending';
-}
-
-/**
- * Formats frozen snapshot price and inspection labels cleanly outside render.
- * @param {object} snapshot - Frozen evidence object captured when report was filed.
- * @returns {object} Display labels for snapshot summary.
- */
-function buildSnapshotMeta(snapshot) {
-  return {
-    priceLabel: snapshot.mode === 'Donate' ? 'Free (Rs. 0)' : formatCurrency(snapshot.price),
-    sellerOk: inspectionLabel(snapshot.inspection?.seller),
-    buyerOk: inspectionLabel(snapshot.inspection?.buyer),
-    lockedBuyer: snapshot.lockedBuyerRegId || 'None',
-  };
-}
-
-/**
- * Renders frozen evidence snapshot captured at the exact moment a report was filed.
- * @param {object} props - Optional frozen snapshot object.
- * @returns {JSX.Element} Evidence card section.
- */
-function CaseFrozenEvidenceSection(props) {
-  const { snapshot } = props;
-  if (!snapshot) {
-    return (
-      <section className="card-surface space-y-3 border-t-[3px] border-t-navy p-5">
-        <h3 className="font-serif text-lg font-semibold text-ink">Evidence Frozen at Filing</h3>
-        <p className="text-sm text-slate">No frozen snapshot captured for this report.</p>
-      </section>
-    );
-  }
-  const meta = buildSnapshotMeta(snapshot);
-
-  return (
-    <section className="card-surface space-y-3 border-t-[3px] border-t-navy p-5">
-      <div className="flex items-center justify-between gap-2">
-        <h3 className="font-serif text-lg font-semibold text-ink">Evidence Frozen at Filing</h3>
-        {snapshot.capturedAt && (
-          <span className="font-mono text-xs tabular-nums text-slate">
-            {formatDateTime(snapshot.capturedAt)}
-          </span>
-        )}
-      </div>
-      <div className="card-stone space-y-1.5 p-3 text-sm tabular-nums">
-        <div className="flex justify-between gap-2">
-          <span className="text-slate">Listing Status</span>
-          <span className="font-mono font-medium text-ink">
-            {snapshot.listingStatus} ({snapshot.mode})
-          </span>
-        </div>
-        <div className="flex justify-between gap-2">
-          <span className="text-slate">Price / Spot</span>
-          <span className="font-mono font-medium text-ink">
-            {meta.priceLabel} · {snapshot.meetUpSpot}
-          </span>
-        </div>
-        <div className="flex justify-between gap-2">
-          <span className="text-slate">Seller / Locked Buyer</span>
-          <span className="font-mono font-medium text-ink">
-            {snapshot.sellerRegId} / {meta.lockedBuyer}
-          </span>
-        </div>
-        <div className="flex justify-between gap-2">
-          <span className="text-slate">Inspections</span>
-          <span className="font-mono text-xs text-ink">
-            Seller: {meta.sellerOk} · Buyer: {meta.buyerOk}
-          </span>
-        </div>
-      </div>
-    </section>
-  );
-}
+import {
+  CaseFrozenEvidenceSection,
+  CaseSummaryBanner,
+  CaseTimelineBox,
+  CaseUrgencyBox,
+} from './AdminCaseSections.jsx';
 
 function OpenCaseDecisionForm(props) {
   const {
@@ -149,18 +74,13 @@ function OpenCaseDecisionForm(props) {
   );
 }
 
-/**
- * Renders Faculty decision form enforcing mandatory written notes for Resolve and Suspend.
- * @param {object} props - Report object, suspension flag, note state/error, busy flag, callbacks.
- * @returns {JSX.Element} Decision panel container.
- */
 function CaseDecisionSection(props) {
   const { report } = props;
   return (
-    <section className="card-surface space-y-3 border-t-[3px] border-t-navy p-5">
+    <section className="card-surface space-y-3 border-t-[3px] border-t-ink p-5">
       <div className="flex items-center gap-2">
-        <FileText className="h-4 w-4 text-navy" strokeWidth={1.75} aria-hidden="true" />
-        <h3 className="font-serif text-lg font-semibold text-ink">
+        <FileText className="h-4 w-4 text-ink" strokeWidth={1.75} aria-hidden="true" />
+        <h3 className="font-display text-lg font-semibold text-ink">
           Faculty Decision &amp; Mandatory Note
         </h3>
       </div>
@@ -168,8 +88,8 @@ function CaseDecisionSection(props) {
         <OpenCaseDecisionForm {...props} />
       ) : (
         <div className="card-stone space-y-1.5 p-3.5 text-sm">
-          <div className="font-mono text-xs font-medium uppercase text-emerald">
-            RESOLVED BY {report.resolvedBy || 'FACULTY ADMIN'} · {formatDateTime(report.resolvedAt)}
+          <div className="text-xs font-semibold text-accent-text">
+            Resolved by {report.resolvedBy || 'Faculty Admin'} · {formatDateTime(report.resolvedAt)}
           </div>
           <p className="text-ink">{report.resolutionNote || 'Resolved by Faculty Admin.'}</p>
         </div>
@@ -178,11 +98,6 @@ function CaseDecisionSection(props) {
   );
 }
 
-/**
- * Renders the 2-column case details body with prior records, evidence snapshot, and decision form.
- * @param {object} props - Loaded case data bundle, suspension flag, and decision props.
- * @returns {JSX.Element} Two-column case workspace.
- */
 function LoadedCaseContent(props) {
   const {
     caseData,
@@ -195,7 +110,6 @@ function LoadedCaseContent(props) {
     onSuspend,
   } = props;
   const { report, reportedUser, timeline, priorReports, priorFlags } = caseData;
-
   return (
     <>
       <CaseSummaryBanner report={report} reportedUser={reportedUser} isSuspended={isSuspended} />
@@ -204,16 +118,16 @@ function LoadedCaseContent(props) {
           <CaseUrgencyBox report={report} />
           <CaseTimelineBox timeline={timeline} />
           <section className="card-surface space-y-2.5 p-5">
-            <h3 className="font-serif text-lg font-semibold text-ink">
+            <h3 className="font-display text-lg font-semibold text-ink">
               Prior History ({priorReports.length} reports, {priorFlags.length} OTP flags)
             </h3>
             {priorReports.length === 0 && priorFlags.length === 0 ? (
-              <p className="text-sm text-slate">No earlier conduct reports or flags recorded.</p>
+              <p className="text-sm text-ink-soft">No earlier conduct reports or flags recorded.</p>
             ) : (
               priorReports.map((pr) => (
                 <div key={pr.id} className="card-stone p-3 text-sm">
                   <div className="font-semibold text-ink">{pr.reason}</div>
-                  <p className="text-slate">{pr.details}</p>
+                  <p className="text-ink-soft">{pr.details}</p>
                 </div>
               ))
             )}
@@ -239,6 +153,7 @@ function LoadedCaseContent(props) {
 
 /**
  * Renders full Faculty Case File screen body with prior flags/reports, frozen evidence, and actions.
+ *
  * @param {object} props - Loading/error state, case bundle, note state/handlers, and navigation callbacks.
  * @returns {JSX.Element} Complete case file view.
  */
@@ -264,14 +179,13 @@ export function CaseFilePanel(props) {
 
   const { report } = caseData;
   const isSuspended = Boolean(report.reportedUserSuspendedUntil);
-
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+          className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent-text hover:underline"
         >
           <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
           Back to Safety Reports

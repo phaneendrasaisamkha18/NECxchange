@@ -19,30 +19,13 @@ import { SellerHandoverCard } from './item/ItemSellerPanel.jsx';
 import { ItemShowcaseCard } from './item/ItemShowcaseCard.jsx';
 import { useItemActions, useItemFetchState } from './item/useItemController.js';
 
-/**
- * Evaluates whether a single inspection side has all three checks confirmed.
- * @param {object | null | undefined} side - Party inspection record.
- * @returns {boolean} True when confirmed with all 3 checkboxes.
- */
-function hasPartyThreeTicks(side) {
-  return Boolean(side && side.confirmedAt && side.matchesPhoto && side.working && side.noDamage);
+function isBuyerInspectionDone(inspection) {
+  const buyer = inspection?.buyer;
+  return Boolean(
+    buyer && buyer.confirmedAt && buyer.matchesPhoto && buyer.working && buyer.noDamage
+  );
 }
 
-/**
- * Evaluates whether both seller and buyer confirmed all 3 inspection checklist criteria.
- * @param {object | null | undefined} inspection - Listing inspection record.
- * @returns {boolean} True when both confirmations are recorded.
- */
-function isBothConfirmed(inspection) {
-  const safe = inspection || {};
-  return hasPartyThreeTicks(safe.seller) && hasPartyThreeTicks(safe.buyer);
-}
-
-/**
- * Renders top breadcrumb and Need help / Report Issue action buttons.
- * @param {object} props - Participant flags, alreadyReported flag, busy flag, and callbacks.
- * @returns {JSX.Element} Header actions bar.
- */
 function ItemTopBar(props) {
   const {
     isLockedParticipant,
@@ -56,7 +39,7 @@ function ItemTopBar(props) {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <Link
         to="/browse"
-        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-teal hover:underline"
+        className="inline-flex min-h-[44px] items-center gap-1.5 text-sm font-semibold text-accent-text hover:underline"
       >
         <ArrowLeft className="h-4 w-4" strokeWidth={1.75} aria-hidden="true" />
         Back to Marketplace
@@ -75,18 +58,13 @@ function ItemTopBar(props) {
           </Button>
         )}
         {alreadyReported && (
-          <span className="font-mono text-xs font-medium text-slate">REPORT LOGGED</span>
+          <span className="text-xs font-semibold text-ink-soft">Report logged</span>
         )}
       </div>
     </div>
   );
 }
 
-/**
- * Renders Buyer or Seller role panel based on ownership cleanly inside sidebar.
- * @param {object} props - Role flag, listing, queue, user, core controller, and action handlers.
- * @returns {JSX.Element} Role action card.
- */
 function ItemRoleActionColumn(props) {
   const { id, isSeller, isLockedBuyer, listing, queue, user, core, actions } = props;
   if (!isSeller) {
@@ -118,7 +96,7 @@ function ItemRoleActionColumn(props) {
       firstPending={queue.find((row) => row.status === 'pending')}
       lockedEntry={queue.find((row) => row.status === 'locked')}
       nextUpAfterLocked={queue.find((row) => row.status === 'pending')}
-      bothInspected={isBothConfirmed(listing.inspection)}
+      buyerInspected={isBuyerInspectionDone(listing.inspection)}
       otpInput={actions.otpInput}
       actionBusy={core.actionBusy}
       onOtpChange={actions.setOtpInput}
@@ -135,7 +113,6 @@ function ItemRoleActionColumn(props) {
         );
         actions.setOtpInput('');
       }}
-      onSubmitInspection={actions.handleInspect}
       onSendOtp={() =>
         core.runAction(() => services.sendOtp(user.id, { listingId: id }), '4-digit OTP sent.')
       }
@@ -144,15 +121,10 @@ function ItemRoleActionColumn(props) {
   );
 }
 
-/**
- * Renders loaded item details, OTP banner, handover sidebar controls, and queue panel cleanly.
- * @param {object} props - Listing, queue, user, core controller, and action handlers.
- * @returns {JSX.Element} Item detail workspace body.
- */
 function ItemDetailBody(props) {
   const { id, user, core, actions } = props;
   if (core.loading) {
-    return <LoadingState message="Loading listing and FIFO queue..." />;
+    return <LoadingState message="Loading listing and queue details..." />;
   }
   if (core.error) {
     return <ErrorState message={core.error} onRetry={core.reloadNow} />;
@@ -193,7 +165,8 @@ function ItemDetailBody(props) {
 }
 
 /**
- * Item Detail Screen rendering showcase card, buyer/seller handover controls, FIFO queue, and report modal.
+ * Item Detail Screen rendering showcase card, buyer/seller handover controls, queue, and report modal.
+ *
  * @returns {JSX.Element} Complete listing detail view.
  */
 export function ItemDetailScreen() {

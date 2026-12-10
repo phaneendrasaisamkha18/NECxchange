@@ -27,6 +27,7 @@ export const requestOtpForReset = facade.requestOtpForReset;
 export const verifyResetOtp = facade.verifyResetOtp;
 export const resetPasskey = facade.resetPasskey;
 export const getDemoUsers = facade.getDemoUsers;
+export const getPublicConfig = facade.getPublicConfig;
 export const quickSwitchUser = facade.quickSwitchUser;
 export const verifyAdminPin = facade.verifyAdminPin;
 export const getAdminSession = facade.getAdminSession;

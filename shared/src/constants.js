@@ -109,9 +109,9 @@ export const REPORT_REASONS = Object.freeze([
 ]);
 
 export const INSPECTION_CHECKS = Object.freeze([
-  { id: 'matchesPhoto', label: 'Matches photo' },
-  { id: 'working', label: 'Working' },
-  { id: 'noDamage', label: 'No damage' },
+  { id: 'matchesPhoto', label: 'Matches the listing' },
+  { id: 'working', label: 'Parts and accessories complete' },
+  { id: 'noDamage', label: 'Physical condition acceptable' },
 ]);
 
 export const HIGH_URGENCY_KEYWORDS = Object.freeze([
@@ -150,8 +150,6 @@ export const MEDIUM_URGENCY_KEYWORDS = Object.freeze([
   'wrong item',
   'mismatch',
 ]);
-
-export const ADMIN_DEMO_PIN = '2026';
 
 export const MAX_ACTIVE_REQUESTS = 2;
 export const OTP_EXPIRY_MS = 600000;
