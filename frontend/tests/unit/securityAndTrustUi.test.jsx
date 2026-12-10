@@ -300,4 +300,48 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
     expect(revokeObjUrlSpy).toHaveBeenCalledWith('blob:https://necxchange.vercel.app/mock-img-1');
     writeApiToken(null);
   });
+
+  it('Q1: coalesces concurrent GETs and retries 503 idempotent POST with exponential backoff under fake timers', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://necxchange-api.onrender.com');
+    vi.resetModules();
+
+    let calls = 0;
+    const fetchMock = vi.fn().mockImplementation(async (_url, init) => {
+      calls += 1;
+      if (init?.method === 'POST' && calls < 3) {
+        return { ok: false, status: 503, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, data: { items: ['a'], created: true }, error: null }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers();
+
+    const httpClient = await import('../../src/services/api/httpClient');
+    const [r1, r2] = await Promise.all([
+      httpClient.apiRequest('/listings'),
+      httpClient.apiRequest('/listings'),
+    ]);
+    expect(r1.ok).toBe(true);
+    expect(r2.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    calls = 0;
+    const postPromise = httpClient.apiRequest('/listings', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': '22222222-2222-4222-8222-222222222222' },
+      body: { itemName: 'Lab Coat' },
+    });
+    await vi.advanceTimersByTimeAsync(5000);
+    const postOut = await postPromise;
+    expect(postOut.ok).toBe(true);
+    expect(calls).toBe(3);
+
+    const { StatCard } = await import('../../src/ui/components/StatCard');
+    render(<StatCard label="Items Reused" value="14" />);
+    expect(screen.getByText('Items Reused')).toBeTruthy();
+  });
 });
