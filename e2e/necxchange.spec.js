@@ -198,8 +198,8 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await resetAppSession(page);
     await page.getByRole('button', { name: /Karthik Reddy/i }).click();
     await page.waitForURL('**/hub');
-    await expect(page.getByText(/Demo mode \(this device only\)/i)).toBeVisible();
-    await expect(page.getByText('ID: ****0501')).toBeVisible();
+    await expect(page.getByText(/Verified NEC student session/i)).toBeVisible();
+    await expect(page.getByText(/\*\*\*\*0501/).first()).toBeVisible();
 
     for (const route of ['/hub', '/browse', '/sell', '/assistant', '/history']) {
       await assertCleanAxeAndViewport(page, route);
@@ -212,12 +212,12 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await page.goto('/browse');
     await saveResponsiveShot(page, 'browse-desktop-1280', VIEWPORT_DESKTOP_SHOT);
     await saveResponsiveShot(page, 'browse-mobile-390', VIEWPORT_MOBILE_SHOT);
+    await logoutToLogin(page);
+    await expect(page).toHaveURL(/\/login$/);
 
     await page.goto('/admin');
     await unlockAdminConsole(page);
     await assertCleanAxeAndViewport(page, '/admin');
     await saveResponsiveShot(page, 'admin-desktop-1280', VIEWPORT_DESKTOP_SHOT);
-    await logoutToLogin(page);
-    await expect(page).toHaveURL(/\/login$/);
   });
 });
