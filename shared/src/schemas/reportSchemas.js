@@ -1,12 +1,10 @@
 /**
- * @file Strict Zod governance, moderation, assistant, and route-parameter schemas.
- * @description Kept modular alongside `@necxchange/shared/schemas` to maintain small focused schema modules.
- * @module @necxchange/shared/paramSchemas
+ * @file Strict Zod schemas for reports, emergency escalations, faculty actions, advisor/history queries, and route params.
+ * @description Enforces allow-listed enum values, strict keys, and safe ID formats across governance routes.
+ * @module @necxchange/shared/schemas/reportSchemas
  */
 
 import { z } from 'zod';
-
-z.config({ jitless: true });
 import {
   ACADEMIC_YEARS,
   BRANCHES,
@@ -25,8 +23,10 @@ import {
   REPORT_REASONS,
   REPORT_STATUSES,
   REPORT_URGENCY_LEVELS,
-} from './constants.js';
-import { normalizeRegId } from './format.js';
+} from '../constants.js';
+import { normalizeRegId } from '../format.js';
+
+z.config({ jitless: true });
 
 /**
  * Wrap an optional Zod schema so empty or whitespace-only strings preprocess to `undefined`.
@@ -41,7 +41,7 @@ export function optionalNonEmpty(schema) {
   );
 }
 
-const strictEntityId = z
+export const strictEntityId = z
   .string()
   .trim()
   .regex(ENTITY_ID_PATTERN, 'Invalid entity identifier format.');

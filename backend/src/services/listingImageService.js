@@ -203,7 +203,7 @@ function isListingStatusAllowed(itemStatus, requestedStatus) {
  * @param {object} filters - Normalized query filter criteria.
  * @returns {boolean} True when listing matches all criteria.
  */
-export function matchesListingFilters(item, filters) {
+function matchesListingFilters(item, filters) {
   if (!isListingStatusAllowed(item.status, filters.status)) {
     return false;
   }
