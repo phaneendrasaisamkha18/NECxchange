@@ -229,29 +229,29 @@ describe('MongoDB repository adapter & seamless JSON fallback', () => {
         return [plan.stage, ...nested];
       };
 
+      const assertUsesIndexScan = (stages) => {
+        expect(stages.some((stage) => stage.includes('IXSCAN'))).toBe(true);
+        expect(stages).not.toContain('COLLSCAN');
+      };
+
       const listExplain = await db
         .collection('listings')
         .find({ sellerGender: 'Male', status: 'Available', category: 'drafter' })
         .sort({ createdAt: -1 })
         .explain('executionStats');
-      const listStages = collectStages(listExplain.queryPlanner.winningPlan);
-      expect(listStages).toContain('IXSCAN');
-      expect(listStages).not.toContain('COLLSCAN');
+      assertUsesIndexScan(collectStages(listExplain.queryPlanner.winningPlan));
 
       const reqExplain = await db
         .collection('requests')
         .find({ buyerId: 'usr_m_buyer1', status: 'locked' })
         .explain('executionStats');
-      const reqStages = collectStages(reqExplain.queryPlanner.winningPlan);
-      expect(reqStages).toContain('IXSCAN');
-      expect(reqStages).not.toContain('COLLSCAN');
+      assertUsesIndexScan(collectStages(reqExplain.queryPlanner.winningPlan));
 
       const userExplain = await db
         .collection('users')
         .find({ regId: '22NEC0000501' })
         .explain('executionStats');
-      const userStages = collectStages(userExplain.queryPlanner.winningPlan);
-      expect(userStages).toContain('IXSCAN');
+      assertUsesIndexScan(collectStages(userExplain.queryPlanner.winningPlan));
 
       const parallelClaims = await Promise.all(
         Array.from({ length: 20 }, () => atomicClaimBuyerSlotMongo(db, 'usr_atomic_test', 2))
