@@ -34,7 +34,7 @@ import { createListingService } from './services/listingService.js';
 import { createQueueService } from './services/queueService.js';
 import { createReportService } from './services/reportService.js';
 import { createClock } from './utils/clock.js';
-import { ForbiddenError, NotFoundError } from './utils/errors.js';
+import { AuthError, ForbiddenError, NotFoundError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
 
 const OPTIONS_SUCCESS_STATUS = 204;
@@ -91,9 +91,12 @@ function createRouteControllers(deps) {
     queueService: createQueueService({ repo, clock, sweeper }),
     adminGuard,
   });
-  const resetSeedFn = () => {
+  const resetSeedFn = (req) => {
     if (!env.DEMO_ENDPOINTS_ENABLED) {
       throw new NotFoundError('Demo reset endpoint is disabled.');
+    }
+    if (!adminGuard.hasValidAdminToken(req)) {
+      throw new AuthError('Valid faculty admin token required to reset demo data.');
     }
     return repo.resetToSeed();
   };

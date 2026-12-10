@@ -122,6 +122,11 @@ const USER_SPECS = [
 ];
 
 /**
+ * Immutable set of seeded demo account IDs permitted in quick-switch workflows.
+ */
+export const DEMO_USER_IDS = Object.freeze(new Set(USER_SPECS.map((spec) => spec.id)));
+
+/**
  * Build the 8 seeded student demo records across Male and Female portals.
  *
  * @param {string} defaultHash - Precomputed passkey hash.

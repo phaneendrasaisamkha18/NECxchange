@@ -17,7 +17,21 @@ export const OTP_STRIKE_MAX = 3;
 export const SCREENSHOT_DIR = path.resolve(process.cwd(), 'docs', 'screenshots');
 
 export async function resetAppSession(page) {
-  await page.goto('/login?reset=1');
+  const apiUrl = 'http://127.0.0.1:4174/api';
+  const pin = process.env.E2E_ADMIN_PIN || 'test-faculty-9481';
+  const unlockRes = await page.request.post(`${apiUrl}/admin/unlock`, { data: { pin } });
+  const unlockBody = await unlockRes.json();
+  const adminToken = unlockBody?.data?.adminToken || '';
+  await page.request.post(`${apiUrl}/demo/reset`, {
+    headers: { 'x-admin-token': adminToken },
+    data: {},
+  });
+  await page.goto('/login');
+  await page.evaluate(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+  await page.reload();
   await page.waitForSelector('h1:has-text("Student Sign In")');
 }
 

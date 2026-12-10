@@ -4,6 +4,7 @@
  * @module @necxchange/backend/services/authService
  */
 
+import { DEMO_USER_IDS } from '@necxchange/shared';
 import bcrypt from 'bcryptjs';
 import { PROD_BCRYPT_ROUNDS, TEST_BCRYPT_ROUNDS } from '../config/constants.js';
 import {
@@ -146,12 +147,16 @@ function performGetDemoUsers(deps) {
   if (!deps.env.DEMO_ENDPOINTS_ENABLED) {
     throw new NotFoundError('Demo endpoint is disabled.');
   }
-  return { users: deps.repo.snapshot().state.users.map(sanitizeUser) };
+  const seededOnly = deps.repo.snapshot().state.users.filter((item) => DEMO_USER_IDS.has(item.id));
+  return { users: seededOnly.map(sanitizeUser) };
 }
 
 function performSwitchDemo(deps, userId) {
   if (!deps.env.DEMO_ENDPOINTS_ENABLED) {
     throw new NotFoundError('Demo quick-switch is disabled.');
+  }
+  if (!DEMO_USER_IDS.has(userId)) {
+    throw new ForbiddenError('Demo quick-switch is restricted to seeded demo accounts.');
   }
   const user = deps.repo.snapshot().indexes.usersById.get(userId);
   if (!user) {

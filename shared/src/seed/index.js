@@ -6,6 +6,9 @@
 
 import { buildSeedGovernanceData } from './seedGovAndQueues.js';
 import { buildSeedUsersAndListings } from './seedUsersAndListings.js';
+import { DEMO_USER_IDS } from './seedUsersData.js';
+
+export { DEMO_USER_IDS };
 
 /**
  * Assemble complete initial NECxchange campus seed collections.

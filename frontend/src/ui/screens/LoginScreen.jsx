@@ -157,6 +157,8 @@ function useLoginController() {
     const res = await resetDemoData();
     if (res.ok) {
       setInfoMsg('Sample NEC users, listings, queues, OTPs, and reports restored.');
+    } else {
+      setServerError(res.error || 'Admin token required to reset demo data.');
     }
   };
 

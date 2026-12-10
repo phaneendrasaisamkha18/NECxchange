@@ -103,6 +103,7 @@ export function createAdminGuard(deps) {
         expiresIn: JWT_ADMIN_TTL,
       }),
     isAdminRequest: (req) => checkAdminCredentials(req, deps),
+    hasValidAdminToken: (req) => hasValidAdminJwt(req?.headers?.['x-admin-token'], deps),
     revokeAdminRequest: (req) => revokeAdminJwtEntry(req, deps),
     requireAdmin(req, _res, next) {
       if (!checkAdminCredentials(req, deps)) {

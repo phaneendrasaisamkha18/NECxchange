@@ -434,4 +434,70 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
     expect(Number(throttled.headers['retry-after'])).toBeGreaterThanOrEqual(1);
     expect(throttled.body.code).toBe('ERR_RATE_LIMIT');
   });
+
+  it('S3: locks down /api/demo/reset (404 off, 401 without adminToken) and restricts /api/auth/demo-switch to seeded accounts only', async () => {
+    const prodDefaultsBundle = await createApp({
+      rawEnv: {
+        NODE_ENV: 'production',
+        DATA_DIR: ':memory:',
+        ADMIN_PIN: 'NEC_Prod9842',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+      },
+      silentLogger: true,
+      startSweeper: false,
+    });
+    apps.push(prodDefaultsBundle);
+
+    const [prodUsers, prodSwitch, prodReset] = await Promise.all([
+      request(prodDefaultsBundle.app).get('/api/auth/demo-users'),
+      request(prodDefaultsBundle.app)
+        .post('/api/auth/demo-switch')
+        .send({ userId: 'usr_m_seller' }),
+      request(prodDefaultsBundle.app).post('/api/demo/reset').send({}),
+    ]);
+    expect(prodUsers.status).toBe(404);
+    expect(prodSwitch.status).toBe(404);
+    expect(prodReset.status).toBe(404);
+
+    const { app } = await spawnTestApp();
+    const unauthReset = await request(app).post('/api/demo/reset').send({});
+    expect(unauthReset.status).toBe(401);
+
+    const pinOnlyReset = await request(app)
+      .post('/api/demo/reset')
+      .set('x-admin-pin', ADMIN_PIN)
+      .send({});
+    expect(pinOnlyReset.status).toBe(401);
+
+    const unlockRes = await request(app).post('/api/admin/unlock').send({ pin: ADMIN_PIN });
+    const adminToken = unlockRes.body.data.adminToken;
+
+    const realSignup = await request(app).post('/api/auth/signup').send({
+      regId: '23NEC0000601',
+      phone: '9848091009',
+      fullName: 'Real Student Test',
+      passkey: 'nec123',
+      block: 'A-Block',
+      classNo: '201',
+      section: 'A',
+      hallTicketNo: '23711A0199',
+    });
+    expect(realSignup.status).toBe(201);
+    const realId = realSignup.body.data.user.id;
+
+    const switchReal = await request(app).post('/api/auth/demo-switch').send({ userId: realId });
+    expect(switchReal.status).toBe(403);
+
+    const switchDemo = await request(app)
+      .post('/api/auth/demo-switch')
+      .send({ userId: 'usr_m_seller' });
+    expect(switchDemo.status).toBe(200);
+
+    const adminTokenReset = await request(app)
+      .post('/api/demo/reset')
+      .set('x-admin-token', adminToken)
+      .send({});
+    expect(adminTokenReset.status).toBe(200);
+  });
 });

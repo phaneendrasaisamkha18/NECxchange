@@ -81,6 +81,6 @@ export function createReportController({ reportService, advisorService, sweeper,
         res,
         advisorService.askAdvisor(req.user, req.validatedQuery || req.validatedBody || {})
       ),
-    resetDemo: wrapAsync(async (_req, res) => okJson(res, await resetSeedFn())),
+    resetDemo: wrapAsync(async (req, res) => okJson(res, await resetSeedFn(req))),
   };
 }
