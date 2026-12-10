@@ -13,7 +13,7 @@ NECxchange uses npm workspaces (`shared`, `backend`, `frontend`) with clean unid
 NECxchange/
 ├── shared/                      # @necxchange/shared — single source of truth for rules, schemas & formatting
 │   ├── src/constants.js         # Branches (7), spots (4), inspection checks, lock timeouts, urgency keywords
-│   ├── src/schemas.js           # Shared Zod payload validators (signup, login, listing, inspection, OTP, report)
+│   ├── src/schemas/             # Domain-split Zod v4 validators (`authSchemas`, `listingSchemas`, `reportSchemas`) + barrel `schemas.js`
 │   ├── src/format.js            # Normalization & student text sanitization helpers
 │   └── src/rules/
 │       ├── advisor.js           # Campus Gear Advisor matcher, shortages list, Rs. 0-first ranking & pass-it-on nudge
@@ -29,9 +29,11 @@ NECxchange/
 │       ├── server.js            # Cluster-safe HTTP boot with graceful shutdown hooks
 │       ├── config/env.js        # Fail-fast Zod environment validation (secrets, CORS, PIN, ports)
 │       ├── db/
-│       │   ├── indexes.js       # O(1) Map secondary indexes (regId, phone, gender listings, user queues, reports)
+│       │   ├── indexes.js       # O(1) Map secondary indexes (regId, phone, gender listings, user queues, revocations, lockouts, reports)
+│       │   ├── incrementalIndexes.js # O(delta) incremental index updates verified against full `buildIndexes(state)`
+│       │   ├── mongoStore.js    # Hardened MongoDB Atlas adapter (`DB_DRIVER=mongo`) + `mongoAtomic.js`
 │       │   ├── repository.js    # In-memory indexed store + async serial write-queue mutex
-│       │   └── store.js         # Atomic JSON temp-file write + rename persistence
+│       │   └── fileStore.js     # Symlink/traversal-confined atomic JSON temp-file + rename persistence (`DB_DRIVER=file`)
 │       ├── scheduler/
 │       │   └── expirySweeper.js # Min-heap O(log n) scheduler for 48h lock timeouts & 10-min OTP expiry
 │       ├── middleware/          # JWT auth, Faculty Admin PIN guard, rate limiters, request-id logger, errors
@@ -85,4 +87,20 @@ withBackendOrFallback(apiFn, localFn)
    - Lookups avoid full scans via secondary `Map` indexes (`usersById`, `usersByRegId`, `usersByPhone`, `listingsById`, `listingsByGender`, `requestsByBuyer`, `requestsByListing`, `reportsById`, `reportsByTargetUser`).
    - Timed lock releases and OTP expiries use a binary Min-Heap (`expirySweeper.js`) rather than linear `O(N)` interval scans.
    - Frequently queried `browse` catalog lists and Impact Hub `stats` use an in-memory bounded LRU + TTL cache invalidated cleanly on listing, queue, OTP, or admin state mutations.
-3. **Resilient Accessibility & Typography:** Styled exclusively through centralized design tokens in `frontend/tailwind.config.js` (`Newsreader` headings, `IBM Plex Sans` body, `IBM Plex Mono` tabular data), WCAG AA contrast verified by Vitest + `@axe-core/playwright`, and enforced at build time by `scripts/check-style.mjs`.
+3. **Resilient Accessibility & Typography:** Styled exclusively through centralized design tokens in `frontend/tailwind.config.js` (self-hosted `@fontsource/outfit` headings and `@fontsource/dm-sans` body copy under strict `font-src 'self'` CSP, with tabular monospace strictly scoped to `IdText` and `OtpCode`), WCAG AA contrast verified by Vitest + `@axe-core/playwright`, and enforced at build time by `scripts/check-style.mjs`.
+
+---
+
+## 4. Measured Benchmarks (10,000 Listings / 5,000 Users)
+
+Measured via `npm run bench` (`scripts/bench.mjs` + `scripts/benchWrites.mjs`) in headless Node 26 after switching hot mutations to `incrementalIndexes.js`, O(1) Map security indexes, and allocation-free timestamp sorting:
+
+| Operation                        | Measured p95 Latency | Budget Target | Implementation Backing                                |
+| -------------------------------- | -------------------- | ------------- | ----------------------------------------------------- |
+| Portal Browse (`getListings`)    | `1.58 ms`            | `< 5 ms`      | `activeListingsByPortal` Map bucket + ID-only LRU/TTL |
+| Min-Heap Lock Expiry Sweep       | `0.30 ms`            | `< 1 ms`      | Binary `minHeap.js` + bounded batch incremental patch |
+| Create Listing (`createListing`) | `2.72 ms`            | `< 10 ms`     | `patchListingCreateIndexes`                           |
+| Queue Join (`requestItem`)       | `1.66 ms`            | `< 10 ms`     | `patchRequestJoinIndexes`                             |
+| Seller Lock #1 (`acceptRequest`) | `0.70 ms`            | `< 10 ms`     | `createListingDeltaPatcher`                           |
+| Queue Cancel (`cancelRequest`)   | `0.47 ms`            | `< 10 ms`     | `createListingDeltaPatcher`                           |
+| Handover OTP (`verifyOtp`)       | `2.97 ms`            | `< 10 ms`     | `createListingDeltaPatcher`                           |
