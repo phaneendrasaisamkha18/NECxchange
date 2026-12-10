@@ -5,6 +5,7 @@
  */
 
 import { SUSPENSION_MONTHS } from '@necxchange/shared';
+import { nowIso as getClockIso } from '../../lib/clock';
 import { addMonthsIso, formatDate } from '../../lib/format';
 import { readAdminUnlocked, readDb, writeDb } from '../storage';
 import { sanitizeUser } from './authLocal';
@@ -85,12 +86,12 @@ export async function suspendUser(params = {}) {
   if (!user) {
     return { ok: false, data: null, error: 'Student account not found.' };
   }
-  const nowIso = new Date().toISOString();
-  const suspendedUntil = addMonthsIso(nowIso, SUSPENSION_MONTHS);
+  const currentIso = getClockIso();
+  const suspendedUntil = addMonthsIso(currentIso, SUSPENSION_MONTHS);
   Object.assign(user, { suspendedUntil });
-  clearSuspendedUserItems(db, user, nowIso);
+  clearSuspendedUserItems(db, user, currentIso);
   const linkedRep = params.reportId ? db.reports.find((rep) => rep.id === params.reportId) : null;
-  applySuspensionAudit({ db, user, linkedRep, cleanNote, suspendedUntil, nowIso });
+  applySuspensionAudit({ db, user, linkedRep, cleanNote, suspendedUntil, nowIso: currentIso });
   writeDb(db);
   return { ok: true, data: { user: sanitizeUser(user), suspendedUntil }, error: null };
 }
@@ -112,11 +113,11 @@ export async function resolveReport(params = {}) {
   if (!rep) {
     return { ok: false, data: null, error: 'Report not found.' };
   }
-  const nowIso = new Date().toISOString();
+  const currentIso = getClockIso();
   Object.assign(rep, {
     status: 'Resolved',
     resolutionNote: cleanNote,
-    resolvedAt: nowIso,
+    resolvedAt: currentIso,
     resolvedBy: 'Faculty Governance Admin',
   });
   recordAuditEvent(db, {
@@ -126,7 +127,7 @@ export async function resolveReport(params = {}) {
     actorRegId: 'FACULTY_ADMIN',
     targetRegId: rep.reportedRegId,
     note: `Report resolved. Faculty note: ${cleanNote}`,
-    createdAt: nowIso,
+    createdAt: currentIso,
   });
   writeDb(db);
   return { ok: true, data: { report: rep }, error: null };

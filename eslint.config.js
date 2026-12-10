@@ -239,7 +239,12 @@ export default [
     },
   },
   {
-    files: ['shared/src/constants.js', 'frontend/src/lib/constants.js', 'backend/src/config/**'],
+    files: [
+      'shared/src/constants.js',
+      'shared/src/clock.js',
+      'frontend/src/lib/constants.js',
+      'backend/src/config/**',
+    ],
     rules: {
       'no-magic-numbers': 'off',
     },
@@ -254,6 +259,56 @@ export default [
     files: ['backend/src/db/fileStore.js'],
     rules: {
       'security/detect-non-literal-fs-filename': 'off',
+    },
+  },
+  {
+    files: [
+      'backend/src/services/**/*.js',
+      'shared/src/rules/**/*.js',
+      'frontend/src/services/**/*.{js,jsx}',
+    ],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        {
+          object: 'Date',
+          property: 'now',
+          message: 'Use injected clock.nowMs() instead of Date.now() for determinism.',
+        },
+        {
+          object: 'Math',
+          property: 'random',
+          message: 'Use injected random generator or crypto.randomInt instead of Math.random().',
+        },
+      ],
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'NewExpression[callee.name="Date"][arguments.length=0]',
+          message: 'Use injected clock.nowIso()/clock.nowMs() instead of argument-less new Date().',
+        },
+        {
+          selector: 'CallExpression[callee.name=/^(setTimeout|setInterval)$/]',
+          message:
+            'Do not schedule raw setTimeout/setInterval directly inside service or rule modules.',
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'backend/src/db/mongoIndexes.js',
+      'backend/src/db/mongoAtomic.js',
+      'backend/src/middleware/idempotency.js',
+      'backend/src/services/listingImageService.js',
+      'shared/src/clock.js',
+      'frontend/src/lib/clock.js',
+    ],
+    rules: {
+      complexity: ['error', 6],
+      'max-lines-per-function': ['error', { max: 25, skipBlankLines: true, skipComments: true }],
+      'max-depth': ['error', 2],
+      'max-params': ['error', 3],
     },
   },
   {

@@ -85,7 +85,7 @@ describe('Backend security & efficiency primitives', () => {
     expect(safeCompareSecrets('2026', '20260')).toBe(false);
   });
 
-  it('enforces bounded LRU eviction, TTL expiry, tag invalidation, and min-heap order', () => {
+  it('enforces bounded LRU eviction, TTL expiry, tag invalidation, byte caps, and min-heap order', () => {
     const clock = createClock(1000000);
     const cache = createLruTtlCache({ maxEntries: 2, defaultTtlMs: 5000, clock });
     cache.set('k1', 'v1', { tags: ['listings'] });
@@ -99,6 +99,15 @@ describe('Backend security & efficiency primitives', () => {
     expect(cache.get('k1')).toBeNull();
     expect(cache.invalidateTag('stats')).toBe(1);
 
+    const byteCache = createLruTtlCache({ maxEntries: 100, maxBytes: 220, clock });
+    for (let idx = 0; idx < 25; idx += 1) {
+      byteCache.set(`b_${idx}`, { payload: 'x'.repeat(30) });
+    }
+    expect(byteCache.metrics().bytes).toBeLessThanOrEqual(220);
+    expect(byteCache.metrics().size).toBeLessThanOrEqual(2);
+    byteCache.set('too_big', { payload: 'y'.repeat(500) });
+    expect(byteCache.get('too_big')).toBeNull();
+
     const heap = createMinHeap();
     heap.push({ id: 'b', kind: 'lock', expiresAtMs: 500 + LOCK_TIMEOUT_MS });
     heap.push({ id: 'a', kind: 'lock', expiresAtMs: 100 + LOCK_TIMEOUT_MS });
@@ -106,6 +115,30 @@ describe('Backend security & efficiency primitives', () => {
     expect(heap.pop().id).toBe('a');
     expect(heap.pop().id).toBe('c');
     expect(heap.pop().id).toBe('b');
+  });
+
+  it('defaults SEED_DEMO_DATA to false in production, supports FACULTY_PIN, and requires MONGODB_URI when DB_DRIVER=mongo', () => {
+    const prod = loadEnv({
+      NODE_ENV: 'production',
+      DB_DRIVER: 'mongo',
+      MONGODB_URI: 'mongodb+srv://user:pass@cluster0.mongodb.net/necxchange',
+      JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+      ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+      FACULTY_PIN: 'NEC_9842',
+    });
+    expect(prod.SEED_DEMO_DATA).toBe(false);
+    expect(prod.ADMIN_PIN).toBe('NEC_9842');
+    expect(prod.ALLOWED_ORIGINS).toEqual(['https://necxchange.vercel.app']);
+
+    expect(() =>
+      loadEnv({
+        NODE_ENV: 'production',
+        DB_DRIVER: 'mongo',
+        JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+        FACULTY_PIN: 'NEC_9842',
+      })
+    ).toThrow(/MONGODB_URI/);
   });
 
   async function assertSymlinkEscapeRejected(tmpBase, outsideDir) {

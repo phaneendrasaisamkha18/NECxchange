@@ -5,7 +5,11 @@
  */
 
 import { inspectionSchema, requestItemSchema, verifyOtpSchema } from '@necxchange/shared';
-import { HTTP_BAD_REQUEST, HTTP_CREATED, HTTP_OK } from '../config/constants.js';
+import { HTTP_BAD_REQUEST, HTTP_CREATED, HTTP_NOT_FOUND, HTTP_OK } from '../config/constants.js';
+
+const HTTP_NOT_MODIFIED = 304;
+const IMAGE_CACHE_HEADER = 'private, max-age=300';
+const BASE64_IMAGE_REGEX = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
 
 function okJson(res, data, status = HTTP_OK) {
   res.status(status).json({ ok: true, data, error: null });
@@ -21,30 +25,64 @@ function wrapAsync(fn) {
   };
 }
 
-function buildCatalogHandlers(listingService, adminGuard) {
+function sendListingImage(listingService, adminGuard) {
+  return (req, res) => {
+    const { photoDataUrl, etag } = listingService.getListingImage({
+      listingId: req.params.id,
+      actor: req.user,
+      adminVerified: adminGuard.isAdminRequest(req),
+    });
+    if (req.get('If-None-Match') === etag) {
+      res.status(HTTP_NOT_MODIFIED).end();
+      return;
+    }
+    const match = BASE64_IMAGE_REGEX.exec(photoDataUrl);
+    if (!match) {
+      res.status(HTTP_NOT_FOUND).json({ ok: false, data: null, error: 'Image unavailable.' });
+      return;
+    }
+    res.set('Cache-Control', IMAGE_CACHE_HEADER);
+    res.set('ETag', etag);
+    res.set('Content-Type', match[1]);
+    res.send(Buffer.from(match[2], 'base64'));
+  };
+}
+
+function buildListingReadHandlers(listingService, adminGuard) {
   return {
-    list: (req, res) =>
+    list: wrapAsync(async (req, res) =>
       okJson(
         res,
-        listingService.getListings({
+        await listingService.getListings({
           actor: req.user,
           filters: req.validatedQuery,
           adminVerified: adminGuard.isAdminRequest(req),
         })
-      ),
-    create: wrapAsync(async (req, res) =>
-      okJson(res, await listingService.createListing(req.user, req.validatedBody), HTTP_CREATED)
+      )
     ),
-    getById: (req, res) =>
+    getById: wrapAsync(async (req, res) =>
       okJson(
         res,
-        listingService.getListingById({
+        await listingService.getListingById({
           listingId: req.params.id,
           actor: req.user,
           adminVerified: adminGuard.isAdminRequest(req),
         })
-      ),
-    history: (req, res) => okJson(res, listingService.getMyHistory(req.user)),
+      )
+    ),
+    getImage: sendListingImage(listingService, adminGuard),
+  };
+}
+
+function buildCatalogHandlers(listingService, adminGuard) {
+  return {
+    ...buildListingReadHandlers(listingService, adminGuard),
+    create: wrapAsync(async (req, res) =>
+      okJson(res, await listingService.createListing(req.user, req.validatedBody), HTTP_CREATED)
+    ),
+    history: wrapAsync(async (req, res) =>
+      okJson(res, await listingService.getMyHistory(req.user))
+    ),
     notifications: (req, res) => okJson(res, listingService.getNotifications(req.user)),
     markRead: wrapAsync(async (req, res) =>
       okJson(res, await listingService.markNotificationRead(req.user, req.params.id))

@@ -5,6 +5,7 @@
  */
 
 import { emptyInspection, inferCategoryTag } from '@necxchange/shared';
+import { nowIso } from '../../lib/clock';
 import {
   getCategoryLabel,
   normalizeHallTicket,
@@ -84,7 +85,7 @@ function buildLocalListingEntity(actor, payload) {
     otpExpiresAt: null,
     otpAttempts: 0,
     completedAt: null,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso(),
   };
 }
 

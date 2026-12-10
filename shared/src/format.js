@@ -14,6 +14,7 @@ import {
   MS_PER_SECOND,
   SECONDS_PER_MINUTE,
 } from './constants.js';
+import { IST_TIMEZONE } from './clock.js';
 
 /**
  * Normalize a NEC Registration ID by trimming, collapsing spaces, and uppercasing.
@@ -140,6 +141,23 @@ export function elapsedMinutesSince(isoString, nowMs = Date.now()) {
     return 0;
   }
   return Math.floor(diff / MS_PER_MINUTE);
+}
+
+/**
+ * Format an ISO-8601 or epoch timestamp in Asia/Kolkata (`IST`) for consistent student/faculty display.
+ *
+ * @param {string|number} isoOrMs - UTC ISO timestamp or epoch milliseconds.
+ * @returns {string} Formatted `Asia/Kolkata` timestamp string.
+ */
+export function formatTimestampIst(isoOrMs) {
+  if (!isoOrMs) {
+    return '';
+  }
+  const ms = typeof isoOrMs === 'number' ? isoOrMs : new Date(isoOrMs).getTime();
+  if (Number.isNaN(ms)) {
+    return '';
+  }
+  return new Date(ms).toLocaleString('en-IN', { timeZone: IST_TIMEZONE, hour12: true });
 }
 
 /**

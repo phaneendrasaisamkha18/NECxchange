@@ -1,6 +1,6 @@
 /**
- * @file Listing creation, cached portal browsing, history projection, and notification services.
- * @description Infers category tags automatically without user dropdowns and queries O(1) portal indexes.
+ * @file Listing creation, ID-only LRU+TTL caching, lazy lock expiry, pagination, and private ETag image endpoint service.
+ * @description Ensures images never pollute cache entries, enforces O(1) portal queries, and reconciles overdue locks on read.
  * @module @necxchange/backend/services/listingService
  */
 
@@ -10,6 +10,13 @@ import { ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { validateImageDataUrl } from '../utils/imageSignature.js';
 import { sanitizeListingTextFields } from '../utils/sanitize.js';
 import { generateEntityId } from '../utils/timingSafe.js';
+import {
+  canOpenPortalListing,
+  fetchListingImagePayload,
+  offloadHeavyImagesIfOversized,
+  reconcileExpiredInSlice,
+  sliceCursorPage,
+} from './listingImageService.js';
 import {
   buildListingDetailProjection,
   buildStudentHistoryProjection,
@@ -79,6 +86,7 @@ function buildNewListingRecord(actor, payload, clock) {
     lockedRequestId: null,
     lockedBuyerId: null,
     lockedAt: null,
+    lockExpiresAt: null,
     inspection: emptyInspection(),
     otpCode: null,
     otpExpiresAt: null,
@@ -123,96 +131,132 @@ async function createListingEntry(deps, actor, payload) {
   return { listing: sanitizeListingForViewer(created, actor.id), user: updatedUser };
 }
 
-function pickFilterVal(val, fallback) {
-  return val || fallback;
+function resolveBranchKey(filters) {
+  if (!filters.branch || filters.branch === 'ALL' || filters.branch === 'all') {
+    return 'ALL';
+  }
+  return filters.branch;
+}
+
+function buildScopeCacheKey(portalKey, filters, searchTerm) {
+  const parts = [
+    portalKey,
+    filters.category || 'ALL',
+    filters.mode || 'ALL',
+    filters.status || 'all',
+    filters.maxPrice || MAX_PRICE,
+    searchTerm,
+  ];
+  return `listingIds:${parts.join(':')}`;
 }
 
 function resolvePortalScope({ actor, filters, adminVerified }) {
   const includeAll = Boolean(filters.includeAllGenders && adminVerified);
-  const hasSpecificBranch = filters.branch && filters.branch !== 'ALL' && filters.branch !== 'all';
-  const branch = hasSpecificBranch ? filters.branch : 'ALL';
-  const gender = actor ? actor.gender : 'Male';
-  const portalKey = includeAll ? 'ADMIN_ALL' : `${gender}:${branch}`;
+  const portalKey = includeAll
+    ? 'ADMIN_ALL'
+    : `${actor?.gender || 'Male'}:${resolveBranchKey(filters)}`;
   const searchTerm = String(filters.search || '')
     .trim()
     .toLowerCase();
-  const keyParts = [
+  return {
+    includeAll,
     portalKey,
-    pickFilterVal(filters.category, 'ALL'),
-    pickFilterVal(filters.mode, 'ALL'),
-    pickFilterVal(filters.status, 'all'),
-    pickFilterVal(filters.maxPrice, MAX_PRICE),
     searchTerm,
-  ];
-  return { includeAll, portalKey, searchTerm, cacheKey: `listings:${keyParts.join(':')}` };
+    cacheKey: buildScopeCacheKey(portalKey, filters, searchTerm),
+  };
 }
 
-function queryCachedListings(deps, opts) {
+function resolveMatchingIds(deps, opts, scope) {
   const { state, indexes } = deps.repo.snapshot();
-  const scope = resolvePortalScope(opts);
-  let rawList = deps.cache ? deps.cache.get(scope.cacheKey) : null;
-
-  if (!rawList) {
+  let ids = deps.cache ? deps.cache.get(scope.cacheKey) : null;
+  if (!ids) {
     const pool = scope.includeAll
       ? state.listings
       : indexes.listingsByPortal.get(scope.portalKey) || [];
-    rawList = pool
+    ids = pool
       .filter((item) =>
         matchesListingFilters(item, { ...opts.filters, searchTerm: scope.searchTerm })
       )
       .sort(
         (first, second) =>
           new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
-      );
+      )
+      .map((item) => item.id);
     if (deps.cache) {
-      deps.cache.set(scope.cacheKey, rawList, { ttlMs: CACHE_LISTINGS_TTL_MS, tags: ['listings'] });
+      deps.cache.set(scope.cacheKey, ids, { ttlMs: CACHE_LISTINGS_TTL_MS, tags: ['listings'] });
     }
   }
+  return ids;
+}
+
+async function queryCachedListings(deps, opts) {
+  const scope = resolvePortalScope(opts);
+  const ids = resolveMatchingIds(deps, opts, scope);
+  const page = sliceCursorPage(ids, opts.filters);
+  const { indexes } = deps.repo.snapshot();
+  const pageItems = page.pageIds.map((id) => indexes.listingsById.get(id)).filter(Boolean);
+  await reconcileExpiredInSlice(deps, pageItems);
+  const freshIdx = deps.repo.snapshot().indexes;
   const viewerId = opts.actor ? opts.actor.id : null;
+  const listings = offloadHeavyImagesIfOversized(
+    page.pageIds
+      .map((id) => freshIdx.listingsById.get(id))
+      .filter(Boolean)
+      .map((item) => sanitizeListingForViewer(item, viewerId, opts.adminVerified))
+  );
   return {
-    listings: rawList.map((item) => sanitizeListingForViewer(item, viewerId, opts.adminVerified)),
+    listings,
+    pageInfo: { limit: page.limit, nextCursor: page.nextCursor, total: page.total },
   };
 }
 
-function canOpenPortalListing(listing, actor, adminVerified) {
-  return !actor || adminVerified || listing.sellerGender === actor.gender;
-}
-
-function fetchListingDetails(deps, { listingId, actor, adminVerified }) {
-  const { state, indexes } = deps.repo.snapshot();
-  const listing = indexes.listingsById.get(listingId);
-  if (!listing || listing.status === 'Removed') {
+async function fetchListingDetails(deps, { listingId, actor, adminVerified }) {
+  const initialListing = deps.repo.snapshot().indexes.listingsById.get(listingId);
+  if (!initialListing || initialListing.status === 'Removed') {
     throw new NotFoundError('Listing not found.');
   }
-  if (!canOpenPortalListing(listing, actor, adminVerified)) {
+  if (!canOpenPortalListing(initialListing, actor, adminVerified)) {
     throw new ForbiddenError(
       `Gender portal restriction: you can only open ${actor.gender} portal listings.`
     );
   }
+  await reconcileExpiredInSlice(deps, [initialListing]);
+  const { state, indexes } = deps.repo.snapshot();
+  const listing = indexes.listingsById.get(listingId);
   const viewerId = actor ? actor.id : null;
   return buildListingDetailProjection({ state, indexes, listing, viewerId, adminVerified });
 }
 
+async function fetchStudentHistory(deps, actor) {
+  const snap = deps.repo.snapshot();
+  const locked = snap.state.listings.filter((item) => item.status === 'Fixed/Locked');
+  await reconcileExpiredInSlice(deps, locked);
+  return buildStudentHistoryProjection({ ...deps.repo.snapshot(), actor });
+}
+
+function fetchUserNotifications(deps, actor) {
+  const items = [...(deps.repo.snapshot().indexes.notificationsByUser.get(actor.id) || [])];
+  return {
+    notifications: items.sort(
+      (first, second) => new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
+    ),
+  };
+}
+
 /**
- * Create a cached, O(1)-indexed listing and notifications service.
+ * Create a cached, O(1)-indexed listing and notifications service with ID-only caching and lazy expiry checks.
  *
- * @param {{ repo: object, cache: object, clock: object }} deps - Service dependencies.
- * @returns {object} Listing CRUD and browse query handlers.
+ * @param {{ repo: object, cache: object, clock: object, sweeper?: object }} deps - Service dependencies.
+ * @returns {object} Listing CRUD, image, and browse query handlers.
  */
 export function createListingService(deps) {
   return {
     createListing: (actor, payload) => createListingEntry(deps, actor, payload),
     getListings: (opts) => queryCachedListings(deps, opts),
     getListingById: (opts) => fetchListingDetails(deps, opts),
-    getMyHistory: (actor) => buildStudentHistoryProjection({ ...deps.repo.snapshot(), actor }),
-    getNotifications: (actor) => ({
-      notifications: [
-        ...(deps.repo.snapshot().indexes.notificationsByUser.get(actor.id) || []),
-      ].sort(
-        (first, second) =>
-          new Date(second.createdAt).getTime() - new Date(first.createdAt).getTime()
-      ),
-    }),
+    getListingImage: (opts) => fetchListingImagePayload(deps, opts),
+    getMyHistory: (actor) => fetchStudentHistory(deps, actor),
+    getNotifications: (actor) => fetchUserNotifications(deps, actor),
     markNotificationRead: (actor, notificationId) =>
       deps.repo.mutate(({ indexes }) => {
         const target = (indexes.notificationsByUser.get(actor.id) || []).find(

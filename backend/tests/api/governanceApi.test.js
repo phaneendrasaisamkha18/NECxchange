@@ -257,21 +257,21 @@ describe('NECxchange REST API security & governance flows', () => {
     expect(hit429).toBe(true);
   });
 
-  it('allows preflight OPTIONS and JSON requests from https://necxchange.vercel.app and localhost dev', async () => {
-    const { app } = await createApp({
+  it('allows preflight OPTIONS from https://necxchange.vercel.app in production and localhost in dev', async () => {
+    const prodBundle = await createApp({
       rawEnv: {
         NODE_ENV: 'production',
         DATA_DIR: ':memory:',
         ADMIN_PIN: '9481',
         JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
-        ALLOWED_ORIGINS: 'https://necxchange.vercel.app',
+        ALLOWED_ORIGINS: 'https://necxchange.vercel.app,https://ne-cxchange-frontend.vercel.app',
       },
       silentLogger: true,
       startSweeper: false,
     });
-    apps.push({ close: () => {} });
+    apps.push(prodBundle);
 
-    const preflightVercel = await request(app)
+    const preflightVercel = await request(prodBundle.app)
       .options('/api/health')
       .set('Origin', 'https://necxchange.vercel.app')
       .set('Access-Control-Request-Method', 'POST');
@@ -279,8 +279,17 @@ describe('NECxchange REST API security & governance flows', () => {
     expect(preflightVercel.headers['access-control-allow-origin']).toBe(
       'https://necxchange.vercel.app'
     );
+    expect(preflightVercel.headers['access-control-allow-headers']).toMatch(/Idempotency-Key/i);
 
-    const devHealth = await request(app).get('/api/health').set('Origin', 'http://localhost:5173');
+    const prodLocalhost = await request(prodBundle.app)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173');
+    expect(prodLocalhost.headers['access-control-allow-origin']).toBeUndefined();
+
+    const { app: devApp } = await spawnTestApp();
+    const devHealth = await request(devApp)
+      .get('/api/health')
+      .set('Origin', 'http://localhost:5173');
     expect(devHealth.status).toBe(200);
     expect(devHealth.headers['access-control-allow-origin']).toBe('http://localhost:5173');
   });
@@ -303,5 +312,109 @@ describe('NECxchange REST API security & governance flows', () => {
       .send({});
     expect(cancelRes.status).toBe(200);
     expect(cancelRes.body.data.listing.status).toBe('Available');
+  });
+
+  it('enforces B2 T-1ms/T/T+1ms lock boundaries, lazy read expiry, B3 idempotency, B4/B6 serverNow & ready, and C3 limits', async () => {
+    const startMs = new Date('2026-12-07T08:00:00.000Z').getTime();
+    const clock = createClock(startMs);
+    const { app, repo } = await spawnTestApp({ clock });
+
+    const [healthRes, readyRes] = await Promise.all([
+      request(app).get('/health'),
+      request(app).get('/ready'),
+    ]);
+    expect(healthRes.status).toBe(200);
+    expect(healthRes.body.data.ready).toBe(true);
+    expect(healthRes.body.serverNow).toBe('2026-12-07T08:00:00.000Z');
+    expect(readyRes.status).toBe(200);
+    expect(readyRes.body.data.ready).toBe(true);
+
+    const seller = await loginAs(app, '22NEC0000501');
+    const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+    const validPhotoUrl = `data:image/png;base64,${validPng.toString('base64')}`;
+    const idemKey = '11111111-2222-4333-8444-555555555555';
+    const itemPayload = {
+      itemName: 'Casio fx-991EX Scientific Calculator',
+      description: 'Clean calculator with cover',
+      mode: 'Sell',
+      price: 600,
+      originalPrice: 1200,
+      usage: '1 Year',
+      meetUpSpot: 'Library',
+      meetUpTime: '12:45 PM - 01:15 PM',
+      photoDataUrl: validPhotoUrl,
+    };
+
+    const firstCreate = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .set('Idempotency-Key', idemKey)
+      .send(itemPayload);
+    expect(firstCreate.status).toBe(201);
+    const createdId = firstCreate.body.data.listing.id;
+
+    const replayCreate = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .set('Idempotency-Key', idemKey)
+      .send(itemPayload);
+    expect(replayCreate.status).toBe(201);
+    expect(replayCreate.headers['idempotent-replay']).toBe('true');
+    expect(replayCreate.body.data.listing.id).toBe(createdId);
+
+    const mismatchCreate = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .set('Idempotency-Key', idemKey)
+      .send({ ...itemPayload, price: 750 });
+    expect(mismatchCreate.status).toBe(422);
+
+    const imgRes = await request(app)
+      .get(`/api/listings/${createdId}/image`)
+      .set('Authorization', `Bearer ${seller.token}`);
+    expect(imgRes.status).toBe(200);
+    expect(imgRes.headers.etag).toBeTruthy();
+
+    const cachedImgRes = await request(app)
+      .get(`/api/listings/${createdId}/image`)
+      .set('Authorization', `Bearer ${seller.token}`)
+      .set('If-None-Match', imgRes.headers.etag);
+    expect(cachedImgRes.status).toBe(304);
+
+    const tooBigRes = await request(app)
+      .post('/api/listings')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .send({ itemName: 'Oversized', description: 'z'.repeat(470 * 1024) });
+    expect(tooBigRes.status).toBe(413);
+
+    // Lock lst_m_1 at startMs + 48h boundary checks (T-1ms valid, T expired lazily on read/verify)
+    const lockTimeMs = clock.nowMs();
+    await repo.mutate(({ indexes }) => {
+      const target = indexes.listingsById.get('lst_m_1');
+      target.lockedAt = new Date(lockTimeMs).toISOString();
+      target.lockExpiresAt = new Date(lockTimeMs + LOCK_TIMEOUT_MS).toISOString();
+      target.inspection = {
+        seller: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: target.lockedAt },
+        buyer: { matchesPhoto: true, working: true, noDamage: true, confirmedAt: target.lockedAt },
+      };
+      target.otpCode = '8421';
+      target.otpExpiresAt = new Date(lockTimeMs + LOCK_TIMEOUT_MS + 60000).toISOString();
+    });
+
+    clock.setMs(lockTimeMs + LOCK_TIMEOUT_MS - 1);
+    const beforeBoundary = await request(app)
+      .get('/api/listings/lst_m_1')
+      .set('Authorization', `Bearer ${seller.token}`);
+    expect(beforeBoundary.body.data.listing.status).toBe('Fixed/Locked');
+
+    clock.setMs(lockTimeMs + LOCK_TIMEOUT_MS);
+    const atBoundaryVerify = await request(app)
+      .post('/api/listings/lst_m_1/otp/verify')
+      .set('Authorization', `Bearer ${seller.token}`)
+      .send({ otp: '8421' });
+    expect(atBoundaryVerify.status).not.toBe(200);
+    expect(repo.snapshot().indexes.listingsById.get('lst_m_1').lockedBuyerId).not.toBe(
+      'usr_m_buyer1'
+    );
   });
 });

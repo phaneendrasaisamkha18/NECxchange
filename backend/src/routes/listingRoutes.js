@@ -8,7 +8,7 @@ import express from 'express';
 import { createListingSchema, listingQuerySchema } from '@necxchange/shared';
 import { validateBody, validateQuery } from '../middleware/validate.js';
 
-function mountCatalogRoutes(router, controller, { authMiddleware, limiters }) {
+function mountCatalogRoutes(router, controller, { authMiddleware, limiters, idempotency }) {
   router.get(
     '/listings',
     authMiddleware.optionalAuth,
@@ -19,10 +19,12 @@ function mountCatalogRoutes(router, controller, { authMiddleware, limiters }) {
     '/listings',
     authMiddleware.requireAuth,
     limiters.writeLimiter,
+    idempotency,
     validateBody(createListingSchema),
     controller.create
   );
   router.get('/listings/:id', authMiddleware.optionalAuth, controller.getById);
+  router.get('/listings/:id/image', authMiddleware.optionalAuth, controller.getImage);
   router.get('/history', authMiddleware.requireAuth, controller.history);
   router.get('/notifications', authMiddleware.requireAuth, controller.notifications);
   router.post('/notifications/:id/read', authMiddleware.requireAuth, controller.markRead);
@@ -45,11 +47,12 @@ function mountOtpRoutes(router, controller, { authMiddleware, limiters }) {
 }
 
 function mountQueueRoutes(router, controller, deps) {
-  const { authMiddleware, limiters } = deps;
+  const { authMiddleware, limiters, idempotency } = deps;
   router.post(
     '/listings/:id/request',
     authMiddleware.requireAuth,
     limiters.writeLimiter,
+    idempotency,
     controller.requestItem
   );
   router.post(
@@ -76,9 +79,9 @@ function mountQueueRoutes(router, controller, deps) {
  * @param {{ controller: object, authMiddleware: object, limiters: object }} deps - Route dependencies.
  * @returns {import('express').Router} Configured router.
  */
-export function createListingRouter({ controller, authMiddleware, limiters }) {
+export function createListingRouter({ controller, authMiddleware, limiters, idempotency }) {
   const router = express.Router();
-  mountCatalogRoutes(router, controller, { authMiddleware, limiters });
-  mountQueueRoutes(router, controller, { authMiddleware, limiters });
+  mountCatalogRoutes(router, controller, { authMiddleware, limiters, idempotency });
+  mountQueueRoutes(router, controller, { authMiddleware, limiters, idempotency });
   return router;
 }

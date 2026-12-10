@@ -11,7 +11,26 @@ export const HTTP_UNAUTHORIZED = 401;
 export const HTTP_FORBIDDEN = 403;
 export const HTTP_NOT_FOUND = 404;
 export const HTTP_CONFLICT = 409;
+export const HTTP_CONTENT_TOO_LARGE = 413;
+export const HTTP_UNPROCESSABLE = 422;
 export const HTTP_INTERNAL = 500;
+export const HTTP_SERVICE_UNAVAILABLE = 503;
+
+export const JSON_BODY_LIMIT = '450kb';
+export const LIST_IMAGE_PAGE_CAP_BYTES = 100 * 1024;
+export const COMPRESSION_THRESHOLD_BYTES = 1024;
+export const KEEP_ALIVE_TIMEOUT_MS = 65000;
+export const HEADERS_TIMEOUT_MS = 66000;
+export const REQUEST_TIMEOUT_MS = 30000;
+export const SHUTDOWN_FORCE_MS = 10000;
+export const SWEEP_JITTER_MAX_MS = 3000;
+export const RETRY_AFTER_INFLIGHT_SEC = '2';
+
+export const MONGO_MAX_POOL_SIZE = 10;
+export const MONGO_SERVER_TIMEOUT_MS = 5000;
+export const MONGO_SOCKET_TIMEOUT_MS = 30000;
+
+export const WEAK_ADMIN_PINS = new Set(['2026', '0000', '1111', '1234', '123456', 'admin']);
 
 export const REQUEST_ID_MAX_LEN = 64;
 export const LOG_MAX_BYTES = 5 * 1024 * 1024;

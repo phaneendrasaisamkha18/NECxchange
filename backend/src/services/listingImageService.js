@@ -1,0 +1,115 @@
+/**
+ * @file Listing image payload projection and >100 KB list-response offloading helpers.
+ * @description Keeps `listingService.js` modular and serves ETag-protected private listing photos.
+ * @module @necxchange/backend/services/listingImageService
+ */
+
+import crypto from 'node:crypto';
+import { DEFAULT_LIST_PAGE_SIZE, isLockExpired, MAX_LIST_PAGE_SIZE } from '@necxchange/shared';
+import { LIST_IMAGE_PAGE_CAP_BYTES } from '../config/constants.js';
+import { ForbiddenError, NotFoundError } from '../utils/errors.js';
+
+const ETAG_DIGEST_CHARS = 16;
+
+function collectExpiredIds(candidates, indexes, nowMs) {
+  const dueIds = [];
+  for (const item of candidates) {
+    const reqId = item?.lockedRequestId;
+    const lockedReq = reqId ? indexes.requestsById.get(reqId) : null;
+    if (isLockExpired(item, lockedReq, nowMs)) {
+      dueIds.push(item.id);
+    }
+  }
+  return dueIds;
+}
+
+/**
+ * Reconcile overdue 48-hour locks lazily for candidate listings touched on read paths.
+ *
+ * @param {object} deps - Service dependencies (`sweeper`, `repo`, `clock`).
+ * @param {Array<object>} candidates - Candidate listings.
+ * @returns {Promise<boolean>} True when reconciliation ran.
+ */
+export async function reconcileExpiredInSlice(deps, candidates) {
+  if (!deps.sweeper || candidates.length === 0) {
+    return false;
+  }
+  const { indexes } = deps.repo.snapshot();
+  const dueIds = collectExpiredIds(candidates, indexes, deps.clock.nowMs());
+  if (dueIds.length === 0) {
+    return false;
+  }
+  await deps.sweeper.reconcileExpiredForListings(dueIds);
+  return true;
+}
+
+/**
+ * Compute bounded cursor pagination slice over sorted listing IDs.
+ *
+ * @param {Array<string>} ids - Matching listing IDs.
+ * @param {{ cursor?: string, limit?: number }} [query] - Cursor and page size inputs.
+ * @returns {{ pageIds: Array<string>, limit: number, nextCursor: string|null, total: number }} Slice metadata.
+ */
+export function sliceCursorPage(ids, query = {}) {
+  const limit = Math.min(
+    Math.max(1, Number(query.limit || DEFAULT_LIST_PAGE_SIZE)),
+    MAX_LIST_PAGE_SIZE
+  );
+  const startIdx = query.cursor ? Math.max(0, ids.indexOf(query.cursor) + 1) : 0;
+  const pageIds = ids.slice(startIdx, startIdx + limit);
+  const hasMore = startIdx + limit < ids.length;
+  const nextCursor = hasMore && pageIds.length > 0 ? pageIds[pageIds.length - 1] : null;
+  return { pageIds, limit, nextCursor, total: ids.length };
+}
+
+/**
+ * Determine whether the current viewer may access portal-scoped private listing assets.
+ *
+ * @param {object} listing - Listing record.
+ * @param {object|null} actor - Authenticated viewer or null.
+ * @param {boolean} adminVerified - Faculty governance token active.
+ * @returns {boolean} True when access is allowed.
+ */
+export function canOpenPortalListing(listing, actor, adminVerified) {
+  return !actor || adminVerified || listing.sellerGender === actor.gender;
+}
+
+/**
+ * Replace inline base64 `photoDataUrl` fields with `/api/listings/:id/image` if serialized page exceeds 100 KB.
+ *
+ * @param {Array<object>} projectedItems - Viewer-sanitized listing slice.
+ * @returns {Array<object>} Unmodified or offloaded listing slice.
+ */
+export function offloadHeavyImagesIfOversized(projectedItems) {
+  const totalBytes = Buffer.byteLength(JSON.stringify(projectedItems), 'utf8');
+  if (totalBytes <= LIST_IMAGE_PAGE_CAP_BYTES) {
+    return projectedItems;
+  }
+  return projectedItems.map((item) =>
+    item.photoDataUrl ? { ...item, photoDataUrl: `/api/listings/${item.id}/image` } : item
+  );
+}
+
+/**
+ * Retrieve raw data-URL image and strong ETag for a portal-authorized listing.
+ *
+ * @param {object} deps - Service dependencies.
+ * @param {{ listingId: string, actor: object|null, adminVerified: boolean }} opts - Access context.
+ * @returns {{ photoDataUrl: string, etag: string }} Encoded image and ETag.
+ * @throws {NotFoundError|ForbiddenError} When listing image is missing or outside caller portal.
+ */
+export function fetchListingImagePayload(deps, { listingId, actor, adminVerified }) {
+  const listing = deps.repo.snapshot().indexes.listingsById.get(listingId);
+  if (!listing || listing.status === 'Removed' || !listing.photoDataUrl) {
+    throw new NotFoundError('Listing image not found.');
+  }
+  if (!canOpenPortalListing(listing, actor, adminVerified)) {
+    throw new ForbiddenError('Gender portal restriction: image inaccessible.');
+  }
+  const digest = crypto
+    .createHash('sha256')
+    .update(listing.photoDataUrl)
+    .digest('hex')
+    .slice(0, ETAG_DIGEST_CHARS);
+  return { photoDataUrl: listing.photoDataUrl, etag: `"${digest}"` };
+}

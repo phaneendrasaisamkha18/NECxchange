@@ -1,12 +1,12 @@
 /**
- * @file Serialized async repository managing canonical state, O(1) indexes, and cache invalidation.
- * @description Guarantees safe concurrent mutations via single-writer lock without dropping queue writes.
+ * @file Serialized async repository managing canonical state, O(1) indexes, atomic DB ops, and cache invalidation.
+ * @description Guarantees safe concurrent mutations across JSON fallback and hardened MongoDB Atlas storage.
  * @module @necxchange/backend/db/repository
  */
 
 import { buildIndexes } from './indexes.js';
 import { createMongoStore } from './mongoStore.js';
-import { createBackendSeedData } from './seed.js';
+import { createBackendSeedData, createEmptyBackendState } from './seed.js';
 import { createAtomicStore } from './store.js';
 
 function invalidateCacheTags(cache, tags) {
@@ -22,12 +22,17 @@ async function runSerializedMutation(holder, store, cache, params) {
   const outcome = await params.mutatorFn(holder);
   Object.assign(holder, { indexes: buildIndexes(holder.state) });
   await store.persist(holder.state);
+  if (store.atomic && typeof params.afterMongoPersist === 'function') {
+    await params.afterMongoPersist(store.atomic, holder);
+  }
   invalidateCacheTags(cache, params.tags);
   return outcome;
 }
 
 function selectPersistenceStore(options, seedFn) {
-  const useMongo = Boolean(options.mongoUri && options.dataDir !== ':memory:');
+  const useMongo = Boolean(
+    options.dbDriver !== 'file' && options.mongoUri && options.dataDir !== ':memory:'
+  );
   if (useMongo) {
     return {
       mode: 'mongodb',
@@ -35,6 +40,7 @@ function selectPersistenceStore(options, seedFn) {
         mongoUri: options.mongoUri,
         dbName: options.mongoDbName,
         createSeedFn: seedFn,
+        seedDemoData: options.seedDemoData !== false,
         clientFactory: options.mongoClientFactory,
       }),
     };
@@ -45,35 +51,53 @@ function selectPersistenceStore(options, seedFn) {
   };
 }
 
+function buildResetHandler({ holder, store, seedFn, cache }) {
+  return () =>
+    store.enqueue(async () => {
+      const fresh = seedFn();
+      Object.assign(holder, { state: fresh, indexes: buildIndexes(fresh) });
+      await store.persist(holder.state);
+      if (store.atomic) {
+        await store.atomic.reconcileCounters(fresh.users, fresh.requests);
+      }
+      if (cache) {
+        cache.clear();
+      }
+      return { seeded: true };
+    });
+}
+
 /**
- * Initialize a thread-safe (promise-queue serialized) async repository instance.
+ * Initialize a serialized async repository instance backed by MongoDB or atomic JSON persistence.
  *
- * @param {{ dataDir: string, mongoUri?: string, mongoDbName?: string, mongoClientFactory?: Function, clock?: { nowMs: () => number }, isTest?: boolean, cache?: object|null }} options - Repository config.
+ * @param {{ dataDir: string, dbDriver?: 'file'|'mongo', mongoUri?: string, mongoDbName?: string, mongoClientFactory?: Function, clock?: { nowMs: () => number }, isTest?: boolean, seedDemoData?: boolean, cache?: object|null }} options - Repository config.
  * @returns {Promise<object>} Loaded repository controller.
  */
 export async function createRepository(options) {
   const clock = options.clock || { nowMs: () => Date.now() };
+  const seedDemoData = options.seedDemoData !== false;
   const seedFn = () =>
-    createBackendSeedData({ nowMs: clock.nowMs(), isTest: Boolean(options.isTest) });
+    seedDemoData
+      ? createBackendSeedData({ nowMs: clock.nowMs(), isTest: Boolean(options.isTest) })
+      : createEmptyBackendState();
   const { mode, store } = selectPersistenceStore(options, seedFn);
   const initial = await store.load();
   const holder = { state: initial, indexes: buildIndexes(initial) };
 
   return {
     mode,
+    atomic: store.atomic || null,
+    ping: async () => (typeof store.ping === 'function' ? store.ping() : true),
     close: () => store.close(),
     snapshot: () => holder,
-    mutate: (mutatorFn, tags = []) =>
-      store.enqueue(() => runSerializedMutation(holder, store, options.cache, { mutatorFn, tags })),
-    resetToSeed: () =>
-      store.enqueue(async () => {
-        const fresh = seedFn();
-        Object.assign(holder, { state: fresh, indexes: buildIndexes(fresh) });
-        await store.persist(holder.state);
-        if (options.cache) {
-          options.cache.clear();
-        }
-        return { seeded: true };
-      }),
+    mutate: (mutatorFn, tags = [], afterMongoPersist = null) =>
+      store.enqueue(() =>
+        runSerializedMutation(holder, store, options.cache, {
+          mutatorFn,
+          tags,
+          afterMongoPersist,
+        })
+      ),
+    resetToSeed: buildResetHandler({ holder, store, seedFn, cache: options.cache }),
   };
 }

@@ -1,11 +1,27 @@
 /**
- * @file Bounded LRU + TTL cache with tag-based invalidation and hit/miss telemetry.
- * @description Accelerates hot read endpoints (`GET /api/listings`, `GET /api/stats`) with O(1) lookups.
+ * @file Memory-bounded LRU + TTL cache with byte-size accounting and tag-based invalidation.
+ * @description Bounds both entry count and approximate heap byte footprint for 512 MB containers.
  * @module @necxchange/backend/cache/lruTtlCache
  */
 
+import { MAX_CACHE_BYTES } from '@necxchange/shared';
+
 const DEFAULT_MAX_ENTRIES = 256;
 const DEFAULT_TTL_MS = 30000;
+const BYTES_PER_CHAR = 2;
+const ENTRY_OVERHEAD_BYTES = 64;
+
+function estimateEntryBytes(value) {
+  if (value === null || value === undefined) {
+    return ENTRY_OVERHEAD_BYTES;
+  }
+  try {
+    const encoded = JSON.stringify(value);
+    return ENTRY_OVERHEAD_BYTES + encoded.length * BYTES_PER_CHAR;
+  } catch {
+    return ENTRY_OVERHEAD_BYTES;
+  }
+}
 
 function unlinkKeyFromTags(tagIndex, key, entry) {
   for (const tag of entry.tags) {
@@ -20,22 +36,26 @@ function unlinkKeyFromTags(tagIndex, key, entry) {
   }
 }
 
-function removeEntry(store, tagIndex, key) {
-  const existing = store.get(key);
+function removeEntry(ctx, key) {
+  const existing = ctx.store.get(key);
   if (!existing) {
     return;
   }
-  store.delete(key);
-  unlinkKeyFromTags(tagIndex, key, existing);
+  ctx.store.delete(key);
+  ctx.totalBytes = Math.max(0, ctx.totalBytes - existing.bytes);
+  unlinkKeyFromTags(ctx.tagIndex, key, existing);
 }
 
-function evictOldestIfFull(store, tagIndex, maxEntries) {
-  while (store.size >= maxEntries) {
-    const oldestKey = store.keys().next().value;
+function evictForCapacity(ctx, incomingBytes) {
+  while (
+    ctx.store.size > 0 &&
+    (ctx.store.size >= ctx.maxEntries || ctx.totalBytes + incomingBytes > ctx.maxBytes)
+  ) {
+    const oldestKey = ctx.store.keys().next().value;
     if (oldestKey === undefined) {
       break;
     }
-    removeEntry(store, tagIndex, oldestKey);
+    removeEntry(ctx, oldestKey);
   }
 }
 
@@ -52,7 +72,7 @@ function readCachedValue(ctx, key) {
   const entry = ctx.store.get(key);
   if (!entry || ctx.clock.nowMs() >= entry.expiresAtMs) {
     if (entry) {
-      removeEntry(ctx.store, ctx.tagIndex, key);
+      removeEntry(ctx, key);
     }
     ctx.stats.misses += 1;
     return null;
@@ -66,9 +86,14 @@ function readCachedValue(ctx, key) {
 function writeCachedValue(ctx, key, value, options = {}) {
   const ttlMs = options.ttlMs || ctx.defaultTtlMs;
   const tags = options.tags || [];
-  removeEntry(ctx.store, ctx.tagIndex, key);
-  evictOldestIfFull(ctx.store, ctx.tagIndex, ctx.maxEntries);
-  ctx.store.set(key, { value, expiresAtMs: ctx.clock.nowMs() + ttlMs, tags });
+  const bytes = estimateEntryBytes(value);
+  removeEntry(ctx, key);
+  if (bytes > ctx.maxBytes) {
+    return;
+  }
+  evictForCapacity(ctx, bytes);
+  ctx.store.set(key, { value, expiresAtMs: ctx.clock.nowMs() + ttlMs, tags, bytes });
+  ctx.totalBytes += bytes;
   attachTags(ctx.tagIndex, key, tags);
 }
 
@@ -79,15 +104,15 @@ function invalidateByTag(ctx, tag) {
   }
   const keys = Array.from(bucket);
   for (const key of keys) {
-    removeEntry(ctx.store, ctx.tagIndex, key);
+    removeEntry(ctx, key);
   }
   return keys.length;
 }
 
 /**
- * Create a bounded LRU + TTL cache backed by JavaScript `Map` insertion order.
+ * Create a bounded LRU + TTL cache enforcing both entry count and approximate byte ceilings.
  *
- * @param {{ maxEntries?: number, defaultTtlMs?: number, clock?: { nowMs: () => number } }} [options] - Cache bounds.
+ * @param {{ maxEntries?: number, maxBytes?: number, defaultTtlMs?: number, clock?: { nowMs: () => number } }} [options] - Cache bounds.
  * @returns {object} Cache controller with `get`, `set`, `invalidateTag`, `clear`, and `metrics`.
  */
 export function createLruTtlCache(options = {}) {
@@ -95,7 +120,9 @@ export function createLruTtlCache(options = {}) {
     store: new Map(),
     tagIndex: new Map(),
     stats: { hits: 0, misses: 0 },
+    totalBytes: 0,
     maxEntries: options.maxEntries || DEFAULT_MAX_ENTRIES,
+    maxBytes: options.maxBytes || MAX_CACHE_BYTES,
     defaultTtlMs: options.defaultTtlMs || DEFAULT_TTL_MS,
     clock: options.clock || { nowMs: () => Date.now() },
   };
@@ -107,7 +134,14 @@ export function createLruTtlCache(options = {}) {
     clear: () => {
       ctx.store.clear();
       ctx.tagIndex.clear();
+      ctx.totalBytes = 0;
     },
-    metrics: () => ({ size: ctx.store.size, maxEntries: ctx.maxEntries, ...ctx.stats }),
+    metrics: () => ({
+      size: ctx.store.size,
+      maxEntries: ctx.maxEntries,
+      bytes: ctx.totalBytes,
+      maxBytes: ctx.maxBytes,
+      ...ctx.stats,
+    }),
   };
 }

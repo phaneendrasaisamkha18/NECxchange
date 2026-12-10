@@ -13,11 +13,16 @@ import {
 } from '@necxchange/shared';
 import { validateBody } from '../middleware/validate.js';
 
-function mountStudentGovernanceRoutes(router, controller, { authMiddleware, limiters }) {
+function mountStudentGovernanceRoutes(
+  router,
+  controller,
+  { authMiddleware, limiters, idempotency }
+) {
   router.post(
     '/reports',
     authMiddleware.requireAuth,
     limiters.writeLimiter,
+    idempotency,
     validateBody(submitReportSchema),
     controller.submitReport
   );
@@ -25,6 +30,7 @@ function mountStudentGovernanceRoutes(router, controller, { authMiddleware, limi
     '/reports/need-help',
     authMiddleware.requireAuth,
     limiters.writeLimiter,
+    idempotency,
     validateBody(needHelpSchema),
     controller.needHelp
   );
@@ -59,9 +65,15 @@ function mountFacultyAdminRoutes(router, controller, { adminGuard }) {
  * @param {{ controller: object, authMiddleware: object, adminGuard: object, limiters: object }} deps - Route dependencies.
  * @returns {import('express').Router} Configured router.
  */
-export function createReportRouter({ controller, authMiddleware, adminGuard, limiters }) {
+export function createReportRouter({
+  controller,
+  authMiddleware,
+  adminGuard,
+  limiters,
+  idempotency,
+}) {
   const router = express.Router();
-  mountStudentGovernanceRoutes(router, controller, { authMiddleware, limiters });
+  mountStudentGovernanceRoutes(router, controller, { authMiddleware, limiters, idempotency });
   mountFacultyAdminRoutes(router, controller, { adminGuard });
   return router;
 }

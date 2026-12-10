@@ -162,4 +162,57 @@ describe('Concurrency serialization & O(1) index scale guarantees', () => {
     const sweepElapsedMs = performance.now() - sweepStart;
     expect(sweepElapsedMs).toBeLessThan(20);
   });
+
+  it('enforces B1 max-2 active buyer requests across 20 parallel joins on 10 listings', async () => {
+    const clock = createClock(new Date('2026-12-07T08:00:00.000Z').getTime());
+    const bundle = await spawnBundle(clock);
+
+    const listingIds = [];
+    await bundle.repo.mutate(({ state, indexes }) => {
+      state.users.push({
+        ...indexes.usersByRegId.get('23NEC0000412'),
+        id: 'usr_m_b1_fresh',
+        regId: '24NEC0009911',
+        phone: '9848099911',
+        fullName: 'Fresh Hoard Tester',
+        year: '1st',
+        hallTicketNo: '',
+        hallTicketLocked: false,
+      });
+      for (let i = 0; i < 10; i += 1) {
+        const id = `lst_b1_${i}`;
+        listingIds.push(id);
+        state.listings.push({
+          ...state.listings[0],
+          id,
+          itemName: `B1 Concurrency Item ${i}`,
+          status: 'Available',
+          lockedRequestId: null,
+          lockedBuyerId: null,
+          lockedAt: null,
+          lockExpiresAt: null,
+        });
+      }
+    });
+
+    const buyerRes = await request(bundle.app)
+      .post('/api/auth/login')
+      .send({ regId: '24NEC0009911', passkey: 'nec123' });
+    const buyerToken = buyerRes.body.data.token;
+
+    const parallelJoins = [];
+    for (let i = 0; i < 20; i += 1) {
+      const targetListing = listingIds[i % 10];
+      parallelJoins.push(
+        request(bundle.app)
+          .post(`/api/listings/${targetListing}/request`)
+          .set('Authorization', `Bearer ${buyerToken}`)
+          .send({ verificationId: '24NEC0009911' })
+      );
+    }
+    const outcomes = await Promise.all(parallelJoins);
+    const succeeded = outcomes.filter((res) => res.status === 201);
+    expect(succeeded).toHaveLength(2);
+    expect(outcomes.length - succeeded.length).toBe(18);
+  });
 });

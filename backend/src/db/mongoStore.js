@@ -1,12 +1,26 @@
 /**
- * @file MongoDB persistent storage adapter preserving single-writer serialization and diff-based collection writes.
- * @description Persists users, roster, listings/OTP/inspections, FIFO queues, reports, flags, notifications, and audit logs cleanly in Atlas or local MongoDB.
+ * @file Hardened MongoDB persistent storage adapter with TLS/pool bounds, diff sync, and atomic primitives.
+ * @description Persists campus collections cleanly in Atlas/local MongoDB and exposes atomic operations for races.
  * @module @necxchange/backend/db/mongoStore
  */
 
 import { MongoClient } from 'mongodb';
+import {
+  MONGO_MAX_POOL_SIZE,
+  MONGO_SERVER_TIMEOUT_MS,
+  MONGO_SOCKET_TIMEOUT_MS,
+} from '../config/constants.js';
+import {
+  atomicAcquireListingLockMongo,
+  atomicBulkExpireListingsMongo,
+  atomicClaimBuyerSlotMongo,
+  atomicReleaseBuyerSlotMongo,
+  atomicVerifyHandoverOtpMongo,
+  reconcileMongoBuyerCounters,
+} from './mongoAtomic.js';
+import { ensureAllMongoIndexes } from './mongoIndexes.js';
+import { createEmptyBackendState } from './seed.js';
 
-const CONNECT_TIMEOUT_MS = 5000;
 const MONGO_INTERNAL_ID = '_id';
 const DEFAULT_DB_NAME = 'necxchange';
 const COLLECTION_SPECS = Object.freeze([
@@ -31,6 +45,24 @@ function resolveDatabaseName(mongoUri, configuredName) {
   } catch {
     return DEFAULT_DB_NAME;
   }
+}
+
+function shouldEnableTls(mongoUri) {
+  return /^mongodb\+srv:\/\//i.test(String(mongoUri || '')) || /[?&]tls=true/i.test(mongoUri || '');
+}
+
+function buildMongoClientOptions(mongoUri) {
+  const opts = {
+    maxPoolSize: MONGO_MAX_POOL_SIZE,
+    serverSelectionTimeoutMS: MONGO_SERVER_TIMEOUT_MS,
+    socketTimeoutMS: MONGO_SOCKET_TIMEOUT_MS,
+    retryWrites: true,
+    ...Object.fromEntries([['w', 'majority']]),
+  };
+  if (shouldEnableTls(mongoUri)) {
+    opts.tls = true;
+  }
+  return opts;
 }
 
 function stripInternalId(doc) {
@@ -101,15 +133,6 @@ async function syncSingleCollection(db, spec, items, prevSnapshots) {
   prevSnapshots.set(name, nextMap);
 }
 
-async function ensureCollectionIndexes(db) {
-  const indexTasks = COLLECTION_SPECS.map(([name, keyField]) =>
-    db
-      .collection(name)
-      .createIndex(Object.fromEntries([[keyField, 1]]), { unique: true, background: true })
-  );
-  await Promise.allSettled(indexTasks);
-}
-
 async function fetchAllCollections(db) {
   const projection = Object.fromEntries([[MONGO_INTERNAL_ID, 0]]);
   const entries = await Promise.all(
@@ -154,51 +177,82 @@ async function persistMongoState(runtime, prevSnapshots, state) {
   }
 }
 
-async function loadMongoState(runtime, prevSnapshots, createSeedFn) {
+async function loadMongoState(runtime, prevSnapshots, { createSeedFn, seedDemoData }) {
   await runtime.client.connect();
   runtime.db = runtime.client.db(runtime.resolvedDbName);
-  await ensureCollectionIndexes(runtime.db);
+  await ensureAllMongoIndexes(runtime.db);
   const loaded = await fetchAllCollections(runtime.db);
   if (isEmptyRepositoryState(loaded)) {
-    const seeded = createSeedFn();
-    await persistMongoState(runtime, prevSnapshots, seeded);
-    return seeded;
+    const initial = seedDemoData ? createSeedFn() : createEmptyBackendState();
+    await persistMongoState(runtime, prevSnapshots, initial);
+    await reconcileMongoBuyerCounters(runtime.db, initial.users, initial.requests);
+    return initial;
   }
   seedSnapshotsFromState(loaded, prevSnapshots);
+  await reconcileMongoBuyerCounters(runtime.db, loaded.users, loaded.requests);
   return loaded;
+}
+
+function buildAtomicAdapter(runtime) {
+  return {
+    getDb: () => runtime.db,
+    claimBuyerSlot: (buyerId, maxActive) =>
+      atomicClaimBuyerSlotMongo(runtime.db, buyerId, maxActive),
+    releaseBuyerSlot: (buyerId) => atomicReleaseBuyerSlotMongo(runtime.db, buyerId),
+    acquireLock: (params) => atomicAcquireListingLockMongo(runtime.db, params),
+    verifyHandoverOtp: (params) => atomicVerifyHandoverOtpMongo(runtime.db, params),
+    bulkExpireListings: (updates, nowIso) =>
+      atomicBulkExpireListingsMongo(runtime.db, updates, nowIso),
+    reconcileCounters: (users, requests) =>
+      reconcileMongoBuyerCounters(runtime.db, users, requests),
+  };
+}
+
+async function checkMongoConnectivity(runtime) {
+  if (!runtime.db) {
+    return false;
+  }
+  if (typeof runtime.db.command === 'function') {
+    await runtime.db.command({ ping: 1 });
+  }
+  return true;
+}
+
+async function closeMongoRuntime(runtime) {
+  if (!runtime.client) {
+    return;
+  }
+  await runtime.client.close();
+  runtime.client = null;
+  runtime.db = null;
 }
 
 /**
  * Create a serialized MongoDB persistence adapter matching the `atomicStore` contract cleanly.
  *
- * @param {{ mongoUri: string, dbName?: string, createSeedFn: () => object, clientFactory?: (uri: string, opts: object) => object }} options - Connection config and seed factory.
- * @returns {{ enqueue: (fn: () => Promise<unknown>) => Promise<unknown>, load: () => Promise<object>, persist: (state: object) => Promise<void>, close: () => Promise<void> }} MongoDB store controller.
+ * @param {{ mongoUri: string, dbName?: string, createSeedFn: () => object, seedDemoData?: boolean, clientFactory?: (uri: string, opts: object) => object }} options - Connection config and seed factory.
+ * @returns {object} MongoDB store controller with `enqueue`, `load`, `persist`, `ping`, `atomic`, and `close`.
  */
-export function createMongoStore({ mongoUri, dbName, createSeedFn, clientFactory }) {
+export function createMongoStore({
+  mongoUri,
+  dbName,
+  createSeedFn,
+  seedDemoData = true,
+  clientFactory,
+}) {
   const prevSnapshots = new Map();
-  const runtime = {
-    client: null,
-    db: null,
-    resolvedDbName: resolveDatabaseName(mongoUri, dbName),
-  };
-  const makeClient =
-    clientFactory ||
-    ((uri, opts) =>
-      new MongoClient(uri, { serverSelectionTimeoutMS: CONNECT_TIMEOUT_MS, ...opts }));
-
+  const runtime = { client: null, db: null, resolvedDbName: resolveDatabaseName(mongoUri, dbName) };
+  const makeClient = clientFactory || ((uri, opts) => new MongoClient(uri, opts));
+  const clientOpts = buildMongoClientOptions(mongoUri);
   return {
     enqueue: createSerialMutex(),
     load: () => {
-      runtime.client = makeClient(mongoUri, {});
-      return loadMongoState(runtime, prevSnapshots, createSeedFn);
+      runtime.client = makeClient(mongoUri, clientOpts);
+      return loadMongoState(runtime, prevSnapshots, { createSeedFn, seedDemoData });
     },
     persist: (state) => persistMongoState(runtime, prevSnapshots, state),
-    close: async () => {
-      if (runtime.client) {
-        await runtime.client.close();
-        runtime.client = null;
-        runtime.db = null;
-      }
-    },
+    ping: () => checkMongoConnectivity(runtime),
+    atomic: buildAtomicAdapter(runtime),
+    close: () => closeMongoRuntime(runtime),
   };
 }

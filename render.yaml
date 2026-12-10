@@ -6,15 +6,21 @@ services:
     rootDir: backend
     buildCommand: npm install
     startCommand: npm start
-    healthCheckPath: /api/health
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
+      - key: DB_DRIVER
+        value: mongo
+      - key: SEED_DEMO_DATA
+        value: 'false'
+      - key: NODE_OPTIONS
+        value: --max-old-space-size=384
       - key: ALLOWED_ORIGINS
-        value: https://necxchange.vercel.app
+        value: https://necxchange.vercel.app,https://ne-cxchange-frontend.vercel.app
       - key: MONGODB_URI
         sync: false
+      - key: FACULTY_PIN
+        sync: false
       - key: JWT_SECRET
-        generateValue: true
-      - key: ADMIN_PIN
         generateValue: true

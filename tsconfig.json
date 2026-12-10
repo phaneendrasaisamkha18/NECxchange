@@ -1,0 +1,24 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "allowJs": true,
+    "checkJs": true,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "resolveJsonModule": true,
+    "baseUrl": ".",
+    "paths": {
+      "@necxchange/shared": ["./shared/src/index.js"]
+    }
+  },
+  "include": [
+    "shared/src/clock.js",
+    "shared/src/constants.js",
+    "frontend/src/lib/clock.js",
+    "backend/src/db/mongoIndexes.js",
+    "backend/src/db/mongoAtomic.js"
+  ]
+}

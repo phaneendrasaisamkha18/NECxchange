@@ -13,9 +13,13 @@ import {
   REQUEST_BLOCK_DAYS,
 } from '../constants.js';
 import { addDaysIso } from '../format.js';
-import { emptyInspection, isBothInspectionsComplete } from './queue.js';
+import { getSystemNowMs } from '../clock.js';
+import { emptyInspection, isBothInspectionsComplete, isLockExpired } from './queue.js';
 
 function checkListingOtpState(listing, nowMs) {
+  if (isLockExpired(listing, null, nowMs)) {
+    return '48-hour handover lock expired. Lock released cleanly without buyer penalty.';
+  }
   if (!isBothInspectionsComplete(listing.inspection)) {
     return 'Both seller and buyer must complete the 3-point inspection checklist (Matches photo, Working, No damage) before entering the 4-digit OTP.';
   }
@@ -47,7 +51,7 @@ function checkSellerLockOwnership(actor, listing) {
  * @param {{ actor: object, listing: object, otp: string, nowMs?: number }} params - Verification context.
  * @returns {{ ok: boolean, error: string|null, cleanOtp?: string }} Precheck result.
  */
-export function validateOtpPreconditions({ actor, listing, otp, nowMs = Date.now() }) {
+export function validateOtpPreconditions({ actor, listing, otp, nowMs = getSystemNowMs() }) {
   const ownershipError = checkSellerLockOwnership(actor, listing);
   if (ownershipError) {
     return { ok: false, error: ownershipError };

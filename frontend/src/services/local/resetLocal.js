@@ -5,6 +5,7 @@
  */
 
 import { MS_PER_MINUTE, RESET_OTP_EXPIRY_MINUTES } from '@necxchange/shared';
+import { nowMs } from '../../lib/clock';
 import { normalizePhone, normalizeRegId } from '../../lib/format';
 import { validatePasskey, validatePhone, validateRegId } from '../../lib/validation';
 import { generateFourDigitOtp, sha256 } from '../cryptoService';
@@ -31,7 +32,7 @@ export async function requestOtpForReset(params) {
     };
   }
   const otp = generateFourDigitOtp();
-  const expiresAt = new Date(Date.now() + RESET_OTP_EXPIRY_MINUTES * MS_PER_MINUTE).toISOString();
+  const expiresAt = new Date(nowMs() + RESET_OTP_EXPIRY_MINUTES * MS_PER_MINUTE).toISOString();
   writeResetOtpMap({ ...readResetOtpMap(), [cleanId]: { otp, expiresAt, verified: false } });
   return { ok: true, data: { sent: true, expiresAt, demoOtp: otp }, error: null };
 }
@@ -46,7 +47,7 @@ export async function verifyResetOtp(params) {
   const cleanId = normalizeRegId(params.regId);
   const otpMap = readResetOtpMap();
   const entry = Reflect.get(otpMap, cleanId);
-  if (!entry || new Date(entry.expiresAt).getTime() <= Date.now()) {
+  if (!entry || new Date(entry.expiresAt).getTime() <= nowMs()) {
     return {
       ok: false,
       data: null,
@@ -63,7 +64,7 @@ export async function verifyResetOtp(params) {
 
 function hasValidResetOtp(otpMap, cleanId, rawOtp) {
   const entry = Reflect.get(otpMap, cleanId);
-  if (!entry || new Date(entry.expiresAt).getTime() <= Date.now()) {
+  if (!entry || new Date(entry.expiresAt).getTime() <= nowMs()) {
     return false;
   }
   return entry.verified || String(rawOtp || '').trim() === entry.otp;

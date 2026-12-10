@@ -6,6 +6,7 @@
 
 import {
   emptyInspection,
+  LOCK_TIMEOUT_MS,
   sortAndRenumberQueue,
   validateRequestEligibility,
 } from '@necxchange/shared';
@@ -155,12 +156,14 @@ function recordLockNotices({ state, listing, targetReq, actor, nowIso }) {
  */
 export function recordLockedHandoverState(ctx) {
   const { state, listing, targetReq, actor, nowIso } = ctx;
+  const lockExpiresAt = new Date(new Date(nowIso).getTime() + LOCK_TIMEOUT_MS).toISOString();
   Object.assign(targetReq, { status: 'locked', updatedAt: nowIso });
   Object.assign(listing, {
     status: 'Fixed/Locked',
     lockedRequestId: targetReq.id,
     lockedBuyerId: targetReq.buyerId,
     lockedAt: nowIso,
+    lockExpiresAt,
     otpCode: null,
     otpExpiresAt: null,
     otpAttempts: 0,

@@ -4,6 +4,7 @@
  * @module @necxchange/frontend/services/local/queueHandoverLocal
  */
 
+import { nowIso as getClockIso } from '../../lib/clock';
 import { readDb, writeDb } from '../storage';
 import {
   emptyInspection,
@@ -70,12 +71,7 @@ export async function submitInspection(actorId, params) {
   if (check.error) {
     return { ok: false, data: null, error: check.error };
   }
-  const inspection = persistInspectionRecord(
-    db,
-    check.listing,
-    check.isSeller,
-    new Date().toISOString()
-  );
+  const inspection = persistInspectionRecord(db, check.listing, check.isSeller, getClockIso());
   return {
     ok: true,
     data: {

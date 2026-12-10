@@ -27,6 +27,25 @@ function createTimestampHelpers(nowMs) {
 }
 
 /**
+ * Create a clean empty repository document when `SEED_DEMO_DATA=false` in production.
+ *
+ * @returns {{ users: Array, roster: Array, listings: Array, requests: Array, reports: Array, wrongOtpFlags: Array, notifications: Array, auditEvents: Array, resetOtps: object }} Empty store state.
+ */
+export function createEmptyBackendState() {
+  return {
+    users: [],
+    roster: [],
+    listings: [],
+    requests: [],
+    reports: [],
+    wrongOtpFlags: [],
+    notifications: [],
+    auditEvents: [],
+    resetOtps: {},
+  };
+}
+
+/**
  * Create a complete deterministic seed state anchored to `nowMs`.
  *
  * @param {{ nowMs?: number, isTest?: boolean }} [options] - Seed clock and bcrypt cost options.

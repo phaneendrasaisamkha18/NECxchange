@@ -5,6 +5,7 @@
  */
 
 import { validateRequestEligibility } from '@necxchange/shared';
+import { nowIso as getClockIso } from '../../lib/clock';
 import { generateId } from '../cryptoService';
 import { readDb, writeDb } from '../storage';
 import { reconcileSuspension } from './authLocal';
@@ -120,13 +121,13 @@ export async function requestItem(actorId, params) {
   if (!check.ok) {
     return failIfLocksChanged(db, locksChanged, check.error);
   }
-  const nowIso = new Date().toISOString();
+  const currentIso = getClockIso();
   return recordJoinedQueue({
     db,
     actor,
     listing,
-    newReq: buildQueueReqEntity(actor, listing, check, nowIso),
-    nowIso,
+    newReq: buildQueueReqEntity(actor, listing, check, currentIso),
+    nowIso: currentIso,
   });
 }
 
@@ -167,7 +168,7 @@ export async function cancelRequest(actorId, params) {
   if (!targetReq || !listing) {
     return failIfLocksChanged(db, locksChanged, 'Queue request not found.');
   }
-  applyCancelUpdate(db, listing, targetReq, new Date().toISOString());
+  applyCancelUpdate(db, listing, targetReq, getClockIso());
   return { ok: true, data: { listing: sanitizeListingForViewer(listing, actorId) }, error: null };
 }
 
@@ -236,7 +237,7 @@ export async function acceptRequest(actorId, params) {
   if (!ordered[0] || ordered[0].id !== targetReq.id) {
     return { ok: false, data: null, error: 'Strict FIFO rule: accept buyer #1 first.' };
   }
-  lockRequestAndNotify(db, listing, targetReq, new Date().toISOString());
+  lockRequestAndNotify(db, listing, targetReq, getClockIso());
   writeDb(db);
   return { ok: true, data: { listing: sanitizeListingForViewer(listing, actorId) }, error: null };
 }
@@ -280,7 +281,7 @@ export async function rejectNoShow(actorId, params) {
   ) {
     return { ok: false, data: null, error: 'Only the currently locked #1 buyer can be released.' };
   }
-  const promoted = commitNoShowRelease(db, listing, targetReq, new Date().toISOString());
+  const promoted = commitNoShowRelease(db, listing, targetReq, getClockIso());
   return {
     ok: true,
     data: { listing: sanitizeListingForViewer(listing, actorId), promoted },

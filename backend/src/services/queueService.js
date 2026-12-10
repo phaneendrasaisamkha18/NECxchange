@@ -1,10 +1,10 @@
 /**
- * @file Serialized FIFO queue management service (request join, cancel, #1 accept, no-show release).
- * @description Delegates handover and join/lock primitives cleanly under modular function caps.
+ * @file Serialized FIFO queue, atomic Mongo counter/lock enforcement, lazy expiry check, and OTP handover service.
+ * @description Coordinates queue join/cancel/accept/no-show, handover inspection/OTP, and Mongo atomic primitives.
  * @module @necxchange/backend/services/queueService
  */
 
-import { sortAndRenumberQueue } from '@necxchange/shared';
+import { isLockExpired, MAX_ACTIVE_REQUESTS, sortAndRenumberQueue } from '@necxchange/shared';
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { generateSecureOtp } from '../utils/timingSafe.js';
 import {
@@ -19,6 +19,18 @@ import {
 } from './queueJoinAndLock.js';
 import { advanceQueueOrReopenListing, appendAuditEvent } from './queueMutations.js';
 import { sanitizeListingForViewer } from './serializers.js';
+
+async function reconcileExpiredIfDue({ repo, clock, sweeper, listingId }) {
+  if (!sweeper || !listingId) {
+    return;
+  }
+  const { indexes } = repo.snapshot();
+  const listing = indexes.listingsById.get(listingId);
+  const lockedReq = listing ? indexes.requestsById.get(listing.lockedRequestId) : null;
+  if (isLockExpired(listing, lockedReq, clock.nowMs())) {
+    await sweeper.reconcileExpiredForListings([listingId]);
+  }
+}
 
 function resolveAfterCancel(state, listing, targetReq, ctx) {
   const wasLocked = listing.lockedRequestId === targetReq.id;
@@ -88,14 +100,18 @@ function handleRejectNoShowMutation(ctx) {
     actorRegId: actor.regId,
     targetRegId: targetReq.buyerRegId,
     note: promoted
-      ? `Seller released #1 no-show; lock advanced to #2 (${promoted.buyerRegId}).`
+      ? `Seller released #1 no-show; lock moved to #2 (${promoted.buyerRegId}).`
       : 'Seller released #1 no-show; listing reopened to Available.',
     createdAt: nowIso,
   });
   return { listing: sanitizeListingForViewer(listing, actor.id), promoted };
 }
 
-function buildHandoverServiceMethods(deps) {
+async function syncAtomicCounters(atomic, holder) {
+  await atomic.reconcileCounters(holder.state.users, holder.state.requests);
+}
+
+function buildHandoverMethods(deps) {
   const { repo, clock, sweeper } = deps;
   const runInspect = (ctx, actor, id) =>
     handleInspectionMutation({ ...ctx, actor, listingId: id, nowIso: clock.nowIso() });
@@ -104,13 +120,48 @@ function buildHandoverServiceMethods(deps) {
   const runVerify = (ctx, actor, args) =>
     handleVerifyOtpMutation({ ...ctx, actor, ...args, clock, sweeper });
   return {
-    submitInspection: (actor, { listingId }) =>
-      repo.mutate((ctx) => runInspect(ctx, actor, listingId), ['listings']),
-    sendOtp: (actor, { listingId }) =>
-      repo.mutate((ctx) => runSend(ctx, actor, listingId), ['listings']),
-    verifyOtp: (actor, params) =>
-      repo.mutate((ctx) => runVerify(ctx, actor, params), ['listings', 'stats']),
+    submitInspection: async (actor, { listingId }) => {
+      await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
+      return repo.mutate((ctx) => runInspect(ctx, actor, listingId), ['listings']);
+    },
+    sendOtp: async (actor, { listingId }) => {
+      await reconcileExpiredIfDue({ repo, clock, sweeper, listingId });
+      return repo.mutate((ctx) => runSend(ctx, actor, listingId), ['listings']);
+    },
+    verifyOtp: async (actor, params) => {
+      await reconcileExpiredIfDue({ repo, clock, sweeper, listingId: params.listingId });
+      return repo.mutate(
+        (ctx) => runVerify(ctx, actor, params),
+        ['listings', 'stats'],
+        syncAtomicCounters
+      );
+    },
   };
+}
+
+async function executeJoinWithAtomicSlot(deps, actor, args) {
+  const { repo, clock, sweeper } = deps;
+  await reconcileExpiredIfDue({ repo, clock, sweeper, listingId: args.listingId });
+  if (repo.atomic) {
+    const claimed = await repo.atomic.claimBuyerSlot(actor.id, MAX_ACTIVE_REQUESTS);
+    if (!claimed) {
+      throw new ConflictError(
+        `Queue limit reached: maximum ${MAX_ACTIVE_REQUESTS} active item requests allowed per student.`
+      );
+    }
+  }
+  try {
+    return await repo.mutate(
+      (ctx) => handleJoinQueueMutation({ ...ctx, actor, ...args, clock }),
+      ['listings', 'stats'],
+      syncAtomicCounters
+    );
+  } catch (err) {
+    if (repo.atomic) {
+      await repo.atomic.releaseBuyerSlot(actor.id);
+    }
+    throw err;
+  }
 }
 
 function executeAcceptRequest(deps, { state, indexes }, actor, params) {
@@ -120,28 +171,36 @@ function executeAcceptRequest(deps, { state, indexes }, actor, params) {
   return { listing: sanitizeListingForViewer(listing, actor.id) };
 }
 
+function runLockedMutation(deps, mutatorFn) {
+  return async (actor, params) => {
+    await reconcileExpiredIfDue({ ...deps, listingId: params.listingId });
+    return deps.repo.mutate(
+      (ctx) => mutatorFn(ctx, actor, params),
+      ['listings', 'stats'],
+      syncAtomicCounters
+    );
+  };
+}
+
 /**
- * Create a thread-safe queue and handover service backed by serialized repo mutations and sweeper.
+ * Create a thread-safe queue and handover service backed by serialized repo mutations, atomic Mongo counters, and sweeper.
  *
  * @param {{ repo: object, clock: object, sweeper: object }} deps - Service dependencies.
  * @returns {object} Queue and handover service methods.
  */
 export function createQueueService(deps) {
-  const { repo, clock, sweeper } = deps;
-  const runJoin = (ctx, actor, args) => handleJoinQueueMutation({ ...ctx, actor, ...args, clock });
+  const { clock, sweeper } = deps;
   const runCancel = (ctx, actor, args) =>
     handleCancelMutation({ ...ctx, actor, ...args, nowIso: clock.nowIso(), sweeper });
   const runReject = (ctx, actor, args) =>
     handleRejectNoShowMutation({ ...ctx, actor, ...args, nowIso: clock.nowIso(), sweeper });
   return {
-    requestItem: (actor, args) =>
-      repo.mutate((ctx) => runJoin(ctx, actor, args), ['listings', 'stats']),
-    cancelRequest: (actor, args) =>
-      repo.mutate((ctx) => runCancel(ctx, actor, args), ['listings', 'stats']),
-    acceptRequest: (actor, args) =>
-      repo.mutate((ctx) => executeAcceptRequest(deps, ctx, actor, args), ['listings', 'stats']),
-    rejectNoShow: (actor, args) =>
-      repo.mutate((ctx) => runReject(ctx, actor, args), ['listings', 'stats']),
-    ...buildHandoverServiceMethods(deps),
+    requestItem: (actor, args) => executeJoinWithAtomicSlot(deps, actor, args),
+    cancelRequest: runLockedMutation(deps, runCancel),
+    acceptRequest: runLockedMutation(deps, (ctx, actor, args) =>
+      executeAcceptRequest(deps, ctx, actor, args)
+    ),
+    rejectNoShow: runLockedMutation(deps, runReject),
+    ...buildHandoverMethods(deps),
   };
 }

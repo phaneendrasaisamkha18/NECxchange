@@ -4,6 +4,7 @@
  * @module @necxchange/frontend/services/api/httpClient
  */
 
+import { clearTimer, scheduleTimer, syncServerTimeOffset } from '../../lib/clock';
 import { API_TIMEOUT_MS, HEALTH_RETRY_BASE_MS, HEALTH_RETRY_MAX_MS } from '../../lib/constants';
 import { readAdminToken, readApiToken } from '../storage';
 
@@ -63,13 +64,13 @@ function scheduleHealthRecoveryProbe() {
   if (!statusState.hasBackend || statusState.timerId !== null || typeof window === 'undefined') {
     return;
   }
-  statusState.timerId = window.setTimeout(async () => {
+  statusState.timerId = scheduleTimer(async () => {
     statusState.timerId = null;
     try {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), API_TIMEOUT_MS);
+      const timeout = scheduleTimer(() => controller.abort(), API_TIMEOUT_MS);
       const res = await fetch(`${RAW_BASE_URL}/health`, { signal: controller.signal });
-      window.clearTimeout(timeout);
+      clearTimer(timeout);
       if (res.ok) {
         markApiOnline();
         return;
@@ -128,20 +129,13 @@ function buildRequestHeaders(extraHeaders) {
 
 function createAbortBundle(externalSignal) {
   const controller = new AbortController();
-  const timer =
-    typeof window !== 'undefined'
-      ? window.setTimeout(() => controller.abort(), API_TIMEOUT_MS)
-      : null;
+  const timer = scheduleTimer(() => controller.abort(), API_TIMEOUT_MS);
   if (externalSignal) {
     externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
   }
   return {
     signal: controller.signal,
-    clear: () => {
-      if (timer !== null && typeof window !== 'undefined') {
-        window.clearTimeout(timer);
-      }
-    },
+    clear: () => clearTimer(timer),
   };
 }
 
@@ -157,6 +151,12 @@ function buildNetworkError(err) {
   const networkErr = new Error(err?.message || 'Backend unreachable.');
   networkErr.isNetworkFailure = true;
   return networkErr;
+}
+
+function parseSuccessEnvelope(payload) {
+  syncServerTimeOffset(payload?.serverNow);
+  markApiOnline();
+  return normalizeApiEnvelope(payload);
 }
 
 /**
@@ -178,9 +178,7 @@ export async function apiRequest(path, options = {}) {
     if (res.status >= HTTP_SERVER_ERR_START) {
       throw new Error(`HTTP ${res.status}`);
     }
-    const payload = await res.json();
-    markApiOnline();
-    return normalizeApiEnvelope(payload);
+    return parseSuccessEnvelope(await res.json());
   } catch (err) {
     if (options.signal?.aborted) {
       return { ok: false, data: null, error: 'Request cancelled.' };

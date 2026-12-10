@@ -5,6 +5,7 @@
  */
 
 import { ADMIN_DEMO_PIN, parseRosterCsvText } from '@necxchange/shared';
+import { nowIso, nowMs } from '../../lib/clock';
 import { formatDate, normalizeHallTicket, normalizePhone, normalizeRegId } from '../../lib/format';
 import { validatePasskey, validateRegId, validateSignUpForm } from '../../lib/validation';
 import { generateId, sha256 } from '../cryptoService';
@@ -46,7 +47,7 @@ export function reconcileSuspension(db, user) {
   if (!user || !user.suspendedUntil) {
     return false;
   }
-  if (new Date(user.suspendedUntil).getTime() <= Date.now()) {
+  if (new Date(user.suspendedUntil).getTime() <= nowMs()) {
     Object.assign(user, { suspendedUntil: null });
     writeDb(db);
     return false;
@@ -143,7 +144,7 @@ function buildLocalStudentRecord(rosterEntry, payload, passkeyHash) {
     hallTicketLocked: !isFirstYear && Boolean(ht),
     suspendedUntil: null,
     requestBlockedUntil: null,
-    createdAt: new Date().toISOString(),
+    createdAt: nowIso(),
   };
 }
 

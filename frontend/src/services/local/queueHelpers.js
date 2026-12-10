@@ -10,6 +10,7 @@ import {
   isLockExpired,
   sortAndRenumberQueue,
 } from '@necxchange/shared';
+import { nowIso as getClockIso, nowMs as getClockMs } from '../../lib/clock';
 import { generateId } from '../cryptoService';
 
 const LOCKED_OR_COMPLETED = new Set(['Fixed/Locked', 'Sold', 'Donated']);
@@ -93,7 +94,7 @@ export function recordAuditEvent(db, fields) {
     actorRegId: fields.actorRegId || '',
     targetRegId: fields.targetRegId || '',
     note: fields.note || '',
-    createdAt: fields.createdAt || new Date().toISOString(),
+    createdAt: fields.createdAt || getClockIso(),
   };
   db.auditEvents.unshift(entry);
   return entry;
@@ -140,7 +141,7 @@ function notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso }) {
  * @returns {object|null} Next locked request or null.
  */
 export function advanceQueueOrReopen(db, listing) {
-  const nowIso = new Date().toISOString();
+  const currentIso = getClockIso();
   const nextPending = db.requests
     .filter((req) => req.listingId === listing.id && req.status === 'pending')
     .sort((first, second) => Date.parse(first.createdAt) - Date.parse(second.createdAt))[0];
@@ -160,7 +161,7 @@ export function advanceQueueOrReopen(db, listing) {
     renumberQueue(db, listing.id);
     return null;
   }
-  notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso });
+  notifyPromotedQueueBuyer({ db, listing, nextPending, nowIso: currentIso });
   return nextPending;
 }
 
@@ -216,18 +217,18 @@ function expireSingleListing(db, listing, nowIso) {
  * Reconcile any active lock older than 48 hours and return whether any lock expired.
  *
  * @param {object} db - Local database snapshot.
- * @param {number} [nowMs=Date.now()] - Reference timestamp in epoch ms.
+ * @param {number} [referenceNowMs=getClockMs()] - Reference timestamp in epoch ms.
  * @returns {boolean} True when at least one lock expired.
  */
-export function reconcileExpiredLocks(db, nowMs = Date.now()) {
+export function reconcileExpiredLocks(db, referenceNowMs = getClockMs()) {
   let changed = false;
-  const nowIso = new Date(nowMs).toISOString();
+  const currentIso = new Date(referenceNowMs).toISOString();
   for (const listing of db.listings) {
     const lockedReq = listing.lockedRequestId
       ? db.requests.find((req) => req.id === listing.lockedRequestId)
       : null;
-    if (isLockExpired(listing, lockedReq, nowMs)) {
-      expireSingleListing(db, listing, nowIso);
+    if (isLockExpired(listing, lockedReq, referenceNowMs)) {
+      expireSingleListing(db, listing, currentIso);
       changed = true;
     }
   }

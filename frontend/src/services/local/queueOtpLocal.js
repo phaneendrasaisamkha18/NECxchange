@@ -10,6 +10,7 @@ import {
   REQUEST_BLOCK_DAYS,
   validateOtpPreconditions,
 } from '@necxchange/shared';
+import { nowIso as getClockIso, nowMs as getClockMs } from '../../lib/clock';
 import { addDaysIso, formatDate } from '../../lib/format';
 import { generateFourDigitOtp, generateId } from '../cryptoService';
 import { readDb, writeDb } from '../storage';
@@ -21,7 +22,7 @@ import {
 } from './queueHelpers';
 
 function recordSentOtpLocally({ db, listing, otp, expiresAt, nowIso }) {
-  const resetAttempts = !listing.otpExpiresAt || Date.parse(listing.otpExpiresAt) <= Date.now();
+  const resetAttempts = !listing.otpExpiresAt || Date.parse(listing.otpExpiresAt) <= getClockMs();
   Object.assign(listing, {
     otpCode: otp,
     otpExpiresAt: expiresAt,
@@ -64,8 +65,8 @@ export async function sendOtp(actorId, params) {
     return { ok: false, data: null, error: 'Lock item to buyer #1 before sending handover OTP.' };
   }
   const otp = generateFourDigitOtp();
-  const expiresAt = new Date(Date.now() + OTP_EXPIRY_MS).toISOString();
-  recordSentOtpLocally({ db, listing, otp, expiresAt, nowIso: new Date().toISOString() });
+  const expiresAt = new Date(getClockMs() + OTP_EXPIRY_MS).toISOString();
+  recordSentOtpLocally({ db, listing, otp, expiresAt, nowIso: getClockIso() });
   writeDb(db);
   return {
     ok: true,
@@ -209,17 +210,7 @@ function completeOtpOutcome(db, { listing, lockedReq, actor, buyer, outcome, now
   };
 }
 
-function executeOtpOutcome(db, { listing, actor, check }) {
-  const buyer = db.users.find((usr) => usr.id === listing.lockedBuyerId) || null;
-  const lockedReq = db.requests.find((req) => req.id === listing.lockedRequestId) || null;
-  const nowIso = new Date().toISOString();
-  const outcome = evaluateOtpAttempt({ listing, cleanOtp: check.cleanOtp, nowIso });
-  if (outcome.outcome === 'completed') {
-    return completeOtpOutcome(db, { listing, lockedReq, actor, buyer, outcome, nowIso });
-  }
-  if (outcome.outcome === 'retry') {
-    return processOtpRetry(db, { listing, actor, buyer, outcome, nowIso });
-  }
+function finalizeStrikeOutBlock(db, { listing, lockedReq, actor, buyer, nowIso }) {
   const blockedUntil = applyLocalThreeStrikes(db, { listing, lockedReq, actor, buyer, nowIso });
   writeDb(db);
   return {
@@ -231,6 +222,27 @@ function executeOtpOutcome(db, { listing, actor, check }) {
     },
     error: null,
   };
+}
+
+function executeOtpOutcome(db, { listing, actor, check }) {
+  const buyer = db.users.find((usr) => usr.id === listing.lockedBuyerId) || null;
+  const lockedReq = db.requests.find((req) => req.id === listing.lockedRequestId) || null;
+  const currentIso = getClockIso();
+  const outcome = evaluateOtpAttempt({ listing, cleanOtp: check.cleanOtp, nowIso: currentIso });
+  if (outcome.outcome === 'completed') {
+    return completeOtpOutcome(db, {
+      listing,
+      lockedReq,
+      actor,
+      buyer,
+      outcome,
+      nowIso: currentIso,
+    });
+  }
+  if (outcome.outcome === 'retry') {
+    return processOtpRetry(db, { listing, actor, buyer, outcome, nowIso: currentIso });
+  }
+  return finalizeStrikeOutBlock(db, { listing, lockedReq, actor, buyer, nowIso: currentIso });
 }
 
 /**

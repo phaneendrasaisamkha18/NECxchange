@@ -5,6 +5,7 @@
  */
 
 import { LOCK_TIMEOUT_MS, MAX_ACTIVE_REQUESTS } from '../constants.js';
+import { getSystemNowMs } from '../clock.js';
 import { normalizeHallTicket } from '../format.js';
 
 /**
@@ -130,7 +131,7 @@ export function validateRequestEligibility({
   listing,
   requests,
   verificationId,
-  nowMs = Date.now(),
+  nowMs = getSystemNowMs(),
 }) {
   const blocker =
     checkActorAccountFlags(actor, nowMs) || checkListingVisibilityForBuyer(actor, listing);
@@ -197,10 +198,17 @@ function resolveLockAnchorTimestamp(listing, lockedReq) {
  *
  * @param {object} listing - Listing record.
  * @param {object|null|undefined} lockedReq - Currently locked request record.
- * @param {number} [nowMs=Date.now()] - Current epoch milliseconds.
+ * @param {number} [nowMs=getSystemNowMs()] - Current epoch milliseconds.
  * @returns {boolean} True when locked duration is >= 48 hours.
  */
-export function isLockExpired(listing, lockedReq, nowMs = Date.now()) {
+export function isLockExpired(listing, lockedReq, nowMs = getSystemNowMs()) {
+  if (!isActivelyLockedListing(listing)) {
+    return false;
+  }
+  if (listing.lockExpiresAt) {
+    const expMs = new Date(listing.lockExpiresAt).getTime();
+    return !Number.isNaN(expMs) && nowMs >= expMs;
+  }
   const anchor = resolveLockAnchorTimestamp(listing, lockedReq);
   if (!anchor) {
     return false;

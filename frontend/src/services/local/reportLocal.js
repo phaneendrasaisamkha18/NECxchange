@@ -8,6 +8,7 @@ import {
   buildEvidenceSnapshot,
   classifyReportUrgency as sharedClassifyUrgency,
 } from '@necxchange/shared';
+import { nowIso as getClockIso } from '../../lib/clock';
 import { generateId } from '../cryptoService';
 import { readDb, writeDb } from '../storage';
 import { reconcileExpiredLocks, recordAuditEvent } from './queueHelpers';
@@ -162,7 +163,7 @@ export async function submitReport(actorId, params) {
     reason: params.reason,
     cleanDetails,
     urgencyData: sharedClassifyUrgency({ reason: params.reason, details: cleanDetails }),
-    nowIso: new Date().toISOString(),
+    nowIso: getClockIso(),
   });
   return { ok: true, data: { report: newRep }, error: null };
 }
@@ -200,8 +201,14 @@ function recordHelpEscalation(db, { actor, listing, isSeller, details }) {
   const cleanDetails =
     String(details || '').trim() ||
     'Immediate help requested via Need help button during active campus meet-up.';
-  const nowIso = new Date().toISOString();
-  const created = buildNeedHelpCase(db, { actor, listing, reportedUser, cleanDetails, nowIso });
+  const currentIso = getClockIso();
+  const created = buildNeedHelpCase(db, {
+    actor,
+    listing,
+    reportedUser,
+    cleanDetails,
+    nowIso: currentIso,
+  });
   db.reports.unshift(created);
   recordAuditEvent(db, {
     eventType: 'NEED_HELP_ESCALATED',
@@ -210,7 +217,7 @@ function recordHelpEscalation(db, { actor, listing, isSeller, details }) {
     actorRegId: actor.regId,
     targetRegId: reportedUser ? reportedUser.regId : '',
     note: `Need help button triggered; High-urgency case ${created.id} opened.`,
-    createdAt: nowIso,
+    createdAt: currentIso,
   });
   writeDb(db);
   return created;

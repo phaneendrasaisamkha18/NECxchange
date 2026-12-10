@@ -7,6 +7,7 @@
 import {
   emptyInspection,
   isBothInspectionsComplete,
+  LOCK_TIMEOUT_MS,
   sortAndRenumberQueue,
 } from '@necxchange/shared';
 import { generateEntityId } from '../utils/timingSafe.js';
@@ -51,12 +52,14 @@ export function appendNotification(state, notifFields) {
 }
 
 function lockNextPendingBuyer(state, listing, nextPending, nowIso) {
+  const lockExpiresAt = new Date(new Date(nowIso).getTime() + LOCK_TIMEOUT_MS).toISOString();
   Object.assign(nextPending, { status: 'locked', updatedAt: nowIso });
   Object.assign(listing, {
     status: 'Fixed/Locked',
     lockedRequestId: nextPending.id,
     lockedBuyerId: nextPending.buyerId,
     lockedAt: nowIso,
+    lockExpiresAt,
   });
   sortAndRenumberQueue(state.requests, listing.id);
   appendNotification(state, {
@@ -99,6 +102,7 @@ export function advanceQueueOrReopenListing(state, listing, nowIso) {
     lockedRequestId: null,
     lockedBuyerId: null,
     lockedAt: null,
+    lockExpiresAt: null,
   });
   sortAndRenumberQueue(state.requests, listing.id);
   return null;
@@ -136,6 +140,7 @@ export function applyHandoverSuccess(params) {
   Object.assign(listing, {
     status: finalStatus,
     completedAt: nowIso,
+    lockExpiresAt: null,
     otpCode: null,
     otpExpiresAt: null,
     otpAttempts: 0,

@@ -4,7 +4,12 @@
  * @module @necxchange/backend/middleware/errorHandler
  */
 
-import { HTTP_INTERNAL, HTTP_NOT_FOUND } from '../config/constants.js';
+import {
+  HTTP_BAD_REQUEST,
+  HTTP_CONTENT_TOO_LARGE,
+  HTTP_INTERNAL,
+  HTTP_NOT_FOUND,
+} from '../config/constants.js';
 import { AppError } from '../utils/errors.js';
 
 /**
@@ -28,10 +33,32 @@ function resolveClientMessage(err, isOperational, isProduction) {
   return isOperational || !isProduction ? rawMessage : 'An unexpected server error occurred.';
 }
 
+function resolveBodyParserError(err) {
+  const isTooLarge = err?.type === 'entity.too.large' || err?.status === HTTP_CONTENT_TOO_LARGE;
+  if (isTooLarge) {
+    return { status: HTTP_CONTENT_TOO_LARGE, code: 'ERR_PAYLOAD_TOO_LARGE', isOperational: true };
+  }
+  if (err?.type === 'entity.parse.failed') {
+    return { status: HTTP_BAD_REQUEST, code: 'ERR_INVALID_JSON', isOperational: true };
+  }
+  return null;
+}
+
+function resolveHttpMapping(err) {
+  const parserErr = resolveBodyParserError(err);
+  if (parserErr) {
+    return parserErr;
+  }
+  const isOperational = err instanceof AppError || Boolean(err?.isOperational);
+  return {
+    status: isOperational ? err.status : HTTP_INTERNAL,
+    code: isOperational ? err.code : 'ERR_INTERNAL',
+    isOperational,
+  };
+}
+
 function buildErrorResponsePayload(err, req, isProduction) {
-  const isOperational = err instanceof AppError || Boolean(err && err.isOperational);
-  const status = isOperational ? err.status : HTTP_INTERNAL;
-  const code = isOperational ? err.code : 'ERR_INTERNAL';
+  const { status, code, isOperational } = resolveHttpMapping(err);
 
   return {
     status,

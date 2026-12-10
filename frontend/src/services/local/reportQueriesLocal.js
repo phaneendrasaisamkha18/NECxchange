@@ -5,6 +5,7 @@
  */
 
 import { computeImpactStats } from '@necxchange/shared';
+import { nowMs } from '../../lib/clock';
 import { readAdminUnlocked, readDb, writeDb } from '../storage';
 import { sanitizeUser } from './authLocal';
 import { reconcileExpiredLocks } from './queueHelpers';
@@ -22,8 +23,7 @@ function compareReportsByPriority(first, second) {
 function projectAdminReport(rep, users) {
   const target = users.find((usr) => usr.id === rep.reportedUserId);
   const suspended =
-    Boolean(target && target.suspendedUntil) &&
-    new Date(target.suspendedUntil).getTime() > Date.now();
+    Boolean(target && target.suspendedUntil) && new Date(target.suspendedUntil).getTime() > nowMs();
   return {
     ...rep,
     reportedUserName: target ? target.fullName : 'Unknown Student',

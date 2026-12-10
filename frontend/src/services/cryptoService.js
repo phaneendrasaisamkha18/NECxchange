@@ -4,6 +4,7 @@
  * @module @necxchange/frontend/services/cryptoService
  */
 
+import { nowMs as getClockMs } from '../lib/clock';
 import { formatOtpFromInt, OTP_MODULO, SHA256_INIT, SHA256_K, SHA256_SHIFTS } from './cryptoDeps';
 
 const BITS_PER_BYTE = 8;
@@ -128,7 +129,7 @@ function getUnbiasedRandomInt(upperBound) {
     window.crypto.getRandomValues(arr);
     return arr[0] % upperBound;
   }
-  return Math.floor((Date.now() * MASK_256) % upperBound);
+  return Math.floor((getClockMs() * MASK_256) % upperBound);
 }
 
 /**
@@ -148,5 +149,5 @@ export function generateFourDigitOtp() {
  */
 export function generateId(prefix = 'id') {
   const rand = getUnbiasedRandomInt(ID_RAND_MOD).toString(HEX_RADIX);
-  return `${prefix}_${Date.now().toString(HEX_RADIX)}_${rand}`;
+  return `${prefix}_${getClockMs().toString(HEX_RADIX)}_${rand}`;
 }
