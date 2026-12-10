@@ -1,6 +1,6 @@
 /**
  * @file Wrong-OTP Handover Flags admin tab displaying 7-day blocked buyers.
- * @description Uses IdText, formatPersonName, and clean Inter/Plus Jakarta Sans typography.
+ * @description Uses IdText, formatPersonName, and clean DM Sans/Outfit typography.
  * @module @necxchange/frontend/ui/screens/admin/AdminFlagsTab
  */
 

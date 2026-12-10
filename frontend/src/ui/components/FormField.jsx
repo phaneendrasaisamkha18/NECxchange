@@ -36,14 +36,14 @@ function FieldMessage(props) {
   const { id, helper, error } = props;
   if (error) {
     return (
-      <p id={`${id}-error`} role="alert" className="text-xs font-medium text-crimson">
+      <p id={`${id}-error`} role="alert" className="text-sm font-medium text-crimson">
         {error}
       </p>
     );
   }
   if (helper) {
     return (
-      <p id={`${id}-helper`} className="text-xs text-slate">
+      <p id={`${id}-helper`} className="text-sm text-slate">
         {helper}
       </p>
     );

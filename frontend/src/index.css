@@ -4,9 +4,10 @@
 
 @layer base {
   html {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: 'DM Sans', system-ui, sans-serif;
     font-size: 16px;
-    line-height: 24px;
+    line-height: 1.6;
+    letter-spacing: 0em;
     color: theme('colors.ink');
     background-color: theme('colors.canvas');
     -webkit-font-smoothing: antialiased;
@@ -28,10 +29,15 @@
   }
 
   h1,
-  h2,
+  h2 {
+    font-family: 'Outfit', system-ui, sans-serif;
+    letter-spacing: -0.01em;
+    color: theme('colors.ink');
+  }
+
   h3 {
-    font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
-    letter-spacing: -0.02em;
+    font-family: 'DM Sans', system-ui, sans-serif;
+    letter-spacing: 0em;
     color: theme('colors.ink');
   }
 
@@ -56,7 +62,7 @@
 .card-surface {
   background-color: theme('colors.card');
   border: 1px solid theme('colors.border');
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: theme('boxShadow.card');
 }
 
@@ -64,13 +70,13 @@
 .card-stone {
   background-color: theme('colors.canvas');
   border: 1px solid theme('colors.border');
-  border-radius: 10px;
+  border-radius: 12px;
 }
 
 .card-interactive {
   background-color: theme('colors.card');
   border: 1px solid theme('colors.border');
-  border-radius: 10px;
+  border-radius: 12px;
   box-shadow: theme('boxShadow.card');
 }
 

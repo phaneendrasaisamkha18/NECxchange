@@ -93,9 +93,9 @@ export function ListingCard(props) {
       className="group flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-card transition-colors hover:border-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
     >
       <ListingCardMedia listing={listing} showStatusBadge={meta.showStatusBadge} />
-      <div className="flex flex-1 flex-col justify-between gap-3 p-4">
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
+      <div className="flex flex-1 flex-col justify-between gap-3.5 p-5">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2 text-sm">
             <span className="font-semibold text-accent-text">
               {getCategoryLabel(listing.category)}
             </span>
@@ -103,11 +103,11 @@ export function ListingCard(props) {
               {listing.sellerBranch} · {listing.sellerYear} Yr
             </span>
           </div>
-          <h3 className="line-clamp-2 font-display text-lg font-semibold leading-snug text-ink group-hover:text-accent-text">
+          <h3 className="line-clamp-2 font-sans text-lg font-semibold leading-snug text-ink group-hover:text-accent-text">
             {listing.itemName}
           </h3>
           {listing.advisorReason && (
-            <p className="line-clamp-1 text-xs font-medium text-ink-soft">
+            <p className="line-clamp-1 text-sm font-medium text-ink-soft">
               {listing.advisorReason}
             </p>
           )}

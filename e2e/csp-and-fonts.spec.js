@@ -91,8 +91,8 @@ async function collectCspViolationsOnRoutes(page, origin, routes) {
   for (const route of routes) {
     await page.goto(`${origin}${route}`, { waitUntil: 'networkidle' });
     const families = await readLoadedFontFamilies(page);
-    expect(families.some((fam) => fam.includes('Plus Jakarta Sans'))).toBe(true);
-    expect(families.some((fam) => fam.includes('Inter'))).toBe(true);
+    expect(families.some((fam) => fam.includes('Outfit'))).toBe(true);
+    expect(families.some((fam) => fam.includes('DM Sans'))).toBe(true);
     const pageViolations = await page.evaluate(() => window.__cspErrors || []);
     cspViolations.push(...pageViolations);
   }
@@ -100,7 +100,7 @@ async function collectCspViolationsOnRoutes(page, origin, routes) {
 }
 
 test.describe('Step 4 Built CSP & Self-Hosted Font Compliance', () => {
-  test('serves frontend/dist under strict vercel.json CSP with loaded Plus Jakarta Sans & Inter and zero data:font URIs', async ({
+  test('serves frontend/dist under strict vercel.json CSP with loaded Outfit & DM Sans and zero data:font URIs', async ({
     browser,
   }) => {
     const fileMap = loadDistFileMap();

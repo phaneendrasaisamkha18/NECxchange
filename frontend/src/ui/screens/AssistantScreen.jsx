@@ -1,6 +1,6 @@
 /**
  * @file Campus Gear Advisor screen ranking Rs. 0 donations first, showing shortages and Pass-it-on CTA.
- * @description Uses clean Plus Jakarta Sans/Inter typography, omits empty params, and handles zero-listing portals smoothly.
+ * @description Uses clean Outfit/DM Sans typography, omits empty params, and handles zero-listing portals smoothly.
  * @module @necxchange/frontend/ui/screens/AssistantScreen
  */
 

@@ -1,11 +1,12 @@
 /**
  * @file Public landing view introducing NECxchange campus gear sharing and verification rules.
- * @description Uses clean Plus Jakarta Sans and Inter typography without decorative clutter.
+ * @description Uses clean Outfit and DM Sans typography without decorative clutter.
  * @module @necxchange/frontend/ui/screens/WelcomeScreen
  */
 
 import { Link } from 'react-router-dom';
 import { ArrowRight, ShieldCheck, UserPlus } from 'lucide-react';
+import { BrandLogo } from '../components/BrandLogo.jsx';
 import { PublicShell } from '../components/PublicShell.jsx';
 
 const HOW_IT_WORKS_STEPS = [
@@ -34,14 +35,14 @@ function WelcomeHeaderAction() {
     <div className="flex items-center gap-2">
       <Link
         to="/admin"
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-ink-soft hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold text-ink-soft hover:text-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
       >
         <ShieldCheck className="h-4 w-4 text-accent-text" strokeWidth={1.75} aria-hidden="true" />
         <span>Faculty Admin Portal</span>
       </Link>
       <Link
         to="/login"
-        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-ink px-3.5 py-1.5 text-xs font-semibold text-card hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
+        className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg bg-ink px-4 py-2 text-sm font-semibold text-card hover:bg-navy-hover focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text"
       >
         <span>Sign In</span>
         <ArrowRight className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -63,7 +64,7 @@ function HeroSection() {
 
         <h1
           id="welcome-hero-heading"
-          className="font-display text-3xl font-bold leading-tight tracking-tight text-card sm:text-4xl"
+          className="font-display text-3xl font-bold leading-tight text-card sm:text-4xl"
         >
           Pass academic gear across NEC — ₹0 donations and fair student resale.
         </h1>
@@ -96,14 +97,14 @@ function HeroSection() {
 
 function WorkflowStepCards() {
   return (
-    <section aria-label="How NECxchange works" className="grid grid-cols-1 gap-4 md:grid-cols-3">
+    <section aria-label="How NECxchange works" className="grid grid-cols-1 gap-5 md:grid-cols-3">
       {HOW_IT_WORKS_STEPS.map((card) => (
         <article
           key={card.step}
-          className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-5 shadow-card"
+          className="flex flex-col gap-3 rounded-xl border border-border bg-card p-6 shadow-card"
         >
-          <div className="text-xs font-semibold tabular-nums text-accent-text">{card.step}</div>
-          <h2 className="font-display text-lg font-semibold text-ink">{card.title}</h2>
+          <div className="text-sm font-semibold tabular-nums text-accent-text">{card.step}</div>
+          <h2 className="font-display text-lg font-semibold leading-snug text-ink">{card.title}</h2>
           <p className="text-sm leading-relaxed text-ink-soft">{card.description}</p>
         </article>
       ))}
@@ -113,7 +114,7 @@ function WorkflowStepCards() {
 
 function WelcomeFooter() {
   return (
-    <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-4 text-xs text-muted">
+    <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-5 text-sm text-muted">
       <span>Narayana Engineering College (NEC), Nellore · Zero-Ragging Verified Exchange</span>
       <span>Need-help escalations route directly to Faculty Committee review.</span>
     </footer>
@@ -129,6 +130,7 @@ export function WelcomeScreen() {
   return (
     <PublicShell maxWidth="max-w-6xl" headerRight={<WelcomeHeaderAction />}>
       <div className="flex flex-1 flex-col gap-6">
+        <BrandLogo variant="hero" subtitle="By students, for students" />
         <HeroSection />
         <WorkflowStepCards />
         <WelcomeFooter />

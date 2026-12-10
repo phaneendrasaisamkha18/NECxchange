@@ -1,6 +1,6 @@
 /**
  * @file Supply shortages, pass-it-on prompt, and branch/year bundle checklist sections for Campus Advisor.
- * @description Uses clean Inter and Plus Jakarta Sans typography with tabular numerals.
+ * @description Uses clean DM Sans and Outfit typography with tabular numerals.
  * @module @necxchange/frontend/ui/screens/assistant/AdvisorShortageAndChecklist
  */
 

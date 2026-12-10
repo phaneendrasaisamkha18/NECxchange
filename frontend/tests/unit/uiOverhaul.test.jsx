@@ -42,7 +42,7 @@ describe('Step 4 UI/UX Overhaul Verification Suite', () => {
     expect(mapAuditEventLabel('')).toBe('System Event');
   });
 
-  it('renders WelcomeScreen cleanly without FIFO/Prototype/By students copy', () => {
+  it('renders WelcomeScreen cleanly with NECxchange logo, motto, and zero banned jargon', () => {
     render(
       <MemoryRouter>
         <AppProvider>
@@ -53,7 +53,9 @@ describe('Step 4 UI/UX Overhaul Verification Suite', () => {
     expect(screen.getByText(/Pass academic gear across NEC/i)).toBeTruthy();
     expect(screen.getByText(/02/i)).toBeTruthy();
     expect(screen.getByText(/Request & Reserve/i)).toBeTruthy();
-    expect(document.body.textContent).not.toMatch(/FIFO|Prototype|By students for students/i);
+    expect(document.body.textContent).not.toMatch(/FIFO|Prototype/i);
+    expect(screen.getByTestId('landing-brand-logo').textContent).toBe('NECxchange');
+    expect(screen.getByText(/By students, for students/i)).toBeTruthy();
   });
 
   it('hides Sample Account Quick-Switch on LoginScreen when demoData is false', async () => {

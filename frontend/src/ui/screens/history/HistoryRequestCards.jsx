@@ -1,6 +1,6 @@
 /**
  * @file Subcomponents for buyer locked meetup, pending queue, and completed purchase cards.
- * @description Uses clean Plus Jakarta Sans/Inter typography and formatPersonName without forbidden style tokens.
+ * @description Uses clean Outfit/DM Sans typography and formatPersonName without forbidden style tokens.
  * @module @necxchange/frontend/ui/screens/history/HistoryRequestCards
  */
 

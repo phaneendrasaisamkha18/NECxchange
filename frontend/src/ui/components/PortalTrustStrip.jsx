@@ -34,14 +34,14 @@ export function PortalTrustStrip(props) {
       return null;
     }
     return (
-      <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-canvas px-4 py-2 text-xs text-ink-soft">
+      <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-canvas px-4 py-2.5 text-sm text-ink-soft">
         <span className="font-medium text-ink">{sessionLabel}</span>
       </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card px-4 py-2 text-xs text-ink-soft shadow-card">
+    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card px-4 py-2.5 text-sm text-ink-soft shadow-card">
       <div className="flex items-center gap-2 font-medium text-ink">
         <ShieldCheck
           className="h-4 w-4 shrink-0 text-accent-text"
