@@ -350,4 +350,61 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
     expect(emptyAdv.status).toBe(200);
     expect(emptyAdv.body.data.recommendations).toEqual([]);
   });
+
+  it('S1: requires valid student JWT or admin token on listing reads, isolates cross-portal access, and leaves /api/stats public', async () => {
+    const { app, repo } = await spawnTestApp();
+    const tinyPng =
+      'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+    await repo.mutate(({ indexes }) => {
+      indexes.listingsById.get('lst_m_1').photoDataUrl = tinyPng;
+      indexes.listingsById.get('lst_f_1').photoDataUrl = tinyPng;
+    });
+
+    const [anonList, anonDetail, anonImg, badAuth, statsRes] = await Promise.all([
+      request(app).get('/api/listings'),
+      request(app).get('/api/listings/lst_m_1'),
+      request(app).get('/api/listings/lst_m_1/image'),
+      request(app).get('/api/listings').set('Authorization', 'Bearer invalid.jwt.token'),
+      request(app).get('/api/stats'),
+    ]);
+    expect(anonList.status).toBe(401);
+    expect(anonList.body.ok).toBe(false);
+    expect(anonList.body.code).toBe('ERR_UNAUTHORIZED');
+    expect(anonDetail.status).toBe(401);
+    expect(anonImg.status).toBe(401);
+    expect(badAuth.status).toBe(401);
+    expect(statsRes.status).toBe(200);
+
+    const male = await request(app)
+      .post('/api/auth/login')
+      .send({ regId: '22NEC0000501', passkey: 'nec123' });
+    const female = await request(app)
+      .post('/api/auth/login')
+      .send({ regId: '24NEC0004302', passkey: 'nec123' });
+    const adminUnlock = await request(app).post('/api/admin/unlock').send({ pin: ADMIN_PIN });
+
+    const maleToken = male.body.data.token;
+    const femaleToken = female.body.data.token;
+    const adminToken = adminUnlock.body.data.adminToken;
+
+    const [mCrossDetail, mCrossImg, fCrossDetail, fCrossImg] = await Promise.all([
+      request(app).get('/api/listings/lst_f_1').set('Authorization', `Bearer ${maleToken}`),
+      request(app).get('/api/listings/lst_f_1/image').set('Authorization', `Bearer ${maleToken}`),
+      request(app).get('/api/listings/lst_m_1').set('Authorization', `Bearer ${femaleToken}`),
+      request(app).get('/api/listings/lst_m_1/image').set('Authorization', `Bearer ${femaleToken}`),
+    ]);
+    expect(mCrossDetail.status).toBe(403);
+    expect(mCrossImg.status).toBe(403);
+    expect(fCrossDetail.status).toBe(403);
+    expect(fCrossImg.status).toBe(403);
+
+    const [admList, admDetail, admImg] = await Promise.all([
+      request(app).get('/api/listings').set('x-admin-token', adminToken),
+      request(app).get('/api/listings/lst_f_1').set('x-admin-token', adminToken),
+      request(app).get('/api/listings/lst_f_1/image').set('x-admin-token', adminToken),
+    ]);
+    expect(admList.status).toBe(200);
+    expect(admDetail.status).toBe(200);
+    expect(admImg.status).toBe(200);
+  });
 });

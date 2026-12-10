@@ -12,6 +12,7 @@ import {
   listingQuerySchema,
   queueActionParamsSchema,
 } from '@necxchange/shared';
+import { createRequireStudentOrAdmin } from '../middleware/auth.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 
 function mountHistoryAndAlertRoutes(router, controller, authMiddleware) {
@@ -31,10 +32,10 @@ function mountHistoryAndAlertRoutes(router, controller, authMiddleware) {
 }
 
 function mountCatalogRoutes(router, controller, deps) {
-  const { authMiddleware, limiters, idempotency } = deps;
+  const { authMiddleware, requireStudentOrAdmin, limiters, idempotency } = deps;
   router.get(
     '/listings',
-    authMiddleware.optionalAuth,
+    requireStudentOrAdmin,
     validateQuery(listingQuerySchema),
     controller.list
   );
@@ -49,13 +50,13 @@ function mountCatalogRoutes(router, controller, deps) {
   router.get(
     '/listings/:id',
     validateParams(idParamSchema),
-    authMiddleware.optionalAuth,
+    requireStudentOrAdmin,
     controller.getById
   );
   router.get(
     '/listings/:id/image',
     validateParams(idParamSchema),
-    authMiddleware.optionalAuth,
+    requireStudentOrAdmin,
     controller.getImage
   );
   mountHistoryAndAlertRoutes(router, controller, authMiddleware);
@@ -118,12 +119,27 @@ function mountQueueRoutes(router, controller, deps) {
 /**
  * Mount listing browse, history, queue lock, inspection checklist, and OTP verification routes.
  *
- * @param {{ controller: object, authMiddleware: object, limiters: object }} deps - Route dependencies.
+ * @param {{ controller: object, authMiddleware: object, adminGuard: object, limiters: object, idempotency: Function }} deps - Route dependencies.
  * @returns {import('express').Router} Configured router.
  */
-export function createListingRouter({ controller, authMiddleware, limiters, idempotency }) {
+export function createListingRouter({
+  controller,
+  authMiddleware,
+  adminGuard,
+  limiters,
+  idempotency,
+}) {
   const router = express.Router();
-  mountCatalogRoutes(router, controller, { authMiddleware, limiters, idempotency });
+  const requireStudentOrAdmin = createRequireStudentOrAdmin({
+    requireAuth: authMiddleware.requireAuth,
+    adminGuard,
+  });
+  mountCatalogRoutes(router, controller, {
+    authMiddleware,
+    requireStudentOrAdmin,
+    limiters,
+    idempotency,
+  });
   mountQueueRoutes(router, controller, { authMiddleware, limiters, idempotency });
   return router;
 }

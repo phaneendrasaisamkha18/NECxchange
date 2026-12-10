@@ -260,4 +260,44 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
     expect(await probePromise).toBe(true);
     expect(httpClient.getServiceStatus().connectionState).toBe('online');
   });
+
+  it('S1: fetches protected /api/listings/:id/image with Authorization header as a blob URL in AuthenticatedImage', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://necxchange-api.onrender.com');
+    vi.resetModules();
+    const { writeApiToken } = await import('../../src/services/storage');
+    writeApiToken('jwt-student-abc');
+
+    const createObjUrlSpy = vi
+      .fn()
+      .mockReturnValue('blob:https://necxchange.vercel.app/mock-img-1');
+    const revokeObjUrlSpy = vi.fn();
+    vi.stubGlobal('URL', { createObjectURL: createObjUrlSpy, revokeObjectURL: revokeObjUrlSpy });
+
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      blob: async () => new Blob(['png-bytes'], { type: 'image/png' }),
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    const { AuthenticatedImage } = await import('../../src/ui/components/AuthenticatedImage');
+    const { unmount } = render(
+      <AuthenticatedImage src="/api/listings/lst_m_1/image" alt="Mini Drafter" />
+    );
+
+    await waitFor(() => {
+      const img = screen.getByRole('img', { name: 'Mini Drafter' });
+      expect(img.tagName).toBe('IMG');
+      expect(img.getAttribute('src')).toBe('blob:https://necxchange.vercel.app/mock-img-1');
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'https://necxchange-api.onrender.com/api/listings/lst_m_1/image',
+      expect.objectContaining({
+        headers: expect.objectContaining({ Authorization: 'Bearer jwt-student-abc' }),
+      })
+    );
+    unmount();
+    expect(revokeObjUrlSpy).toHaveBeenCalledWith('blob:https://necxchange.vercel.app/mock-img-1');
+    writeApiToken(null);
+  });
 });

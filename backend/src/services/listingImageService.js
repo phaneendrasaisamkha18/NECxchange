@@ -76,7 +76,10 @@ export function sliceCursorPage(ids, query = {}) {
  * @returns {boolean} True when access is allowed.
  */
 export function canOpenPortalListing(listing, actor, adminVerified) {
-  return !actor || adminVerified || listing.sellerGender === actor.gender;
+  if (adminVerified) {
+    return true;
+  }
+  return Boolean(actor && actor.gender && listing.sellerGender === actor.gender);
 }
 
 /**

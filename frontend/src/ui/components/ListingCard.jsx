@@ -8,6 +8,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, Users } from 'lucide-react';
 import { CARD_IMG_HEIGHT, CARD_IMG_WIDTH } from '../../lib/constants.js';
 import { formatCurrency, getCategoryLabel } from '../../lib/format.js';
+import { AuthenticatedImage } from './AuthenticatedImage.jsx';
 import { Badge } from './Badge.jsx';
 
 function formatQueueText(count) {
@@ -34,7 +35,7 @@ function ListingCardMedia(props) {
   const { listing, showStatusBadge } = props;
   return (
     <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-border bg-canvas">
-      <img
+      <AuthenticatedImage
         src={listing.photoDataUrl}
         alt={listing.itemName}
         width={CARD_IMG_WIDTH}

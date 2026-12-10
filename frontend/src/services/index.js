@@ -38,6 +38,7 @@ export const uploadRosterCsv = facade.uploadRosterCsv;
 export const createListing = facade.createListing;
 export const getListings = facade.getListings;
 export const getListingById = facade.getListingById;
+export const fetchListingBlobUrl = facade.fetchListingBlobUrl;
 export const getMyHistory = facade.getMyHistory;
 export const getNotifications = facade.getNotifications;
 export const markNotificationRead = facade.markNotificationRead;

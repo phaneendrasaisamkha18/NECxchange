@@ -32,6 +32,8 @@ const HTTP_BAD_GATEWAY = 502;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 const HTTP_GATEWAY_TIMEOUT = 504;
 const JSON_CONTENT_TYPE = 'application/json';
+const API_PREFIX = '/api';
+const API_PREFIX_LEN = API_PREFIX.length;
 const TRANSIENT_STATUSES = new Set([
   HTTP_BAD_GATEWAY,
   HTTP_SERVICE_UNAVAILABLE,
@@ -199,4 +201,29 @@ export function apiRequest(path, options = {}) {
   const pending = runWithBackoff(path, options).finally(() => inFlightGets.delete(cacheKey));
   inFlightGets.set(cacheKey, pending);
   return pending;
+}
+
+/**
+ * Fetch a protected listing image binary with auth headers and return a CSP-safe `blob:` URL.
+ *
+ * @param {string} rawPath - Relative image path (`/api/listings/:id/image` or `/listings/:id/image`).
+ * @param {AbortSignal} [signal] - Optional abort signal.
+ * @returns {Promise<string>} Object URL valid under `img-src 'self' data: blob:`, or empty string on error.
+ */
+export async function fetchAuthorizedImageBlobUrl(rawPath, signal) {
+  if (!RAW_BASE_URL || !rawPath) {
+    return rawPath || '';
+  }
+  const cleanPath = rawPath.startsWith(API_PREFIX) ? rawPath.slice(API_PREFIX_LEN) : rawPath;
+  const headers = buildRequestHeaders();
+  Reflect.deleteProperty(headers, 'Content-Type');
+  const abort = createAbortBundle(signal);
+  try {
+    const res = await fetch(`${RAW_BASE_URL}${cleanPath}`, { headers, signal: abort.signal });
+    return res.ok ? URL.createObjectURL(await res.blob()) : '';
+  } catch {
+    return '';
+  } finally {
+    abort.clear();
+  }
 }

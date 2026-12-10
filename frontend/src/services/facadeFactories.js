@@ -7,7 +7,7 @@
 import { classifyReportUrgency as sharedClassifyUrgency } from '@necxchange/shared';
 import { generateUuid } from '../lib/clock';
 import * as apiMods from './api/apiClientModules';
-import { apiRequest, withBackendOrFallback } from './api/httpClient';
+import { apiRequest, fetchAuthorizedImageBlobUrl, withBackendOrFallback } from './api/httpClient';
 import * as authLocal from './local/authLocal';
 
 const bridge =
@@ -166,6 +166,11 @@ export function buildMarketFacade() {
       withBackendOrFallback(
         () => apiRequest(`/listings/${encodeURIComponent(listingId)}`, { signal: opts.signal }),
         async () => (await import('./local/listingLocal')).getListingById(actorId, listingId)
+      ),
+    fetchListingBlobUrl: (rawPath, signal) =>
+      withBackendOrFallback(
+        () => fetchAuthorizedImageBlobUrl(rawPath, signal),
+        async () => rawPath || ''
       ),
     ...buildHistoryFacadeMethods(),
     ...buildQueueBridgeMethods(),

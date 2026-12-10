@@ -6,7 +6,7 @@
 
 import { emptyInspection, inferCategoryTag, MAX_PRICE } from '@necxchange/shared';
 import { CACHE_LISTINGS_TTL_MS } from '../config/constants.js';
-import { ForbiddenError, NotFoundError } from '../utils/errors.js';
+import { AuthError, ForbiddenError, NotFoundError } from '../utils/errors.js';
 import { validateImageDataUrl } from '../utils/imageSignature.js';
 import { sanitizeListingTextFields } from '../utils/sanitize.js';
 import { generateEntityId } from '../utils/timingSafe.js';
@@ -104,12 +104,8 @@ async function createListingEntry(deps, actor, payload) {
   return { listing: sanitizeListingForViewer(created, actor.id), user: updatedUser };
 }
 
-function resolveBranchKey(filters) {
-  if (!filters.branch || filters.branch === 'ALL' || filters.branch === 'all') {
-    return 'ALL';
-  }
-  return filters.branch;
-}
+const resolveBranchKey = (filters) =>
+  !filters.branch || filters.branch === 'ALL' || filters.branch === 'all' ? 'ALL' : filters.branch;
 
 function buildScopeCacheKey({ portalKey, filters, searchTerm, audienceKey, version }) {
   const parts = [
@@ -132,11 +128,19 @@ function resolveAudienceKey(actor, adminVerified) {
   return actor ? actor.id : 'anon';
 }
 
+function resolveScopeKey(actor, filters, adminVerified) {
+  const includeAll = Boolean(adminVerified && (filters.includeAllGenders || !actor));
+  if (includeAll) {
+    return { includeAll: true, portalKey: 'ADMIN_ALL' };
+  }
+  if (!actor || !actor.gender) {
+    throw new AuthError('Sign in required.');
+  }
+  return { includeAll: false, portalKey: `${actor.gender}:${resolveBranchKey(filters)}` };
+}
+
 function resolvePortalScope(deps, { actor, filters, adminVerified }) {
-  const includeAll = Boolean(filters.includeAllGenders && adminVerified);
-  const portalKey = includeAll
-    ? 'ADMIN_ALL'
-    : `${actor ? actor.gender : 'Male'}:${resolveBranchKey(filters)}`;
+  const { includeAll, portalKey } = resolveScopeKey(actor, filters, adminVerified);
   const searchTerm = String(filters.search || '')
     .trim()
     .toLowerCase();

@@ -122,15 +122,21 @@ function buildRequireAuth(deps) {
   };
 }
 
-function buildOptionalAuth(deps) {
-  return (req, _res, next) => {
-    const token = extractBearerToken(req);
-    try {
-      req.user = token ? decodeJwtUser(token, deps) : null;
-    } catch {
+/**
+ * Authorize a request bearing either a valid Faculty Admin credential or a valid Student JWT.
+ *
+ * @param {{ requireAuth: Function, adminGuard: { isAdminRequest: (req: object) => boolean } }} deps - Student & admin guards.
+ * @returns {Function} Express middleware rejecting anonymous or invalid callers with HTTP 401.
+ */
+export function createRequireStudentOrAdmin({ requireAuth, adminGuard }) {
+  return (req, res, next) => {
+    if (adminGuard && adminGuard.isAdminRequest(req)) {
       req.user = null;
+      req.isAdmin = true;
+      next();
+      return;
     }
-    next();
+    requireAuth(req, res, next);
   };
 }
 
@@ -138,13 +144,12 @@ function buildOptionalAuth(deps) {
  * Create pinned JWT auth middleware, token signer, and `jti` revocation handler.
  *
  * @param {{ env: object, repo: object, clock: { nowMs: () => number, nowIso: () => string } }} deps - Auth dependencies.
- * @returns {{ requireAuth: Function, optionalAuth: Function, signStudentToken: Function, revokeRequestToken: Function }} Middleware bundle.
+ * @returns {{ requireAuth: Function, signStudentToken: Function, revokeRequestToken: Function }} Middleware bundle.
  */
 export function createAuthMiddleware(deps) {
   return {
     signStudentToken: (user) => signStudentJwt(user, deps.env.JWT_SECRET),
     revokeRequestToken: (req) => revokeBearerToken(req, deps),
     requireAuth: buildRequireAuth(deps),
-    optionalAuth: buildOptionalAuth(deps),
   };
 }

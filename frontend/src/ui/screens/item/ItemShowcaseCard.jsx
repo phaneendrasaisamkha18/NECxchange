@@ -11,6 +11,7 @@ import {
   formatPersonName,
   getCategoryLabel,
 } from '../../../lib/format.js';
+import { AuthenticatedImage } from '../../components/AuthenticatedImage.jsx';
 import { Badge } from '../../components/Badge.jsx';
 
 function MeetupPrivacyBlock(props) {
@@ -81,7 +82,7 @@ export function ItemShowcaseCard(props) {
   return (
     <div className="card-surface overflow-hidden lg:col-span-7">
       <div className="aspect-[16/10] border-b border-border bg-canvas">
-        <img
+        <AuthenticatedImage
           src={listing.photoDataUrl}
           alt={listing.itemName}
           className="h-full w-full object-cover"
