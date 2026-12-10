@@ -1,0 +1,15 @@
+# Optional Render free-tier warm-up ping; disable or delete this workflow after the PromptWars 2026 event concludes.
+name: NECxchange API Keep-Alive
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+jobs:
+  ping-render-health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ping Render backend health endpoint
+        run: curl -fsS --max-time 60 --retry 3 https://necxchange-api.onrender.com/api/health
