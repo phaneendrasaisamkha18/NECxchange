@@ -4,8 +4,11 @@
  */
 
 import { createListingSchema } from '@necxchange/shared';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { createLruTtlCache } from '../../src/cache/lruTtlCache.js';
+import { createIdempotencyMiddleware } from '../../src/middleware/idempotency.js';
 import { sanitizeListingForViewer, sanitizeUser } from '../../src/services/serializers.js';
+import { createClock } from '../../src/utils/clock.js';
 import { createLogger, redactLogFields } from '../../src/utils/logger.js';
 import { escapeRegExp, hasUnsafeObjectKeys } from '../../src/utils/sanitize.js';
 
@@ -36,6 +39,23 @@ describe('Part 2 backend hardening unit contracts (A1, A3, A6, A8)', () => {
     expect(safeUser.__v).toBeUndefined();
     expect(safeUser.internalLockout).toBeUndefined();
     expect(safeUser.regId).toBe('22NEC0000501');
+    expect(Object.keys(safeUser).sort()).toEqual([
+      'block',
+      'branch',
+      'classNo',
+      'createdAt',
+      'fullName',
+      'gender',
+      'hallTicketLocked',
+      'hallTicketNo',
+      'id',
+      'phone',
+      'regId',
+      'requestBlockedUntil',
+      'section',
+      'suspendedUntil',
+      'year',
+    ]);
 
     const rawListing = {
       id: 'lst_1',
@@ -89,6 +109,47 @@ describe('Part 2 backend hardening unit contracts (A1, A3, A6, A8)', () => {
     const adminView = sanitizeListingForViewer(rawListing, null, true);
     expect(adminView.otpCode).toBeNull();
     expect(adminView.sellerRegId).toBe('22NEC0000501');
+
+    const expectedPublicWireKeys = [
+      'category',
+      'completedAt',
+      'createdAt',
+      'description',
+      'id',
+      'inspection',
+      'itemName',
+      'lockExpiresAt',
+      'lockedAt',
+      'lockedBuyerId',
+      'lockedRequestId',
+      'meetUpSpot',
+      'meetUpTime',
+      'mode',
+      'originalPrice',
+      'otpCode',
+      'otpExpiresAt',
+      'otpPending',
+      'photoDataUrl',
+      'price',
+      'sellerBlock',
+      'sellerBranch',
+      'sellerClassNo',
+      'sellerGender',
+      'sellerId',
+      'sellerName',
+      'sellerPhone',
+      'sellerSection',
+      'sellerYear',
+      'status',
+      'usage',
+    ];
+    const wireKeys = (view) => Object.keys(JSON.parse(JSON.stringify(view))).sort();
+    expect(wireKeys(publicView)).toEqual(expectedPublicWireKeys);
+    expect(wireKeys(buyerView)).toEqual(expectedPublicWireKeys);
+    expect(wireKeys(sellerView)).toEqual(
+      [...expectedPublicWireKeys, 'otpAttempts', 'sellerRegId'].sort()
+    );
+    expect(wireKeys(adminView)).toEqual([...expectedPublicWireKeys, 'sellerRegId'].sort());
   });
 
   it('detects NoSQL operator keys, dot keys, and __proto__ while preserving safe regex searches (A3)', () => {
@@ -133,6 +194,24 @@ describe('Part 2 backend hardening unit contracts (A1, A3, A6, A8)', () => {
 
     const logger = createLogger({ silent: true });
     expect(() => logger.info('test_msg', { passkey: 'secret' })).not.toThrow();
+
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    try {
+      const liveLogger = createLogger({ silent: false });
+      liveLogger.info('audit_event', {
+        otp: '9912',
+        pin: '4821',
+        token: sampleJwt,
+        mongoUri: 'mongodb+srv://u:SentinelPass99@cluster0.mongodb.net/nec',
+      });
+      const serializedLog = String(logSpy.mock.calls[0]?.[0] || '');
+      expect(serializedLog).not.toContain('9912');
+      expect(serializedLog).not.toContain('4821');
+      expect(serializedLog).not.toContain('SentinelPass99');
+      expect(serializedLog).not.toContain(sampleJwt);
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 
   it('rejects phone numbers, emails, and URLs inside listing titles and descriptions (A8)', () => {
@@ -156,5 +235,54 @@ describe('Part 2 backend hardening unit contracts (A1, A3, A6, A8)', () => {
       createListingSchema.safeParse({ ...base, description: 'See https://evil.example/item' })
         .success
     ).toBe(false);
+  });
+
+  it('returns 409 with Retry-After on concurrent in-flight Idempotency-Key duplicates (B3)', async () => {
+    const cache = createLruTtlCache({ maxEntries: 32, defaultTtlMs: 60000 });
+    const clock = createClock(new Date('2026-12-08T10:00:00.000Z').getTime());
+    const middleware = createIdempotencyMiddleware({ cache, repo: null, clock });
+
+    const req1 = {
+      user: { id: 'usr_1' },
+      baseUrl: '/api',
+      path: '/reports',
+      body: { reason: 'No-show' },
+      get: () => '33333333-4444-4555-8666-777777777777',
+    };
+    const resHeaders = {};
+    const res1 = {
+      statusCode: 200,
+      writableEnded: false,
+      on: () => undefined,
+      set: () => undefined,
+      json: () => undefined,
+    };
+    const req2 = { ...req1 };
+    const res2 = {
+      statusCode: 200,
+      body: null,
+      set: (key, val) => {
+        Object.assign(resHeaders, { [String(key).toLowerCase()]: val });
+      },
+      status(code) {
+        this.statusCode = code;
+        return this;
+      },
+      json(payload) {
+        this.body = payload;
+        return this;
+      },
+    };
+    const next1 = vi.fn();
+    const next2 = vi.fn();
+
+    await middleware(req1, res1, next1);
+    expect(next1).toHaveBeenCalledTimes(1);
+
+    await middleware(req2, res2, next2);
+    expect(next2).not.toHaveBeenCalled();
+    expect(res2.statusCode).toBe(409);
+    expect(res2.body.code).toBe('ERR_IDEMPOTENCY_IN_FLIGHT');
+    expect(Number(resHeaders['retry-after'])).toBeGreaterThanOrEqual(1);
   });
 });

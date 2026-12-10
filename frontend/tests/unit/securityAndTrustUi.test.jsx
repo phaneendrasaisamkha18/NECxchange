@@ -1,9 +1,11 @@
 import React from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import rootVercel from '../../../vercel.json' with { type: 'json' };
 import frontendVercel from '../../vercel.json' with { type: 'json' };
+import { clearFormDraft, readFormDraft, writeFormDraft } from '../../src/lib/drafts';
+import { usePolitePolling } from '../../src/lib/usePolitePolling';
 import { OfflineBanner } from '../../src/ui/components/OfflineBanner';
 import { PortalTrustStrip } from '../../src/ui/components/PortalTrustStrip';
 import { ReportModal } from '../../src/ui/components/ReportModal';
@@ -23,6 +25,13 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
     cleanup();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+    vi.resetModules();
   });
 
   it('keeps identical hardened CSP and security headers across root and frontend vercel.json', () => {
@@ -87,5 +96,49 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
       const saved = window.sessionStorage.getItem('nec_draft_v1:report:lst_draft_1');
       expect(saved).toContain('Draft saved during cold start test.');
     });
+
+    writeFormDraft('sell', { itemName: 'Temp Drafter' });
+    expect(readFormDraft('sell')).toEqual({ itemName: 'Temp Drafter' });
+    clearFormDraft('sell');
+    expect(readFormDraft('sell')).toBeNull();
+  });
+
+  it('coerces API mode status, deduplicates GETs, probes /api/health once, and executes polite visibility polling', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://necxchange-api.onrender.com/');
+    vi.resetModules();
+
+    const fetchMock = vi.fn().mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ ok: true, serverNow: '2026-12-10T01:00:00.000Z', data: { items: [] } }),
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const httpClient = await import('../../src/services/api/httpClient');
+    expect(httpClient.getServiceStatus().hasBackend).toBe(true);
+
+    httpClient.triggerSilentBackendWakeup();
+    httpClient.triggerSilentBackendWakeup();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+
+    const [firstGet, secondGet] = await Promise.all([
+      httpClient.apiRequest('/listings'),
+      httpClient.apiRequest('/listings'),
+    ]);
+    expect(firstGet.ok).toBe(true);
+    expect(secondGet.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await httpClient.probeApiHealthNow()).toBe(true);
+
+    const pollFn = vi.fn().mockResolvedValue({ ok: true });
+    function PollHarness() {
+      usePolitePolling(pollFn, true);
+      return <span>polling</span>;
+    }
+    vi.useFakeTimers();
+    const { unmount } = render(<PollHarness />);
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(pollFn).toHaveBeenCalledTimes(1);
+    unmount();
   });
 });

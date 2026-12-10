@@ -9,16 +9,22 @@ import { describe, expect, it } from 'vitest';
 import {
   CATEGORY_IDS,
   LOCK_TIMEOUT_MS,
+  addMonthsIso,
   buildEvidenceSnapshot,
   classifyReportUrgency,
   computeImpactStats,
   createListingSchema,
   evaluateOtpAttempt,
+  formatTimestampIst,
+  getSystemNowIso,
+  getSystemNowMs,
   inferCategoryTag,
   isBothInspectionsComplete,
   isLockExpired,
+  maskIdentityCode,
   parseRosterCsvText,
   runReuseAdvisor,
+  sanitizeCsvCell,
   signUpSchema,
   validateRequestEligibility,
 } from '../src/index.js';
@@ -273,6 +279,29 @@ describe('@necxchange/shared pure rules', () => {
     });
     expect(snap.sellerHallTicket).toBe('22711A0501');
     expect(snap.lockedBuyerRegId).toBe('24NEC0004201');
-    expect(isLockExpired({ status: 'Available' }, null, Date.now())).toBe(false);
+    expect(isLockExpired({ status: 'Available' }, null, getSystemNowMs())).toBe(false);
+    expect(new Date(getSystemNowIso()).getTime()).toBeGreaterThan(0);
+    expect(maskIdentityCode('')).toBe('');
+    expect(maskIdentityCode('1234')).toBe('****');
+    expect(maskIdentityCode('22NEC0000501')).toBe('****0501');
+    expect(formatTimestampIst('')).toBe('');
+    expect(formatTimestampIst('not-a-date')).toBe('');
+    expect(formatTimestampIst('2026-12-08T00:00:00.000Z')).toContain('8/12/2026');
+    expect(formatTimestampIst(new Date('2026-12-08T00:00:00.000Z').getTime())).toContain('5:30');
+    expect(addMonthsIso('2026-10-01T00:00:00.000Z', 2)).toBe('2026-12-01T00:00:00.000Z');
+    expect(sanitizeCsvCell('=CMD()')).toBe("'=CMD()");
+    expect(sanitizeCsvCell('Normal')).toBe('Normal');
+
+    const badSell = createListingSchema.safeParse({
+      itemName: 'Broken Price Test Gear',
+      description: 'Valid',
+      mode: 'Sell',
+      price: 0,
+      usage: '1 Year',
+      meetUpSpot: 'Library',
+      meetUpTime: '12:45 PM - 01:15 PM',
+      hallTicketNo: 'BAD',
+    });
+    expect(badSell.success).toBe(false);
   });
 });

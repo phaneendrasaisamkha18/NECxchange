@@ -416,5 +416,17 @@ describe('NECxchange REST API security & governance flows', () => {
     expect(repo.snapshot().indexes.listingsById.get('lst_m_1').lockedBuyerId).not.toBe(
       'usr_m_buyer1'
     );
+
+    clock.setMs(lockTimeMs + LOCK_TIMEOUT_MS + 1);
+    const promotedListing = await request(app)
+      .get('/api/listings/lst_m_1')
+      .set('Authorization', `Bearer ${seller.token}`);
+    expect(promotedListing.body.data.listing.lockedBuyerId).toBe('usr_m_buyer2');
+
+    clock.setMs(lockTimeMs + 2 * LOCK_TIMEOUT_MS + 1);
+    const expiredListing = await request(app)
+      .get('/api/listings/lst_m_1')
+      .set('Authorization', `Bearer ${seller.token}`);
+    expect(expiredListing.body.data.listing.status).toBe('Available');
   });
 });

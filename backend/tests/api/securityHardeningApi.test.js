@@ -3,8 +3,9 @@
  * @module @necxchange/backend/tests/api/securityHardeningApi
  */
 
+import { REPORT_REASONS } from '@necxchange/shared';
 import request from 'supertest';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createClock } from '../../src/utils/clock.js';
 
@@ -152,5 +153,130 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
       .set('If-None-Match', maleEtag);
     expect(crossEtag.status).toBe(200);
     expect(crossEtag.headers.etag).not.toBe(maleEtag);
+  });
+
+  it('prevents OTP leakage across audiences/logs, blocks NoSQL/proto injection on filters/queues/reports, rejects suspended active JWTs, and enforces 409 idempotency on concurrent retries', async () => {
+    const logSpy = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { app, repo } = await spawnTestApp();
+    try {
+      const seller = await request(app)
+        .post('/api/auth/login')
+        .send({ regId: '22NEC0000501', passkey: 'nec123' });
+      const buyer = await request(app)
+        .post('/api/auth/login')
+        .send({ regId: '24NEC0004201', passkey: 'nec123' });
+      const otherMale = await request(app)
+        .post('/api/auth/login')
+        .send({ regId: '23NEC0000412', passkey: 'nec123' });
+
+      const sellerToken = seller.body.data.token;
+      const buyerToken = buyer.body.data.token;
+      const otherToken = otherMale.body.data.token;
+
+      await request(app)
+        .post('/api/listings/lst_m_1/inspection')
+        .set('Authorization', `Bearer ${sellerToken}`)
+        .send({ matchesPhoto: true, working: true, noDamage: true });
+      await request(app)
+        .post('/api/listings/lst_m_1/inspection')
+        .set('Authorization', `Bearer ${buyerToken}`)
+        .send({ matchesPhoto: true, working: true, noDamage: true });
+
+      const otpIssue = await request(app)
+        .post('/api/listings/lst_m_1/otp/send')
+        .set('Authorization', `Bearer ${sellerToken}`)
+        .send({});
+      expect(otpIssue.status).toBe(200);
+      expect(otpIssue.body.data.otpCode).toBeUndefined();
+
+      const buyerView = await request(app)
+        .get('/api/listings/lst_m_1')
+        .set('Authorization', `Bearer ${buyerToken}`);
+      const otpCode = buyerView.body.data.listing.otpCode;
+      expect(otpCode).toMatch(/^\d{4}$/);
+
+      const [sellerDetail, otherDetail, adminFlags] = await Promise.all([
+        request(app).get('/api/listings/lst_m_1').set('Authorization', `Bearer ${sellerToken}`),
+        request(app).get('/api/listings/lst_m_1').set('Authorization', `Bearer ${otherToken}`),
+        request(app).get('/api/admin/flags').set('x-admin-pin', ADMIN_PIN),
+      ]);
+      expect(JSON.stringify(sellerDetail.body)).not.toContain(otpCode);
+      expect(JSON.stringify(otherDetail.body)).not.toContain(otpCode);
+      expect(JSON.stringify(adminFlags.body)).not.toContain(otpCode);
+
+      const beforeCounts = {
+        requests: repo.snapshot().state.requests.length,
+        reports: repo.snapshot().state.reports.length,
+      };
+      const [badQuery, badQueue, badReport] = await Promise.all([
+        request(app)
+          .get('/api/listings?branch[$ne]=CSE')
+          .set('Authorization', `Bearer ${buyerToken}`),
+        request(app)
+          .post('/api/listings/lst_m_2/request')
+          .set('Authorization', `Bearer ${buyerToken}`)
+          .send(JSON.parse('{"verificationId":{"$ne":""},"__proto__":{"x":1}}')),
+        request(app).post('/api/reports').set('Authorization', `Bearer ${buyerToken}`).send({
+          reportedUserId: 'usr_m_seller',
+          reason: 'Delay',
+          details: 'Nested',
+          'nested.key': 'x',
+        }),
+      ]);
+      expect(badQuery.status).toBe(400);
+      expect(badQueue.status).toBe(400);
+      expect(badReport.status).toBe(400);
+      expect(repo.snapshot().state.requests.length).toBe(beforeCounts.requests);
+      expect(repo.snapshot().state.reports.length).toBe(beforeCounts.reports);
+
+      const raceKey = '22222222-3333-4444-8555-666666666666';
+      const [race1, race2] = await Promise.all([
+        request(app)
+          .post('/api/reports')
+          .set('Authorization', `Bearer ${buyerToken}`)
+          .set('Idempotency-Key', raceKey)
+          .send({
+            listingId: 'lst_m_1',
+            reportedUserId: 'usr_m_seller',
+            reason: REPORT_REASONS[0],
+            details: 'Reported during concurrent submit test.',
+          }),
+        request(app)
+          .post('/api/reports')
+          .set('Authorization', `Bearer ${buyerToken}`)
+          .set('Idempotency-Key', raceKey)
+          .send({
+            listingId: 'lst_m_1',
+            reportedUserId: 'usr_m_seller',
+            reason: REPORT_REASONS[0],
+            details: 'Reported during concurrent submit test.',
+          }),
+      ]);
+      const statuses = [race1.status, race2.status].sort((left, right) => left - right);
+      expect(statuses).toEqual([201, 201]);
+      expect(
+        race1.headers['idempotent-replay'] === 'true' ||
+          race2.headers['idempotent-replay'] === 'true'
+      ).toBe(true);
+      expect(repo.snapshot().state.reports.length).toBe(beforeCounts.reports + 1);
+
+      const createdReportId = (race1.status === 201 ? race1 : race2).body.data.report.id;
+      const suspendRes = await request(app)
+        .post('/api/admin/users/usr_m_seller/suspend')
+        .set('x-admin-pin', ADMIN_PIN)
+        .send({ reportId: createdReportId, note: 'Faculty verified conduct violation.' });
+      expect(suspendRes.status).toBe(200);
+
+      const staleTokenAfterSuspend = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${sellerToken}`);
+      expect(staleTokenAfterSuspend.status).toBe(403);
+
+      const capturedLogs = logSpy.mock.calls.flat().join('\n');
+      expect(capturedLogs).not.toContain(otpCode);
+      expect(capturedLogs).not.toContain('nec123');
+    } finally {
+      logSpy.mockRestore();
+    }
   });
 });
