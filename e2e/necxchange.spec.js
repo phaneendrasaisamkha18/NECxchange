@@ -1,6 +1,6 @@
 /**
  * @file Full-stack Playwright E2E, WCAG AA Axe accessibility, offline resilience, and screenshot suite.
- * @description Covers Flows 1-6 end-to-end against live backend/frontend or offline localStorage fallback.
+ * @description Covers Flows 1-6 including buyer-only inspection, /advisor, and 360px/1440px Axe checks.
  * @module @necxchange/e2e/necxchange
  */
 
@@ -67,11 +67,11 @@ async function registerFirstYearBuyerAndRequest(page, itemUrl) {
   await page.goto(itemUrl);
   await page.fill('#buyer-verification-id', '24NEC0000591');
   await page.getByRole('button', { name: /Request Item/i }).click();
-  await expect(page.getByText(/QUEUE RANK #1/i)).toBeVisible();
+  await expect(page.getByText(/Queue Rank #1/i)).toBeVisible();
 }
 
 test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
-  test('Flow 1: Roster sign-up, unrestricted Sell (no category select), FIFO lock, dual inspection & OTP', async ({
+  test('Flow 1: Roster sign-up, unrestricted Sell, queue lock, buyer-only inspection & single-use OTP', async ({
     page,
   }) => {
     await resetAppSession(page);
@@ -83,25 +83,27 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await signInStudent(page, '23NEC0000601');
     await page.goto(itemUrl);
     await page.getByRole('button', { name: /Accept #1 & Lock Item/i }).click();
-    await completeChecklistTicks(page, 'Seller');
-    await expect(page.getByText(/Your \(seller\) inspection is confirmed/i)).toBeVisible();
+    await expect(page.getByLabel('Matches the listing')).toHaveCount(0);
     await page.getByRole('button', { name: /Initiate Handover \/ Send 4-Digit OTP/i }).click();
     await expect(page.locator('#seller-otp-input')).toBeDisabled();
 
     await logoutToLogin(page);
     await signInStudent(page, '24NEC0000591');
     await page.goto(itemUrl);
-    const otpDigits = (await page.locator('[data-testid="buyer-otp-code"]').textContent()).trim();
-    await completeChecklistTicks(page, 'Buyer');
-    await expect(page.getByText(/READY FOR OTP/i)).toBeVisible();
+    await expect(page.locator('[data-testid="buyer-otp-code"]')).toHaveCount(0);
+    await completeChecklistTicks(page);
+    const otpLocator = page.locator('[data-testid="buyer-otp-code"]');
+    await expect(otpLocator).toBeVisible();
+    const otpDigits = (await otpLocator.textContent()).trim();
+    expect(otpDigits).toMatch(/^\d{4}$/);
 
     await logoutToLogin(page);
     await signInStudent(page, '23NEC0000601');
     await page.goto(itemUrl);
     await page.fill('#seller-otp-input', otpDigits);
     await page.getByRole('button', { name: /Verify OTP & Mark Sold/i }).click();
-    await expect(page.getByText(/Handover Summary · Verified OTP/i)).toBeVisible();
-    await expect(page.getByText(/BOTH PARTIES VERIFIED/i)).toBeVisible();
+    await expect(page.getByText(/Sold · Handover Complete/i)).toBeVisible();
+    await expect(page.getByText(/Confirmed \(3\/3\)/i)).toBeVisible();
   });
 
   test('Flow 2: Three wrong OTP attempts apply 7-day block, Admin flag, and promote #2', async ({
@@ -111,13 +113,12 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await page.getByRole('button', { name: /Sai Charan/i }).click();
     await page.waitForURL('**/hub');
     await page.goto('/item/lst_m_1');
-    await completeChecklistTicks(page, 'Buyer');
+    await completeChecklistTicks(page);
 
     await logoutToLogin(page);
     await page.getByRole('button', { name: /Karthik Reddy/i }).click();
     await page.waitForURL('**/hub');
     await page.goto('/item/lst_m_1');
-    await completeChecklistTicks(page, 'Seller');
 
     for (let attempt = 1; attempt <= OTP_STRIKE_MAX; attempt += 1) {
       await page.fill('#seller-otp-input', '0000');
@@ -145,7 +146,7 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await page.waitForURL('**/admin/cases/**');
 
     await unlockAdminConsole(page);
-    await expect(page.getByText(/NEED_HELP_ESCALATION/i)).toBeVisible();
+    await expect(page.getByText(/Need help escalation|NEED_HELP_ESCALATION/i)).toBeVisible();
     await expect(page.getByText(/Evidence Frozen at Filing/i)).toBeVisible();
     await page.getByRole('button', { name: /2-Month Suspend/i }).click();
     await expect(page.getByText(/written faculty note is required/i)).toBeVisible();
@@ -183,7 +184,7 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await expect(page.getByRole('button', { name: /Retry/i })).toBeVisible();
   });
 
-  test('Flow 6: WCAG 2.1 AA Axe checks, keyboard navigation, zero horizontal overflow, and screenshots', async ({
+  test('Flow 6: WCAG 2.1 AA Axe checks across all routes including /advisor and locked buyer checklist, keyboard nav, zero overflow, and screenshots', async ({
     page,
   }) => {
     test.setTimeout(120000);
@@ -196,12 +197,21 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await assertCleanAxeAndViewport(page, '/signup');
 
     await resetAppSession(page);
-    await page.getByRole('button', { name: /Karthik Reddy/i }).click();
+    await page.getByRole('button', { name: /Sai Charan/i }).click();
     await page.waitForURL('**/hub');
     await expect(page.getByText(/Verified NEC student session/i)).toBeVisible();
-    await expect(page.getByText(/\*\*\*\*0501/).first()).toBeVisible();
+    await expect(page.getByText(/\*\*\*\*4201/).first()).toBeVisible();
 
-    for (const route of ['/hub', '/browse', '/sell', '/assistant', '/history']) {
+    for (const route of [
+      '/hub',
+      '/browse',
+      '/donation-box',
+      '/sell',
+      '/assistant',
+      '/advisor',
+      '/history',
+      '/item/lst_m_1',
+    ]) {
       await assertCleanAxeAndViewport(page, route);
     }
 
@@ -216,6 +226,7 @@ test.describe('NECxchange Full-Stack E2E & Accessibility Suite', () => {
     await expect(page).toHaveURL(/\/login$/);
 
     await page.goto('/admin');
+    await assertCleanAxeAndViewport(page, '/admin');
     await unlockAdminConsole(page);
     await assertCleanAxeAndViewport(page, '/admin');
     await saveResponsiveShot(page, 'admin-desktop-1280', VIEWPORT_DESKTOP_SHOT);

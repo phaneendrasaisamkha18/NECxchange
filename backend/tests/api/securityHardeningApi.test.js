@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createClock } from '../../src/utils/clock.js';
 
-const ADMIN_PIN = '2026';
+const ADMIN_PIN = 'test-faculty-9481';
 
 describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
   const apps = [];

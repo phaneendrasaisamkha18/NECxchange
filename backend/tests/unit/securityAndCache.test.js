@@ -44,7 +44,7 @@ describe('Backend security & efficiency primitives', () => {
         NODE_ENV: 'production',
         JWT_SECRET: 'a1b2c3d4e5f6g7h8i9j0k1l2m3n4o5p6q7r8',
         CORS_ORIGIN: 'https://necxchange.vercel.app',
-        ADMIN_PIN: '2026',
+        ADMIN_PIN: '1234',
       })
     ).toThrow(/ADMIN_PIN/);
   });
@@ -80,9 +80,9 @@ describe('Backend security & efficiency primitives', () => {
     expect(masked.nested.token).toBe('[REDACTED]');
     expect(masked.nested.safe).toBe('ok');
 
-    expect(safeCompareSecrets('2026', '2026')).toBe(true);
-    expect(safeCompareSecrets('2026', '2025')).toBe(false);
-    expect(safeCompareSecrets('2026', '20260')).toBe(false);
+    expect(safeCompareSecrets('9481', '9481')).toBe(true);
+    expect(safeCompareSecrets('9481', '9482')).toBe(false);
+    expect(safeCompareSecrets('9481', '94810')).toBe(false);
   });
 
   it('enforces bounded LRU eviction, TTL expiry, tag invalidation, byte caps, and min-heap order', () => {

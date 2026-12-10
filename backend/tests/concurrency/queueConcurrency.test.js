@@ -18,7 +18,7 @@ describe('Concurrency serialization & O(1) index scale guarantees', () => {
       rawEnv: {
         NODE_ENV: 'test',
         DATA_DIR: ':memory:',
-        ADMIN_PIN: '2026',
+        ADMIN_PIN: 'test-faculty-9481',
         JWT_SECRET: 'test-only-32-character-jwt-secret-key!',
         CORS_ORIGIN: 'http://localhost:5173',
       },

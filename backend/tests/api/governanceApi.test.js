@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../../src/app.js';
 import { createClock } from '../../src/utils/clock.js';
 
-const ADMIN_PIN = '2026';
+const ADMIN_PIN = 'test-faculty-9481';
 
 async function loginAs(app, regId) {
   const res = await request(app).post('/api/auth/login').send({ regId, passkey: 'nec123' });

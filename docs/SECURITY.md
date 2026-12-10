@@ -11,7 +11,7 @@ All controls below follow OWASP Top 10 principles and are enforced in code, auto
   - Student tokens (`tokenType: 'student'`) and Faculty Admin tokens (`tokenType: 'admin'`) are signed with HS256 (`JWT_SECRET`) and explicit `8h` / `4h` lifetimes.
   - Admin endpoints enforce `requireAdmin` (`backend/src/middleware/requireAdmin.js`) verifying a valid `adminToken` (`x-admin-token` header) — student tokens cannot invoke `/api/admin/*` or `/api/auth/roster` POST.
   - Suspended students (`suspendedUntil > now`) are blocked on login AND rejected mid-session inside `requireAuth`.
-- **Fail-Fast Production Env Safety (`backend/src/config/env.js`):** Refuses startup in `NODE_ENV=production` if `JWT_SECRET` is `< 32` characters or a placeholder, `CORS_ORIGIN === '*'`, or `ADMIN_PIN` uses the demo PIN (`2026`).
+- **Fail-Fast Production Env Safety (`backend/src/config/env.js`):** Refuses startup in `NODE_ENV=production` if `JWT_SECRET` is `< 32` characters or a placeholder, `CORS_ORIGIN === '*'`, or `ADMIN_PIN` uses a weak default PIN.
 
 ---
 

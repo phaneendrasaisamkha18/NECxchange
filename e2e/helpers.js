@@ -22,7 +22,7 @@ export async function resetAppSession(page) {
 }
 
 export async function logoutToLogin(page) {
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await page.waitForSelector('h1:has-text("Student Sign In")');
 }
 
@@ -33,24 +33,27 @@ export async function signInStudent(page, regId, passkey = 'nec123') {
   await page.waitForURL('**/hub');
 }
 
-export async function unlockAdminConsole(page, pin = '2026') {
+export async function unlockAdminConsole(
+  page,
+  pin = process.env.E2E_ADMIN_PIN || 'test-faculty-9481'
+) {
   await page.fill('#admin-pin', pin);
-  await page.getByRole('button', { name: /Unlock Governance Dashboard/i }).click();
+  await page.getByRole('button', { name: /Unlock Faculty Portal/i }).click();
 }
 
-export async function completeChecklistTicks(page, roleLabel) {
-  await page.getByLabel('Matches photo').check();
-  await page.getByLabel('Working').check();
-  await page.getByLabel('No damage').check();
-  const btnRegex =
-    roleLabel === 'Seller' ? /Confirm Seller Inspection/i : /Confirm Buyer Inspection/i;
-  await page.getByRole('button', { name: btnRegex }).click();
+export async function completeChecklistTicks(page) {
+  await page.getByLabel('Matches the listing').check();
+  await page.getByLabel('Parts and accessories complete').check();
+  await page.getByLabel('Physical condition acceptable').check();
+  await page.getByRole('button', { name: /Confirm Buyer Inspection/i }).click();
 }
 
 export async function assertCleanAxeAndViewport(page, routePath) {
   await page.goto(routePath);
   await page.locator('h1').first().waitFor({ state: 'visible' });
-  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  const results = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
   expect(results.violations, `Axe violations on ${routePath}`).toEqual([]);
 
   await page.setViewportSize(VIEWPORT_MOBILE_NARROW);

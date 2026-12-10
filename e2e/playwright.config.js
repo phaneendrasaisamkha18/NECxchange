@@ -4,6 +4,8 @@ import { defineConfig } from '@playwright/test';
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+const E2E_ADMIN_PIN = process.env.E2E_ADMIN_PIN || 'test-faculty-9481';
+
 export default defineConfig({
   testDir: '.',
   testMatch: '**/*.spec.js',
@@ -29,7 +31,7 @@ export default defineConfig({
         PORT: '4174',
         CORS_ORIGIN: 'http://127.0.0.1:4173',
         JWT_SECRET: 'e2e_test_jwt_minimum_32_characters_for_playwright',
-        ADMIN_PIN: '2026',
+        ADMIN_PIN: E2E_ADMIN_PIN,
         DATA_DIR: './backend/data-e2e',
         LOG_DIR: './backend/logs-e2e',
       },
