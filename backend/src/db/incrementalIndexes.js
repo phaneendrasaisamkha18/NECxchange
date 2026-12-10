@@ -170,6 +170,36 @@ function syncListingRequestsActiveSets(indexes, listingId) {
 }
 
 /**
+ * Sync the `tokenRevocationsByJti` O(1) lookup map from repository state.
+ *
+ * @param {{ state: object, indexes: object }} ctx - State and index holder.
+ * @returns {void}
+ */
+export function patchTokenRevocationIndexes({ state, indexes }) {
+  indexes.tokenRevocationsByJti.clear();
+  for (const entry of state.tokenRevocations || []) {
+    if (entry?.jti) {
+      indexes.tokenRevocationsByJti.set(entry.jti, entry);
+    }
+  }
+}
+
+/**
+ * Sync the `authLockoutsByKey` O(1) lookup map from repository state.
+ *
+ * @param {{ state: object, indexes: object }} ctx - State and index holder.
+ * @returns {void}
+ */
+export function patchAuthLockoutIndexes({ state, indexes }) {
+  indexes.authLockoutsByKey.clear();
+  for (const entry of state.authLockouts || []) {
+    if (entry?.key) {
+      indexes.authLockoutsByKey.set(entry.key, entry);
+    }
+  }
+}
+
+/**
  * Create a patch callback synchronizing active listing buckets, request status sets, flags, and logs for specific listing IDs.
  *
  * @param {Array<string>} listingIds - Affected listing IDs mutated in place.
@@ -182,5 +212,7 @@ export function createListingDeltaPatcher(listingIds) {
       syncListingRequestsActiveSets(indexes, listingId);
     }
     syncCommonPrepends({ state, indexes, beforeLens });
+    patchTokenRevocationIndexes({ state, indexes });
+    patchAuthLockoutIndexes({ state, indexes });
   };
 }

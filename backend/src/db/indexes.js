@@ -61,6 +61,23 @@ function indexRequests(state, idx) {
   }
 }
 
+function indexEntriesByField(entries, targetMap, keyField) {
+  if (!Array.isArray(entries)) {
+    return;
+  }
+  for (const item of entries) {
+    const key = item && Reflect.get(item, keyField);
+    if (key) {
+      targetMap.set(key, item);
+    }
+  }
+}
+
+function indexSecurityEntries(state, idx) {
+  indexEntriesByField(state.tokenRevocations, idx.tokenRevocationsByJti, 'jti');
+  indexEntriesByField(state.authLockouts, idx.authLockoutsByKey, 'key');
+}
+
 function indexGovernance(state, idx) {
   for (const rep of state.reports) {
     idx.reportsById.set(rep.id, rep);
@@ -78,6 +95,7 @@ function indexGovernance(state, idx) {
   for (const notif of state.notifications) {
     pushIntoMapArray(idx.notificationsByUser, notif.userId, notif);
   }
+  indexSecurityEntries(state, idx);
 }
 
 /**
@@ -106,6 +124,8 @@ export function buildIndexes(state) {
     flagsByBuyer: new Map(),
     auditByListing: new Map(),
     notificationsByUser: new Map(),
+    tokenRevocationsByJti: new Map(),
+    authLockoutsByKey: new Map(),
   };
 
   indexUsersAndRoster(state, idx);

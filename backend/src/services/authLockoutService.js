@@ -10,6 +10,7 @@ import {
   LOCKOUT_RECORD_TTL_MS,
   LOCKOUT_THRESHOLD,
 } from '../config/constants.js';
+import { patchAuthLockoutIndexes } from '../db/incrementalIndexes.js';
 import { RateLimitError } from '../utils/errors.js';
 
 const MS_IN_SEC = 1000;
@@ -42,8 +43,8 @@ function findEntryByKey(list, key) {
  * @throws {RateLimitError} When active cooldown has not expired.
  */
 export function assertNotLockedOut(deps, key) {
-  const { state } = deps.repo.snapshot();
-  const entry = findEntryByKey(state.authLockouts, key);
+  const { indexes } = deps.repo.snapshot();
+  const entry = indexes.authLockoutsByKey.get(key) || null;
   if (!entry || !entry.blockedUntil) {
     return;
   }
@@ -67,17 +68,22 @@ export function assertNotLockedOut(deps, key) {
 export async function recordAuthFailure(deps, { key, threshold = LOCKOUT_THRESHOLD }) {
   const nowMs = deps.clock.nowMs();
   const expiresAt = new Date(nowMs + LOCKOUT_RECORD_TTL_MS).toISOString();
-  return deps.repo.mutate(({ state }) => {
-    const pruned = pruneExpiredLockouts(state.authLockouts, nowMs);
-    const existing = findEntryByKey(pruned, key);
-    const failures = (existing?.failures || 0) + 1;
-    const cooldownMs = computeNextCooldownMs(failures, threshold);
-    const blockedUntil = cooldownMs > 0 ? new Date(nowMs + cooldownMs).toISOString() : null;
-    const updated = pruned.filter((item) => item.key !== key);
-    updated.push({ key, failures, blockedUntil, expiresAt });
-    Object.assign(state, { authLockouts: updated });
-    return { failures, blockedUntil };
-  });
+  return deps.repo.mutate(
+    ({ state }) => {
+      const pruned = pruneExpiredLockouts(state.authLockouts, nowMs);
+      const existing = findEntryByKey(pruned, key);
+      const failures = (existing?.failures || 0) + 1;
+      const cooldownMs = computeNextCooldownMs(failures, threshold);
+      const blockedUntil = cooldownMs > 0 ? new Date(nowMs + cooldownMs).toISOString() : null;
+      const updated = pruned.filter((item) => item.key !== key);
+      updated.push({ key, failures, blockedUntil, expiresAt });
+      Object.assign(state, { authLockouts: updated });
+      return { failures, blockedUntil };
+    },
+    [],
+    null,
+    patchAuthLockoutIndexes
+  );
 }
 
 /**
@@ -88,15 +94,20 @@ export async function recordAuthFailure(deps, { key, threshold = LOCKOUT_THRESHO
  * @returns {Promise<void>} Resolves once state persists.
  */
 export async function clearAuthFailures(deps, key) {
-  const { state } = deps.repo.snapshot();
-  if (!findEntryByKey(state.authLockouts, key)) {
+  const { indexes } = deps.repo.snapshot();
+  if (!indexes.authLockoutsByKey.has(key)) {
     return;
   }
   const nowMs = deps.clock.nowMs();
-  await deps.repo.mutate(({ state: mutable }) => {
-    const filtered = pruneExpiredLockouts(mutable.authLockouts, nowMs).filter(
-      (item) => item.key !== key
-    );
-    Object.assign(mutable, { authLockouts: filtered });
-  });
+  await deps.repo.mutate(
+    ({ state: mutable }) => {
+      const filtered = pruneExpiredLockouts(mutable.authLockouts, nowMs).filter(
+        (item) => item.key !== key
+      );
+      Object.assign(mutable, { authLockouts: filtered });
+    },
+    [],
+    null,
+    patchAuthLockoutIndexes
+  );
 }

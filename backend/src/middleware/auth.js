@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { JWT_AUDIENCE, JWT_ISSUER, JWT_STUDENT_TTL } from '../config/constants.js';
+import { patchTokenRevocationIndexes } from '../db/incrementalIndexes.js';
 import { AuthError, ForbiddenError } from '../utils/errors.js';
 
 const BEARER_PREFIX = 'Bearer ';
@@ -28,10 +29,8 @@ function isTokenRevoked(repo, jti, nowMs) {
   if (!jti) {
     return false;
   }
-  const revocations = repo.snapshot().state.tokenRevocations || [];
-  return revocations.some(
-    (item) => item.jti === jti && new Date(item.expiresAt || 0).getTime() > nowMs
-  );
+  const entry = repo.snapshot().indexes.tokenRevocationsByJti.get(jti);
+  return Boolean(entry && new Date(entry.expiresAt || 0).getTime() > nowMs);
 }
 
 function loadActiveUser(repo, clock, userId) {
@@ -72,13 +71,18 @@ async function revokeJwtEntry(repo, clock, jti, expSeconds) {
   const MS_IN_SEC = 1000;
   const expiresAt = expSeconds ? new Date(expSeconds * MS_IN_SEC).toISOString() : clock.nowIso();
   const nowMs = clock.nowMs();
-  await repo.mutate(({ state }) => {
-    const active = (state.tokenRevocations || []).filter(
-      (entry) => new Date(entry.expiresAt || 0).getTime() > nowMs && entry.jti !== jti
-    );
-    active.push({ jti, expiresAt });
-    Object.assign(state, { tokenRevocations: active });
-  });
+  await repo.mutate(
+    ({ state }) => {
+      const active = (state.tokenRevocations || []).filter(
+        (entry) => new Date(entry.expiresAt || 0).getTime() > nowMs && entry.jti !== jti
+      );
+      active.push({ jti, expiresAt });
+      Object.assign(state, { tokenRevocations: active });
+    },
+    [],
+    null,
+    patchTokenRevocationIndexes
+  );
 }
 
 function signStudentJwt(user, secret) {

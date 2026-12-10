@@ -7,6 +7,7 @@
 import crypto from 'node:crypto';
 import jwt from 'jsonwebtoken';
 import { JWT_ADMIN_TTL, JWT_AUDIENCE, JWT_ISSUER } from '../config/constants.js';
+import { patchTokenRevocationIndexes } from '../db/incrementalIndexes.js';
 import { ForbiddenError } from '../utils/errors.js';
 import { safeCompareSecrets } from '../utils/timingSafe.js';
 
@@ -20,11 +21,8 @@ function isAdminTokenRevoked(repo, clock, jti) {
   if (!repo || !clock || !jti) {
     return false;
   }
-  const nowMs = clock.nowMs();
-  const revocations = repo.snapshot().state.tokenRevocations || [];
-  return revocations.some(
-    (entry) => entry.jti === jti && new Date(entry.expiresAt || 0).getTime() > nowMs
-  );
+  const entry = repo.snapshot().indexes.tokenRevocationsByJti.get(jti);
+  return Boolean(entry && new Date(entry.expiresAt || 0).getTime() > clock.nowMs());
 }
 
 function hasValidAdminJwt(headerVal, { env, repo, clock }) {
@@ -77,13 +75,18 @@ async function revokeAdminJwtEntry(req, deps) {
     ? new Date(tokenMeta.exp * MS_IN_SEC).toISOString()
     : deps.clock.nowIso();
   const nowMs = deps.clock.nowMs();
-  await deps.repo.mutate(({ state }) => {
-    const active = (state.tokenRevocations || []).filter(
-      (item) => new Date(item.expiresAt || 0).getTime() > nowMs && item.jti !== tokenMeta.jti
-    );
-    active.push({ jti: tokenMeta.jti, expiresAt });
-    Object.assign(state, { tokenRevocations: active });
-  });
+  await deps.repo.mutate(
+    ({ state }) => {
+      const active = (state.tokenRevocations || []).filter(
+        (item) => new Date(item.expiresAt || 0).getTime() > nowMs && item.jti !== tokenMeta.jti
+      );
+      active.push({ jti: tokenMeta.jti, expiresAt });
+      Object.assign(state, { tokenRevocations: active });
+    },
+    [],
+    null,
+    patchTokenRevocationIndexes
+  );
 }
 
 /**

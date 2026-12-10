@@ -77,25 +77,54 @@ function processExpiredCandidates(ctx, heap) {
   return updates;
 }
 
+function hasExpiredEntry(list, nowMs) {
+  return (
+    Array.isArray(list) && list.some((entry) => new Date(entry.expiresAt || 0).getTime() <= nowMs)
+  );
+}
+
+function pruneExpiredSecurityEntries(state, nowMs) {
+  const keepActive = (entry) => new Date(entry.expiresAt || 0).getTime() > nowMs;
+  const revocations = state.tokenRevocations || [];
+  const lockouts = state.authLockouts || [];
+  const nextRev = revocations.filter(keepActive);
+  const nextLocks = lockouts.filter(keepActive);
+  const pruned = revocations.length - nextRev.length + (lockouts.length - nextLocks.length);
+  if (pruned > 0) {
+    Object.assign(state, { tokenRevocations: nextRev, authLockouts: nextLocks });
+  }
+  return pruned;
+}
+
 async function runSweepBatch({ heap, repo, candidateIds, nowMs }) {
-  if (candidateIds.length === 0) {
-    return { released: 0 };
+  const { state } = repo.snapshot();
+  const needsSecurityPrune =
+    hasExpiredEntry(state.tokenRevocations, nowMs) || hasExpiredEntry(state.authLockouts, nowMs);
+  if (candidateIds.length === 0 && !needsSecurityPrune) {
+    return { released: 0, prunedSecurity: 0 };
   }
   const nowIso = new Date(nowMs).toISOString();
   let updates = [];
+  let prunedSecurity = 0;
   await repo.mutate(
-    ({ state, indexes }) => {
-      updates = processExpiredCandidates({ state, indexes, candidateIds, nowMs, nowIso }, heap);
+    ({ state: mutable, indexes }) => {
+      updates = processExpiredCandidates(
+        { state: mutable, indexes, candidateIds, nowMs, nowIso },
+        heap
+      );
+      prunedSecurity = pruneExpiredSecurityEntries(mutable, nowMs);
       return updates.length;
     },
     ['listings', 'stats'],
     async (atomic, holder) => {
-      await atomic.bulkExpireListings(updates, nowIso);
-      await atomic.reconcileCounters(holder.state.users, holder.state.requests);
+      if (updates.length > 0) {
+        await atomic.bulkExpireListings(updates, nowIso);
+        await atomic.reconcileCounters(holder.state.users, holder.state.requests);
+      }
     },
     createListingDeltaPatcher(candidateIds)
   );
-  return { released: updates.length };
+  return { released: updates.length, prunedSecurity };
 }
 
 function scheduleNextTick(ctx) {

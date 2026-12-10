@@ -12,7 +12,16 @@ import { describe, expect, it } from 'vitest';
 import { createLruTtlCache } from '../../src/cache/lruTtlCache.js';
 import { loadEnv } from '../../src/config/env.js';
 import { createTestJunctionInside, resolveInside } from '../../src/db/fileStore.js';
+import { createRepository } from '../../src/db/repository.js';
+import { createAuthMiddleware } from '../../src/middleware/auth.js';
+import { createAdminGuard } from '../../src/middleware/requireAdmin.js';
+import { createExpirySweeper } from '../../src/scheduler/expirySweeper.js';
 import { createMinHeap } from '../../src/scheduler/minHeap.js';
+import {
+  assertNotLockedOut,
+  clearAuthFailures,
+  recordAuthFailure,
+} from '../../src/services/authLockoutService.js';
 import { createClock } from '../../src/utils/clock.js';
 import { validateImageDataUrl } from '../../src/utils/imageSignature.js';
 import { redactLogFields } from '../../src/utils/logger.js';
@@ -172,5 +181,57 @@ describe('Backend security & efficiency primitives', () => {
       await fs.rm(tmpBase, { recursive: true, force: true });
       await fs.rm(outsideDir, { recursive: true, force: true });
     }
+  });
+
+  it('uses O(1) Map lookups for revoked tokens and lockouts, capping at 15m and pruning on sweep (E2)', async () => {
+    const clock = createClock(Date.now());
+    const env = loadEnv({ NODE_ENV: 'test', ADMIN_PIN: '9481' });
+    const repo = await createRepository({
+      dataDir: ':memory:',
+      clock,
+      isTest: true,
+      seedDemoData: true,
+    });
+    const sweeper = createExpirySweeper({ repo, clock });
+    const auth = createAuthMiddleware({ env, repo, clock });
+    const adminGuard = createAdminGuard({ env, repo, clock });
+
+    const student = repo.snapshot().state.users.at(0);
+    const token = auth.signStudentToken(student);
+    const adminToken = adminGuard.signAdminToken();
+    const logoutReq = { headers: { authorization: `Bearer ${token}` } };
+    const adminReq = { headers: { 'x-admin-token': adminToken } };
+
+    await auth.revokeRequestToken(logoutReq);
+    await adminGuard.revokeAdminRequest(adminReq);
+    expect(repo.snapshot().indexes.tokenRevocationsByJti.size).toBe(2);
+    expect(adminGuard.isAdminRequest(adminReq)).toBe(false);
+
+    let capturedErr = null;
+    auth.requireAuth(logoutReq, {}, (err) => {
+      capturedErr = err;
+    });
+    expect(capturedErr?.status).toBe(401);
+    expect(capturedErr?.message).toMatch(/revoked/i);
+
+    const key = 'login:23NEC0000101:127.0.0.1';
+    let lastLock = null;
+    for (let step = 0; step < 12; step += 1) {
+      lastLock = await recordAuthFailure({ repo, clock }, { key, threshold: 3 });
+    }
+    expect(repo.snapshot().indexes.authLockoutsByKey.get(key)?.failures).toBe(12);
+    expect(() => assertNotLockedOut({ repo, clock }, key)).toThrow(/Try again in 900 second/);
+    expect(lastLock.blockedUntil).toBeTruthy();
+
+    await clearAuthFailures({ repo, clock }, key);
+    expect(repo.snapshot().indexes.authLockoutsByKey.has(key)).toBe(false);
+    expect(() => assertNotLockedOut({ repo, clock }, key)).not.toThrow();
+
+    await recordAuthFailure({ repo, clock }, { key, threshold: 3 });
+    expect(repo.snapshot().indexes.authLockoutsByKey.has(key)).toBe(true);
+    const pruneResult = await sweeper.runSweep(clock.nowMs() + 9 * 86_400_000);
+    expect(pruneResult.prunedSecurity).toBeGreaterThanOrEqual(2);
+    expect(repo.snapshot().indexes.tokenRevocationsByJti.size).toBe(0);
+    expect(repo.snapshot().indexes.authLockoutsByKey.size).toBe(0);
   });
 });
