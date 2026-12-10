@@ -6,6 +6,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ADVISOR_CARD_LIMIT } from '../../lib/constants.js';
+import { useAutoRetryOnOnline } from '../../lib/useAutoRetryOnOnline.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -217,8 +218,13 @@ function AssistantBodyView(props) {
  * @returns {JSX.Element} Full advisor page wrapped in AppShell.
  */
 export function AssistantScreen() {
-  const { user } = useApp();
+  const { user, serviceStatus } = useApp();
   const data = useAdvisorData(user);
+  useAutoRetryOnOnline({
+    error: data.error,
+    connectionState: serviceStatus?.connectionState,
+    onRetry: data.retry,
+  });
   const [selectedYear, setSelectedYear] = useState(() => user?.year || '1st');
   const [selectedBranch, setSelectedBranch] = useState(() => user?.branch || 'all');
   const [input, setInput] = useState('');

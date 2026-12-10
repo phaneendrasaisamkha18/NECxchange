@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { PlusCircle, ShoppingBag } from 'lucide-react';
 import { SEARCH_DEBOUNCE_MS } from '../../lib/constants.js';
+import { useAutoRetryOnOnline } from '../../lib/useAutoRetryOnOnline.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -81,7 +82,12 @@ function useBrowseFetch(userId, filters) {
   }, [userId, filters]);
 
   useEffect(() => reloadNow(), [reloadNow]);
-  return { listings, loading, setLoading, error, reloadNow };
+  const retryNow = useCallback(() => {
+    setLoading(true);
+    setError('');
+    reloadNow();
+  }, [reloadNow]);
+  return { listings, loading, setLoading, error, reloadNow, retryNow };
 }
 
 /**
@@ -145,6 +151,7 @@ function useBrowseController(userId, defaultMode) {
     loading: asyncState.loading,
     error: asyncState.error,
     reloadNow: asyncState.reloadNow,
+    retryNow: asyncState.retryNow,
     handleModeChange,
     handleResetFilters,
   };
@@ -198,9 +205,14 @@ function buildBrowseShellMeta(user, defaultMode) {
  */
 export function BrowseScreen(props) {
   const defaultMode = props.defaultMode || 'all';
-  const { user } = useApp();
+  const { user, serviceStatus } = useApp();
   const ctrl = useBrowseController(user?.id, defaultMode);
   const shellMeta = buildBrowseShellMeta(user, defaultMode);
+  useAutoRetryOnOnline({
+    error: ctrl.error,
+    connectionState: serviceStatus?.connectionState,
+    onRetry: ctrl.retryNow,
+  });
 
   return (
     <AppShell title={shellMeta.title} subtitle={shellMeta.subtitle} actions={shellMeta.actions}>
@@ -223,7 +235,7 @@ export function BrowseScreen(props) {
         loading={ctrl.loading}
         error={ctrl.error}
         listings={ctrl.listings}
-        onRetry={ctrl.reloadNow}
+        onRetry={ctrl.retryNow}
         onReset={ctrl.handleResetFilters}
       />
     </AppShell>

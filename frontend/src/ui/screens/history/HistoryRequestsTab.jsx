@@ -158,3 +158,35 @@ export function HistoryRequestsTab(props) {
   }
   return renderQueueBuckets(props);
 }
+
+/**
+ * Renders top History tab selector bar cleanly.
+ *
+ * @param {object} props - Tab metadata, active tab id, and selection handler.
+ * @returns {JSX.Element} Tab bar button group.
+ */
+export function HistoryTabStrip(props) {
+  const { tabs, activeTab, onSelect } = props;
+  return (
+    <div className="card-surface inline-flex flex-wrap items-center gap-1.5 p-2">
+      {tabs.map((tab) => {
+        const TabIcon = tab.icon;
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onSelect(tab.id)}
+            className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-[38px] ${
+              activeTab === tab.id
+                ? 'bg-ink text-card'
+                : 'text-ink-soft hover:bg-canvas hover:text-ink'
+            }`}
+          >
+            <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <span>{tab.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}

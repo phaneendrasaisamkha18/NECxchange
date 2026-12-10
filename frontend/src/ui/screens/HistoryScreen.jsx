@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, ListOrdered, Package } from 'lucide-react';
+import { useAutoRetryOnOnline } from '../../lib/useAutoRetryOnOnline.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -14,7 +15,7 @@ import { ErrorState, LoadingState } from '../components/EmptyState.jsx';
 import { ReportModal } from '../components/ReportModal.jsx';
 import { ToastBanner } from '../components/ToastBanner.jsx';
 import { AlertsHistoryTab, ListingsHistoryTab } from './history/HistoryListingsAndAlerts.jsx';
-import { HistoryRequestsTab } from './history/HistoryRequestsTab.jsx';
+import { HistoryRequestsTab, HistoryTabStrip } from './history/HistoryRequestsTab.jsx';
 
 function useHistoryFetchState(user, setActiveTab) {
   const [history, setHistory] = useState(null);
@@ -65,12 +66,17 @@ function useHistoryFetchState(user, setActiveTab) {
  * @returns {object} History data, active tab, loading/error state, and mutation handlers.
  */
 function useHistoryController(user) {
-  const { refreshNotifications } = useApp();
+  const { refreshNotifications, serviceStatus } = useApp();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('requests');
   const [feedback, setFeedback] = useState({ type: '', message: '' });
   const [busyListingId, setBusyListingId] = useState('');
   const { history, loading, error, reloadNow } = useHistoryFetchState(user, setActiveTab);
+  useAutoRetryOnOnline({
+    error,
+    connectionState: serviceStatus?.connectionState,
+    onRetry: () => reloadNow(false),
+  });
 
   const handleCancel = async (requestId, listingId) => {
     const res = await services.cancelRequest(user.id, { requestId, listingId });
@@ -96,37 +102,6 @@ function useHistoryController(user) {
     handleCancel,
     navigate,
   };
-}
-
-/**
- * Renders top History tab selector bar cleanly.
- * @param {object} props - Tab metadata, active tab id, and selection handler.
- * @returns {JSX.Element} Tab bar button group.
- */
-function HistoryTabStrip(props) {
-  const { tabs, activeTab, onSelect } = props;
-  return (
-    <div className="card-surface inline-flex flex-wrap items-center gap-1.5 p-2">
-      {tabs.map((tab) => {
-        const TabIcon = tab.icon;
-        return (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => onSelect(tab.id)}
-            className={`inline-flex min-h-[44px] items-center gap-1.5 whitespace-nowrap rounded-lg px-4 py-2 text-xs font-semibold tabular-nums transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-accent-text sm:min-h-[38px] ${
-              activeTab === tab.id
-                ? 'bg-ink text-card'
-                : 'text-ink-soft hover:bg-canvas hover:text-ink'
-            }`}
-          >
-            <TabIcon className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-            <span>{tab.label}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 /**
@@ -210,9 +185,11 @@ function useHistoryActions(user, ctrl) {
     if (!res.ok) {
       return ctrl.setFeedback({ type: 'error', message: res.error });
     }
-    const msg =
-      'Inspection checklist confirmed! Share your 4-digit OTP with the seller after initiation.';
-    ctrl.setFeedback({ type: 'success', message: msg });
+    ctrl.setFeedback({
+      type: 'success',
+      message:
+        'Inspection checklist confirmed! Share your 4-digit OTP with the seller after initiation.',
+    });
     return ctrl.reloadNow(false);
   };
 

@@ -57,8 +57,8 @@ export const IMAGE_COMPRESSION_ATTEMPTS = 6;
 export const SEARCH_DEBOUNCE_MS = 300;
 export const API_TIMEOUT_MS = 65000;
 export const WAKEUP_PROBE_TIMEOUT_MS = 65000;
-export const HEALTH_RETRY_BASE_MS = 5000;
-export const HEALTH_RETRY_MAX_MS = 30000;
+export const HEALTH_RETRY_BASE_MS = 3000;
+export const HEALTH_RETRY_MAX_MS = 15000;
 export const POLL_INTERVAL_MS = 15000;
 export const POLL_MAX_BACKOFF_MS = 60000;
 

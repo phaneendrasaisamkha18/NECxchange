@@ -8,6 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { LogOut } from 'lucide-react';
 import { FIRST_YR_MAX_ACTIVE } from '../../lib/constants.js';
 import { formatPersonName, maskIdentityCode } from '../../lib/format.js';
+import { useAutoRetryOnOnline } from '../../lib/useAutoRetryOnOnline.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -122,17 +123,12 @@ function useHubData(userId) {
   }, [userId]);
 
   useEffect(() => fetchAll(), [fetchAll]);
-  return {
-    stats,
-    counts,
-    summary,
-    loading,
-    error,
-    retry: () => {
-      setLoading(true);
-      fetchAll();
-    },
-  };
+  const retry = useCallback(() => {
+    setLoading(true);
+    setError('');
+    fetchAll();
+  }, [fetchAll]);
+  return { stats, counts, summary, loading, error, retry };
 }
 
 function HubBodyContent(props) {
@@ -183,6 +179,11 @@ function HubBodyContent(props) {
 export function HubScreen() {
   const { user, notificationCount, serviceStatus, logout } = useApp();
   const hub = useHubData(user?.id);
+  useAutoRetryOnOnline({
+    error: hub.error,
+    connectionState: serviceStatus?.connectionState,
+    onRetry: hub.retry,
+  });
 
   useEffect(() => {
     services.triggerSilentBackendWakeup();

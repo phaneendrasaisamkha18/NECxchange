@@ -9,6 +9,7 @@ import { BrowserRouter, Navigate, Route, Routes, useSearchParams } from 'react-r
 import { AppProvider, useApp } from './state/AppContext';
 import { DraftingBackdrop } from './ui/components/DraftingBackdrop';
 import { LoadingState } from './ui/components/EmptyState';
+import { OfflineBanner } from './ui/components/OfflineBanner';
 
 const WelcomeScreen = lazy(() =>
   import('./ui/screens/WelcomeScreen').then((mod) => ({ default: mod.WelcomeScreen }))
@@ -46,8 +47,11 @@ const AdminPortalScreen = lazy(() =>
 
 function FullPageLoader(props) {
   return (
-    <div className="flex min-h-screen items-center justify-center bg-vellum p-4">
-      <LoadingState message={props.message} />
+    <div className="flex min-h-screen flex-col bg-vellum">
+      <OfflineBanner />
+      <div className="flex flex-1 items-center justify-center p-4">
+        <LoadingState message={props.message} />
+      </div>
     </div>
   );
 }

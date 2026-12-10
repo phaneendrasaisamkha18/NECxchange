@@ -4,7 +4,7 @@
  * @module @necxchange/frontend/state/AppContext
  */
 
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as services from '../services';
 
 const AppContext = createContext(null);
@@ -150,6 +150,20 @@ function useInitialSessionSync(state) {
   }, [setUser, setAuthLoading, refreshPublicConfig, refreshDemoUsers, refreshNotifications]);
 }
 
+function useRecoverySessionSync(state, refreshSession) {
+  const { serviceStatus, publicConfig } = state;
+  const prevConnRef = useRef(serviceStatus?.connectionState);
+
+  useEffect(() => {
+    const curr = serviceStatus?.connectionState;
+    const recovered = prevConnRef.current !== 'online' && curr === 'online';
+    prevConnRef.current = curr;
+    if (recovered && publicConfig.apiVersion === 'unknown') {
+      refreshSession({ silent: true });
+    }
+  }, [serviceStatus?.connectionState, publicConfig.apiVersion, refreshSession]);
+}
+
 function useContextHandlers(state, authActions) {
   const { user, setUser, refreshNotifications } = state;
   return {
@@ -184,6 +198,7 @@ export function AppProvider({ children }) {
   const state = useSessionLoaders();
   const authActions = useAuthMutations(state);
   useInitialSessionSync(state);
+  useRecoverySessionSync(state, authActions.refreshSession);
   const extraHandlers = useContextHandlers(state, authActions);
 
   const value = {

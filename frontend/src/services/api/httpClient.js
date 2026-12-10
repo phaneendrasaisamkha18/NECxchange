@@ -22,11 +22,16 @@ import { markIdempotencyKeySettled, resolveRequestIdempotencyKey } from './idemp
 
 const RETRY_BACKOFF_FACTOR = 2;
 const MAX_TRANSIENT_RETRIES = 3;
-const BASE_RETRY_MS = 450;
+const MAX_GET_TRANSIENT_RETRIES = 10;
+const WAKING_NOTICE_ATTEMPT = 1;
+const BASE_RETRY_MS = 500;
+const MAX_RETRY_DELAY_MS = 6000;
 const JITTER_SPREAD_MS = 250;
+const HTTP_INTERNAL_SERVER_ERROR = 500;
 const HTTP_BAD_GATEWAY = 502;
 const HTTP_SERVICE_UNAVAILABLE = 503;
 const HTTP_GATEWAY_TIMEOUT = 504;
+const JSON_CONTENT_TYPE = 'application/json';
 const TRANSIENT_STATUSES = new Set([
   HTTP_BAD_GATEWAY,
   HTTP_SERVICE_UNAVAILABLE,
@@ -68,6 +73,26 @@ function isRetryableRequest(method, headers) {
   return Boolean(headers && (headers['Idempotency-Key'] || headers['idempotency-key']));
 }
 
+function isTransientProxyError(res) {
+  if (TRANSIENT_STATUSES.has(res.status)) {
+    return true;
+  }
+  const contentType = res.headers?.get?.('content-type') || '';
+  return (
+    !res.ok &&
+    res.status >= HTTP_INTERNAL_SERVER_ERROR &&
+    contentType !== '' &&
+    !contentType.includes(JSON_CONTENT_TYPE)
+  );
+}
+
+function resolveMaxAttempts(method, headers) {
+  if (method === 'GET') {
+    return MAX_GET_TRANSIENT_RETRIES;
+  }
+  return isRetryableRequest(method, headers) ? MAX_TRANSIENT_RETRIES : 1;
+}
+
 async function executeAttempt(path, options, headers) {
   const abort = createAbortBundle(options.signal);
   try {
@@ -77,7 +102,7 @@ async function executeAttempt(path, options, headers) {
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: abort.signal,
     });
-    if (TRANSIENT_STATUSES.has(res.status)) {
+    if (isTransientProxyError(res)) {
       const transientErr = new Error(`HTTP ${res.status}`);
       transientErr.isTransient = true;
       throw transientErr;
@@ -99,6 +124,10 @@ function handleAttemptFailure(err, attempt, maxAttempts, externalSignal) {
     scheduleRecoveryProbe();
     return { done: true };
   }
+  if (attempt >= WAKING_NOTICE_ATTEMPT) {
+    setConnectionState('waking');
+    scheduleRecoveryProbe();
+  }
   return { done: false };
 }
 
@@ -116,11 +145,11 @@ async function trySingleAttempt(path, options, headers, meta) {
         response: { ok: false, data: null, error: 'NEC campus server waking up or unreachable.' },
       };
     }
-    const delay = computeJitteredDelay(
-      BASE_RETRY_MS * RETRY_BACKOFF_FACTOR ** meta.attempt,
-      JITTER_SPREAD_MS
+    const cappedBaseMs = Math.min(
+      MAX_RETRY_DELAY_MS,
+      BASE_RETRY_MS * RETRY_BACKOFF_FACTOR ** meta.attempt
     );
-    await sleepMs(delay);
+    await sleepMs(computeJitteredDelay(cappedBaseMs, JITTER_SPREAD_MS));
     return { done: false };
   }
 }
@@ -142,7 +171,7 @@ async function runWithBackoff(path, options) {
     options.body,
     buildRequestHeaders(options.headers)
   );
-  const maxAttempts = isRetryableRequest(method, nextHeaders) ? MAX_TRANSIENT_RETRIES : 1;
+  const maxAttempts = resolveMaxAttempts(method, nextHeaders);
 
   try {
     return await executeAttemptLoop(path, options, nextHeaders, maxAttempts);

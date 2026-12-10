@@ -204,4 +204,60 @@ describe('Phase 5 CSP, Phase 6 Trust Cues & Cold-Start Resilience UI', () => {
     expect(recoveryRes.ok).toBe(true);
     expect(httpClient.getServiceStatus().isOfflineFallback).toBe(false);
   });
+
+  it('keeps GET retrying through cold-start 502s beyond 3 failures and recovers cleanly on Retry', async () => {
+    vi.stubEnv('VITE_API_BASE_URL', 'https://necxchange-api.onrender.com');
+    vi.resetModules();
+
+    let getCount = 0;
+    let allowHealthOk = false;
+    let healthCalls = 0;
+    const fetchMock = vi.fn().mockImplementation(async (url, init) => {
+      if (String(url).endsWith('/health')) {
+        healthCalls += 1;
+        return allowHealthOk && healthCalls >= 2
+          ? { ok: true, status: 200, json: async () => ({ ok: true }) }
+          : { ok: false, status: 502, json: async () => ({}) };
+      }
+      if (init?.method === 'POST') {
+        return { ok: false, status: 502, json: async () => ({}) };
+      }
+      getCount += 1;
+      if (getCount <= 5) {
+        return { ok: false, status: 502, json: async () => ({}) };
+      }
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true, data: { listings: [] }, error: null }),
+      };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    vi.useFakeTimers();
+
+    const httpClient = await import('../../src/services/api/httpClient');
+    const getPromise = httpClient.apiRequest('/listings');
+    await vi.advanceTimersByTimeAsync(15000);
+    const res = await getPromise;
+
+    expect(res.ok).toBe(true);
+    expect(getCount).toBe(6);
+    expect(httpClient.getServiceStatus().isOfflineFallback).toBe(false);
+
+    const failPostPromise = httpClient.apiRequest('/listings', {
+      method: 'POST',
+      body: { itemName: 'Draft' },
+    });
+    await vi.advanceTimersByTimeAsync(2500);
+    const failPost = await failPostPromise;
+    expect(failPost.ok).toBe(false);
+    expect(httpClient.getServiceStatus().isOfflineFallback).toBe(true);
+
+    healthCalls = 0;
+    allowHealthOk = true;
+    const probePromise = httpClient.probeApiHealthNow();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(await probePromise).toBe(true);
+    expect(httpClient.getServiceStatus().connectionState).toBe('online');
+  });
 });

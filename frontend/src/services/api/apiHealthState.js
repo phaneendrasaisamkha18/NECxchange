@@ -4,7 +4,13 @@
  * @module @necxchange/frontend/services/api/apiHealthState
  */
 
-import { clearTimer, readSessionFlag, scheduleTimer, writeSessionFlag } from '../../lib/clock';
+import {
+  clearTimer,
+  readSessionFlag,
+  scheduleTimer,
+  sleepMs,
+  writeSessionFlag,
+} from '../../lib/clock';
 import {
   API_TIMEOUT_MS,
   HEALTH_RETRY_BASE_MS,
@@ -13,6 +19,8 @@ import {
 } from '../../lib/constants';
 
 const RETRY_BACKOFF_FACTOR = 2;
+const MAX_MANUAL_HEALTH_PROBES = 4;
+const MANUAL_HEALTH_RETRY_MS = 2000;
 const WAKEUP_SESSION_KEY = 'nec_api_wakeup_pinged_v1';
 
 function normalizeApiBaseUrl(rawUrl) {
@@ -119,6 +127,31 @@ export function markBackendOnline() {
   setConnectionState('online');
 }
 
+async function fetchHealthOnce() {
+  const abort = createAbortBundle(undefined, API_TIMEOUT_MS);
+  try {
+    const res = await fetch(`${RAW_BASE_URL}/health`, { signal: abort.signal });
+    return Boolean(res.ok);
+  } catch {
+    return false;
+  } finally {
+    abort.clear();
+  }
+}
+
+async function runHealthProbeLoop(maxAttempts) {
+  for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (await fetchHealthOnce()) {
+      markBackendOnline();
+      return true;
+    }
+    if (attempt < maxAttempts - 1) {
+      await sleepMs(MANUAL_HEALTH_RETRY_MS);
+    }
+  }
+  return false;
+}
+
 /**
  * Probe `/api/health` cleanly; silent background probes never trigger offline/Retry banner flicker.
  *
@@ -130,23 +163,16 @@ export async function probeApiHealthNow(options = {}) {
     return false;
   }
   const silent = Boolean(options?.silent);
-  const abort = createAbortBundle(undefined, API_TIMEOUT_MS);
-  try {
-    if (!silent) {
-      setConnectionState('connecting');
-    }
-    const res = await fetch(`${RAW_BASE_URL}/health`, { signal: abort.signal });
-    if (res.ok) {
-      markBackendOnline();
-      return true;
-    }
-  } catch {
-    // Still waking up or unavailable
-  } finally {
-    abort.clear();
+  if (!silent) {
+    setConnectionState('connecting');
+  }
+  const maxAttempts = silent ? 1 : MAX_MANUAL_HEALTH_PROBES;
+  if (await runHealthProbeLoop(maxAttempts)) {
+    return true;
   }
   if (!silent) {
     setConnectionState('unreachable');
+    scheduleRecoveryProbe();
   }
   return false;
 }

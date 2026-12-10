@@ -6,6 +6,7 @@
 
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, LifeBuoy, ShieldAlert } from 'lucide-react';
+import { useAutoRetryOnOnline } from '../../lib/useAutoRetryOnOnline.js';
 import * as services from '../../services';
 import { useApp } from '../../state/AppContext.jsx';
 import { AppShell } from '../components/AppShell.jsx';
@@ -171,9 +172,14 @@ function ItemDetailBody(props) {
  */
 export function ItemDetailScreen() {
   const { id } = useParams();
-  const { user } = useApp();
+  const { user, serviceStatus } = useApp();
   const core = useItemFetchState(id, user);
   const actions = useItemActions(id, user, core);
+  useAutoRetryOnOnline({
+    error: core.error,
+    connectionState: serviceStatus?.connectionState,
+    onRetry: core.reloadNow,
+  });
 
   const safeData = core.data || {};
   const listing = safeData.listing;
