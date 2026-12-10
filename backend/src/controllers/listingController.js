@@ -10,7 +10,7 @@ import { HTTP_BAD_REQUEST, HTTP_CREATED, HTTP_NOT_FOUND, HTTP_OK } from '../conf
 
 const HTTP_NOT_MODIFIED = 304;
 const ETAG_HASH_LEN = 24;
-const IMAGE_CACHE_HEADER = 'private, max-age=300';
+const IMAGE_CACHE_HEADER = 'private, no-cache';
 const LISTINGS_CACHE_HEADER = 'private, no-cache';
 const BASE64_IMAGE_REGEX = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/;
 
@@ -37,6 +37,12 @@ function wrapAsync(fn) {
   };
 }
 
+function applyImageCacheHeaders(res, etag) {
+  res.set('Cache-Control', IMAGE_CACHE_HEADER);
+  res.set('ETag', etag);
+  res.vary('Authorization');
+}
+
 function sendListingImage(listingService, adminGuard) {
   return (req, res) => {
     const { photoDataUrl, etag } = listingService.getListingImage({
@@ -45,6 +51,7 @@ function sendListingImage(listingService, adminGuard) {
       adminVerified: adminGuard.isAdminRequest(req),
     });
     if (req.get('If-None-Match') === etag) {
+      applyImageCacheHeaders(res, etag);
       res.status(HTTP_NOT_MODIFIED).end();
       return;
     }
@@ -53,8 +60,7 @@ function sendListingImage(listingService, adminGuard) {
       res.status(HTTP_NOT_FOUND).json({ ok: false, data: null, error: 'Image unavailable.' });
       return;
     }
-    res.set('Cache-Control', IMAGE_CACHE_HEADER);
-    res.set('ETag', etag);
+    applyImageCacheHeaders(res, etag);
     res.set('Content-Type', match[1]);
     res.send(Buffer.from(match[2], 'base64'));
   };

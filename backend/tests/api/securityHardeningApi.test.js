@@ -500,4 +500,38 @@ describe('NECxchange Stage 3 & Phase 4 API hardening checks', () => {
       .send({});
     expect(adminTokenReset.status).toBe(200);
   });
+
+  it('sets private no-cache with ETag and Vary Authorization on listing images and returns 304 on revalidation (E3)', async () => {
+    const { app, repo } = await spawnTestApp();
+    const validPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x01]);
+    const validPngUrl = `data:image/png;base64,${validPng.toString('base64')}`;
+    const maleItem = repo.snapshot().state.listings.find((item) => item.sellerGender === 'Male');
+    await repo.mutate(({ indexes }) => {
+      indexes.listingsById.get(maleItem.id).photoDataUrl = validPngUrl;
+    });
+
+    const loginRes = await request(app)
+      .post('/api/auth/demo-switch')
+      .send({ userId: 'usr_m_buyer1' });
+    const token = loginRes.body.data.token;
+
+    const firstRes = await request(app)
+      .get(`/api/listings/${maleItem.id}/image`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(firstRes.status).toBe(200);
+    expect(firstRes.headers.etag).toBeTruthy();
+    expect(firstRes.headers['cache-control']).toContain('private');
+    expect(firstRes.headers['cache-control']).toContain('no-cache');
+    expect(firstRes.headers['cache-control']).not.toContain('public');
+    expect(firstRes.headers.vary?.toLowerCase()).toContain('authorization');
+
+    const secondRes = await request(app)
+      .get(`/api/listings/${maleItem.id}/image`)
+      .set('Authorization', `Bearer ${token}`)
+      .set('If-None-Match', firstRes.headers.etag);
+    expect(secondRes.status).toBe(304);
+    expect(secondRes.headers['cache-control']).toContain('private');
+    expect(secondRes.headers['cache-control']).not.toContain('public');
+    expect(secondRes.headers.vary?.toLowerCase()).toContain('authorization');
+  });
 });
